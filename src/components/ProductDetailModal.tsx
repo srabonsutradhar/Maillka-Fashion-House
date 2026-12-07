@@ -4,6 +4,7 @@ import { Check, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
 import type { UITranslationKeys } from '../lib/i18n';
 import type { Product, ProductColor } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { ResilientImage } from './ResilientImage';
 
@@ -149,6 +150,12 @@ export function ProductDetailModal({
                         />
                       </motion.div>
                     </AnimatePresence>
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-3 right-3 pointer-events-none opacity-85"
+                    >
+                      <BrandLogo size="sm" alt="" />
+                    </span>
                   </div>
 
                   {allImages.length > 1 && (

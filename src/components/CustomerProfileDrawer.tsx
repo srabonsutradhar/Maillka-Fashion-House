@@ -34,6 +34,7 @@ import type {
   UserCoupon,
   UserProfile,
 } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 
 interface CustomerProfileDrawerProps {
@@ -310,13 +311,16 @@ export function CustomerProfileDrawer({
           >
             {/* Header */}
             <div className="px-6 py-4 bg-white border-b border-[#E4E0D8] flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-display text-lg sm:text-xl font-bold text-[#1C1917] truncate">
-                  {user ? profile?.fullName || user.displayName || t.tabProfile : t.drawerTitleGuest}
-                </h2>
-                <p className="text-xs text-[#57534E] mt-0.5 truncate">
-                  {user ? t.drawerSubtitleSignedIn : t.drawerSubtitleGuest}
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                <BrandLogo size="sm" alt="Maillka Fashion House" />
+                <div className="min-w-0">
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#1C1917] truncate">
+                    {user ? profile?.fullName || user.displayName || t.tabProfile : t.drawerTitleGuest}
+                  </h2>
+                  <p className="text-xs text-[#57534E] mt-0.5 truncate">
+                    {user ? t.drawerSubtitleSignedIn : t.drawerSubtitleGuest}
+                  </p>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -345,8 +349,8 @@ export function CustomerProfileDrawer({
             {!user ? (
               <div className="flex-1 overflow-y-auto p-6 flex items-center justify-center">
                 <div className="max-w-md w-full bg-white border border-[#E4E0D8] rounded-xl p-6 sm:p-7 space-y-5">
-                  <div className="w-12 h-12 mx-auto rounded-full bg-[#F3ECE1] flex items-center justify-center text-[#7A1C32]">
-                    <UserIcon className="w-5 h-5" />
+                  <div className="flex justify-center">
+                    <BrandLogo size="xl" alt="Maillka Fashion House" />
                   </div>
 
                   <div className="text-center space-y-2">

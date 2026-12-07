@@ -4,6 +4,11 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ArrowDown, Award, Check, Search, User as UserIcon, X } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { AdminPanelDrawer } from './components/AdminPanelDrawer';
+import {
+  BrandLoadingScreen,
+  BrandLogo,
+  BrandWatermark,
+} from './components/BrandLogo';
 import { CartDrawer } from './components/CartDrawer';
 import {
   CustomerProfileDrawer,
@@ -55,7 +60,7 @@ import {
   subscribeUserOrders,
   subscribeUserProfile,
 } from './lib/storeSync';
-import { getThemeStyleVars } from './lib/theme';
+import { getThemeStyleVars, isDarkColor } from './lib/theme';
 import type {
   CartItem,
   CategoryKey,
@@ -89,6 +94,12 @@ export default function App() {
     useState<ProfileTab>('profile');
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
+  const [isInitialSplash, setIsInitialSplash] = useState<boolean>(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsInitialSplash(false), 1050);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Multilingual state (English default with instant switching + Gemini any-language translation)
   const [selectedLang, setSelectedLang] = useState<LanguageOption>(
@@ -809,8 +820,17 @@ export default function App() {
         lang={selectedLang.code.startsWith('custom-') ? undefined : selectedLang.code}
         dir={isRtl ? 'rtl' : 'ltr'}
         style={themeStyle}
-        className="min-h-screen flex flex-col transition-colors duration-200 overflow-x-clip"
+        className="min-h-screen flex flex-col transition-colors duration-200 overflow-x-clip relative"
       >
+        {/* Branded Fullscreen Page Loading Splash */}
+        <BrandLoadingScreen
+          isVisible={isInitialSplash}
+          storeName={localizedDesign.storeName}
+        />
+
+        {/* Subtle Viewport Brand Logo Watermark Visible Across All Sections */}
+        <BrandWatermark isDark={isDarkColor(activeDesign.canvasColor)} />
+
         {/* Top Couture Gold Scroll Reading Bar */}
         <ScrollProgressLine />
 
@@ -861,15 +881,20 @@ export default function App() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
                 <div className="lg:col-span-5 flex flex-col justify-center py-2">
-                  <motion.p
+                  <motion.div
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6, ease: LUXURY_EASE }}
-                    className="text-sm font-semibold mb-3"
-                    style={{ color: 'var(--brand-gold, #A67C33)' }}
+                    className="inline-flex items-center gap-2.5 mb-3"
                   >
-                    {localizedDesign.heroEyebrow}
-                  </motion.p>
+                    <BrandLogo size="xs" alt={localizedDesign.storeName} />
+                    <p
+                      className="text-sm font-semibold"
+                      style={{ color: 'var(--brand-gold, #A67C33)' }}
+                    >
+                      {localizedDesign.heroEyebrow}
+                    </p>
+                  </motion.div>
 
                   {/* Masked Kinetic Headline */}
                   <CoutureHeadline

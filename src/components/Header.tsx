@@ -3,6 +3,7 @@ import { ShoppingBag, User } from 'lucide-react';
 import { formatCount } from '../data/products';
 import type { UITranslationKeys } from '../lib/i18n';
 import type { CategoryKey } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 
 interface HeaderProps {
@@ -49,10 +50,11 @@ export function Header({
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-xl sm:text-2xl font-bold whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 hover:opacity-85 transition-opacity"
+          className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 hover:opacity-85 transition-opacity"
           style={{ color: 'var(--brand-ink, #1C1917)' }}
         >
-          {storeName}
+          <BrandLogo size="sm" alt={storeName} />
+          <span>{storeName}</span>
         </motion.a>
 
         {/* Zone 2: Concise single-line navigation links */}

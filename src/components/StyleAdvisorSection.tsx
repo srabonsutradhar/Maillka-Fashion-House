@@ -8,6 +8,7 @@ import type {
   ProductColor,
   StyleAdviceResponse,
 } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { EditorialReveal, LUXURY_EASE } from './MotionPrimitives';
 import { ResilientImage } from './ResilientImage';
 
@@ -173,12 +174,15 @@ export function StyleAdvisorSection({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left: Form */}
           <EditorialReveal direction="up" className="lg:col-span-5">
-            <p
-              className="text-sm font-semibold mb-2"
-              style={{ color: 'var(--brand-accent, #7A1C32)' }}
-            >
-              {t.advisorEyebrow}
-            </p>
+            <div className="inline-flex items-center gap-2 mb-2">
+              <BrandLogo size="xs" alt="Maillka Fashion House" />
+              <p
+                className="text-sm font-semibold"
+                style={{ color: 'var(--brand-accent, #7A1C32)' }}
+              >
+                {t.advisorEyebrow}
+              </p>
+            </div>
             <h2
               className="text-3xl sm:text-4xl font-bold leading-snug mb-3 text-balance"
               style={{ color: 'var(--brand-ink, #1C1917)' }}
@@ -350,11 +354,14 @@ export function StyleAdvisorSection({
                     exit={{ opacity: 0 }}
                     className="py-12 text-center space-y-3"
                   >
-                    <Loader2
-                      className="w-7 h-7 animate-spin mx-auto"
-                      style={{ color: 'var(--brand-accent, #7A1C32)' }}
-                    />
-                    <p className="text-sm font-medium">{t.advisorLoadingTitle}</p>
+                    <div className="relative inline-flex items-center justify-center">
+                      <BrandLogo size="md" alt="Maillka Fashion House" />
+                      <Loader2
+                        className="w-16 h-16 animate-spin absolute"
+                        style={{ color: 'var(--brand-accent, #7A1C32)' }}
+                      />
+                    </div>
+                    <p className="text-sm font-medium pt-2">{t.advisorLoadingTitle}</p>
                     <p className="text-xs" style={{ color: 'var(--brand-muted, #57534E)' }}>
                       {t.advisorLoadingSub}
                     </p>
@@ -514,6 +521,9 @@ export function StyleAdvisorSection({
                     animate={{ opacity: 1 }}
                     className="py-8 text-center max-w-md mx-auto space-y-3"
                   >
+                    <div className="flex justify-center mb-1">
+                      <BrandLogo size="md" alt="Maillka Fashion House" />
+                    </div>
                     <p className="font-display text-xl font-semibold">
                       {t.advisorEmptyTitle}
                     </p>

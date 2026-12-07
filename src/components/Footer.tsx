@@ -1,6 +1,7 @@
 import { Mail, MapPin, Phone, RotateCcw, Truck } from 'lucide-react';
 import type { UITranslationKeys } from '../lib/i18n';
 import type { CategoryKey } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { EditorialReveal } from './MotionPrimitives';
 
 interface FooterProps {
@@ -33,12 +34,15 @@ export function Footer({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
           {/* Column 1: Store Info */}
           <EditorialReveal delay={0}>
-            <h2
-              className="text-2xl font-bold mb-3"
-              style={{ color: 'var(--brand-ink, #1C1917)' }}
-            >
-              {storeName}
-            </h2>
+            <div className="flex items-center gap-3.5 mb-4">
+              <BrandLogo size="lg" alt={storeName} />
+              <h2
+                className="text-2xl font-bold"
+                style={{ color: 'var(--brand-ink, #1C1917)' }}
+              >
+                {storeName}
+              </h2>
+            </div>
             <p
               className="text-[15px] leading-relaxed mb-5 max-w-sm"
               style={{ color: 'var(--brand-muted, #57534E)' }}

@@ -9,6 +9,7 @@ import type {
   Product,
   ProductColor,
 } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { ResilientImage } from './ResilientImage';
 
@@ -95,6 +96,14 @@ export function ProductCard({
             className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-out"
           />
         )}
+
+        {/* Subtle Brand Watermark Crest */}
+        <span
+          aria-hidden="true"
+          className="absolute top-2.5 right-2.5 pointer-events-none opacity-80 transition-opacity duration-300 group-hover:opacity-95"
+        >
+          <BrandLogo size="xs" alt="" />
+        </span>
 
         {/* Couture Hover Scrim Overlay */}
         <div

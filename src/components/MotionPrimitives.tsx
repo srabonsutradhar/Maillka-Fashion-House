@@ -9,6 +9,7 @@ import {
   useTransform,
 } from 'motion/react';
 import { Award, Sparkles } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 export const LUXURY_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -234,6 +235,7 @@ export function AtelierParallaxImage({
             {captionSub}
           </p>
         </div>
+        <BrandLogo size="md" alt={alt} className="shadow-md" />
       </motion.div>
     </motion.div>
   );
@@ -298,9 +300,12 @@ export function InteractiveAtelierPass({
       />
 
       <div className="flex items-center justify-between gap-3 mb-4">
-        <span className="text-xs text-[#D4AF37] font-semibold">
-          {passBadge}
-        </span>
+        <div className="flex items-center gap-2.5">
+          <BrandLogo size="sm" alt={storeName} />
+          <span className="text-xs text-[#D4AF37] font-semibold">
+            {passBadge}
+          </span>
+        </div>
         <Award className="w-5 h-5 text-[#D4AF37]" />
       </div>
 

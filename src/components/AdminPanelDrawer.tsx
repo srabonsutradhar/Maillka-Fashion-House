@@ -17,7 +17,6 @@ import {
   Package,
   Palette,
   Save,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { DEFAULT_DESIGN_SETTINGS } from '../data/products';
@@ -30,6 +29,7 @@ import type {
   StoreDesignSettings,
   StoredOrder,
 } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { AdminBannerTab } from './admin/AdminBannerTab';
 import { AdminContactTab } from './admin/AdminContactTab';
@@ -309,9 +309,7 @@ export function AdminPanelDrawer({
           <aside className="hidden lg:flex w-[264px] shrink-0 bg-[#171310] text-[#F5EFE6] border-r border-[#2B241E] flex-col">
             {/* Studio Brand Header */}
             <div className="h-16 px-5 border-b border-white/10 flex items-center gap-3 shrink-0">
-              <div className="w-8 h-8 rounded-lg bg-[#7A1C32] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37] shrink-0">
-                <Sparkles className="w-4 h-4" />
-              </div>
+              <BrandLogo size="sm" alt={designForm.storeName || 'Maillka Fashion House'} />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-white truncate">
                   {designForm.storeName || 'Mallika Fashion'}
@@ -403,8 +401,8 @@ export function AdminPanelDrawer({
             {/* Clean Top Bar Contract: Breadcrumb Left · Primary Save/Publish + Exit Right */}
             <header className="h-16 bg-white border-b border-[#E5DEC9] px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="lg:hidden w-8 h-8 rounded-lg bg-[#171310] text-[#D4AF37] flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4" />
+                <div className="lg:hidden shrink-0">
+                  <BrandLogo size="xs" alt={designForm.storeName || 'Maillka Fashion House'} />
                 </div>
                 <div className="flex items-center gap-2 text-sm sm:text-base min-w-0">
                   <span className="hidden sm:inline text-[#78716C] font-medium whitespace-nowrap">
@@ -509,8 +507,8 @@ export function AdminPanelDrawer({
             {!user ? (
               <div className="flex-1 flex items-center justify-center p-6">
                 <div className="max-w-md w-full bg-white border border-[#E5DEC9] rounded-2xl p-8 text-center space-y-4">
-                  <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FAF4EC] border border-[#E5DEC9] flex items-center justify-center text-[#7A1C32]">
-                    <Lock className="w-6 h-6" />
+                  <div className="flex justify-center">
+                    <BrandLogo size="xl" alt="Maillka Fashion House" />
                   </div>
                   <h3 className="text-xl font-bold text-[#1C1917]">
                     অ্যাডমিন স্টুডিও লগইন

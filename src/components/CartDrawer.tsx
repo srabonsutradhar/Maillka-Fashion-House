@@ -26,6 +26,7 @@ import type {
   UserCoupon,
   UserProfile,
 } from '../types/store';
+import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { ResilientImage } from './ResilientImage';
 
@@ -290,6 +291,7 @@ export function CartDrawer({
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                 )}
+                <BrandLogo size="xs" alt="Maillka Fashion House" />
                 <h2 className="font-display text-lg font-bold">
                   {step === 'cart' && t.cartTitle}
                   {step === 'checkout' && t.checkoutTitle}
@@ -801,20 +803,23 @@ export function CartDrawer({
 
               {step === 'confirmation' && confirmation && (
                 <div className="space-y-5">
-                  <div className="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#166534] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-sm font-bold text-[#14532D]">
-                        {t.orderSuccessHeading}
-                      </h3>
-                      <p className="text-xs text-[#166534] mt-1">
-                        {t.orderNoLabel}{' '}
-                        <span className="font-bold tabular-nums">
-                          #{confirmation.orderId}
-                        </span>{' '}
-                        · {confirmation.createdAt}
-                      </p>
+                  <div className="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-[#166534] mt-0.5 shrink-0" />
+                      <div>
+                        <h3 className="text-sm font-bold text-[#14532D]">
+                          {t.orderSuccessHeading}
+                        </h3>
+                        <p className="text-xs text-[#166534] mt-1">
+                          {t.orderNoLabel}{' '}
+                          <span className="font-bold tabular-nums">
+                            #{confirmation.orderId}
+                          </span>{' '}
+                          · {confirmation.createdAt}
+                        </p>
+                      </div>
                     </div>
+                    <BrandLogo size="sm" alt="Maillka Fashion House" />
                   </div>
 
                   <div
