@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, ArrowRight, Loader2, ShoppingBag } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
 import type { UITranslationKeys } from '../lib/i18n';
@@ -7,6 +8,7 @@ import type {
   ProductColor,
   StyleAdviceResponse,
 } from '../types/store';
+import { EditorialReveal, LUXURY_EASE } from './MotionPrimitives';
 import { ResilientImage } from './ResilientImage';
 
 interface StyleAdvisorSectionProps {
@@ -95,7 +97,7 @@ export function StyleAdvisorSection({
   const productMap = new Map(products.map((p) => [p.id, p]));
   const presets = langCode === 'bn' ? PRESET_SCENARIOS_BN : PRESET_SCENARIOS_EN;
 
-  const applyPreset = (preset: (typeof PRESET_SCENARIOS_BN)[number]) => {
+  const applyPreset = (preset: (typeof PRESET_SCENARIOS_EN)[number]) => {
     setOccasion(preset.occasion);
     setBudget(preset.budget);
     setPreference(preset.preference);
@@ -161,7 +163,7 @@ export function StyleAdvisorSection({
   return (
     <section
       id="style-advisor"
-      className="border-t py-16 lg:py-20"
+      className="border-t py-16 lg:py-20 overflow-hidden"
       style={{
         backgroundColor: 'var(--brand-surface, #E7DCC8)',
         borderColor: 'var(--brand-border, #D9CDB8)',
@@ -170,21 +172,21 @@ export function StyleAdvisorSection({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left: Form */}
-          <div className="lg:col-span-5">
+          <EditorialReveal direction="up" className="lg:col-span-5">
             <p
-              className="text-xs font-semibold tracking-wide mb-2"
+              className="text-sm font-semibold mb-2"
               style={{ color: 'var(--brand-accent, #7A1C32)' }}
             >
               {t.advisorEyebrow}
             </p>
             <h2
-              className="font-display text-2xl sm:text-3xl font-bold leading-snug mb-3 text-balance"
+              className="text-3xl sm:text-4xl font-bold leading-snug mb-3 text-balance"
               style={{ color: 'var(--brand-ink, #1C1917)' }}
             >
               {t.advisorHeading}
             </h2>
             <p
-              className="text-sm sm:text-[15px] leading-relaxed mb-5"
+              className="text-base leading-relaxed mb-5"
               style={{ color: 'var(--brand-muted, #57534E)' }}
             >
               {t.advisorSubheading}
@@ -200,9 +202,11 @@ export function StyleAdvisorSection({
               </span>
               <div className="flex flex-wrap gap-2">
                 {presets.map((preset) => (
-                  <button
+                  <motion.button
                     key={preset.label}
                     type="button"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => applyPreset(preset)}
                     style={{
                       backgroundColor: 'var(--brand-card, #FAF6EE)',
@@ -212,19 +216,20 @@ export function StyleAdvisorSection({
                     className="px-3 py-1.5 text-xs font-medium border hover:opacity-85 rounded-lg transition-opacity cursor-pointer"
                   >
                     {preset.label}
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </div>
 
-            <form
-              onSubmit={handleSubmit}
-              style={{
-                backgroundColor: 'var(--brand-card, #FAF6EE)',
-                borderColor: 'var(--brand-border, #D9CDB8)',
-              }}
-              className="border rounded-xl p-5 sm:p-6 space-y-4"
-            >
+            <EditorialReveal delay={0.1} direction="up">
+              <form
+                onSubmit={handleSubmit}
+                style={{
+                  backgroundColor: 'var(--brand-card, #FAF6EE)',
+                  borderColor: 'var(--brand-border, #D9CDB8)',
+                }}
+                className="border rounded-xl p-5 sm:p-6 space-y-4 shadow-sm"
+              >
               <div>
                 <label
                   htmlFor="advisor-occasion"
@@ -301,14 +306,15 @@ export function StyleAdvisorSection({
                 </div>
               )}
 
-              <button
+              <motion.button
                 type="submit"
                 disabled={loading}
+                whileTap={{ scale: 0.98 }}
                 style={{
                   backgroundColor: 'var(--brand-accent, #7A1C32)',
                   color: 'var(--brand-accent-ink, #FFFFFF)',
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold hover:opacity-90 disabled:opacity-60 rounded-lg transition-opacity cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold hover:opacity-90 disabled:opacity-60 rounded-lg transition-opacity cursor-pointer group"
               >
                 {loading ? (
                   <>
@@ -318,180 +324,210 @@ export function StyleAdvisorSection({
                 ) : (
                   <>
                     <span>{t.advisorSubmit}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </>
                 )}
-              </button>
-            </form>
-          </div>
+              </motion.button>
+              </form>
+            </EditorialReveal>
+          </EditorialReveal>
 
           {/* Right: Advice Output */}
-          <div className="lg:col-span-7">
+          <EditorialReveal direction="up" delay={0.14} className="lg:col-span-7">
             <div
               style={{
                 backgroundColor: 'var(--brand-card, #FAF6EE)',
                 borderColor: 'var(--brand-border, #D9CDB8)',
               }}
-              className="border rounded-xl p-6 sm:p-8 min-h-[380px] flex flex-col justify-center"
+              className="border rounded-xl p-6 sm:p-8 min-h-[380px] flex flex-col justify-center shadow-sm"
             >
-              {loading ? (
-                <div className="py-12 text-center space-y-3">
-                  <Loader2
-                    className="w-7 h-7 animate-spin mx-auto"
-                    style={{ color: 'var(--brand-accent, #7A1C32)' }}
-                  />
-                  <p className="text-sm font-medium">{t.advisorLoadingTitle}</p>
-                  <p className="text-xs" style={{ color: 'var(--brand-muted, #57534E)' }}>
-                    {t.advisorLoadingSub}
-                  </p>
-                </div>
-              ) : advice ? (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="font-display text-xl font-bold mb-2">
-                      {t.advisorResultTitle}
-                    </h3>
-                    <p
-                      className="text-sm sm:text-[15px] leading-relaxed"
-                      style={{ color: 'var(--brand-muted, #57534E)' }}
-                    >
-                      {advice.summary}
+              <AnimatePresence mode="wait">
+                {loading ? (
+                  <motion.div
+                    key="loading"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="py-12 text-center space-y-3"
+                  >
+                    <Loader2
+                      className="w-7 h-7 animate-spin mx-auto"
+                      style={{ color: 'var(--brand-accent, #7A1C32)' }}
+                    />
+                    <p className="text-sm font-medium">{t.advisorLoadingTitle}</p>
+                    <p className="text-xs" style={{ color: 'var(--brand-muted, #57534E)' }}>
+                      {t.advisorLoadingSub}
                     </p>
-                  </div>
-
-                  {advice.stylingTips.length > 0 && (
-                    <div
-                      className="pt-4 border-t"
-                      style={{ borderColor: 'var(--brand-border, #D9CDB8)' }}
-                    >
-                      <h4 className="text-sm font-semibold mb-2.5">
-                        {t.advisorTipsTitle}
-                      </h4>
-                      <ol
-                        className="space-y-2 text-sm"
+                  </motion.div>
+                ) : advice ? (
+                  <motion.div
+                    key="advice"
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ duration: 0.45, ease: LUXURY_EASE }}
+                    className="space-y-6"
+                  >
+                    <div>
+                      <h3 className="font-display text-xl sm:text-2xl font-bold mb-2">
+                        {t.advisorResultTitle}
+                      </h3>
+                      <p
+                        className="text-sm sm:text-[15px] leading-relaxed"
                         style={{ color: 'var(--brand-muted, #57534E)' }}
                       >
-                        {advice.stylingTips.map((tip, index) => (
-                          <li key={index} className="flex items-start gap-2.5">
-                            <span
-                              className="font-semibold tabular-nums shrink-0"
-                              style={{ color: 'var(--brand-accent, #7A1C32)' }}
-                            >
-                              {formatCount(index + 1, langCode)}.
-                            </span>
-                            <span>{tip}</span>
-                          </li>
-                        ))}
-                      </ol>
+                        {advice.summary}
+                      </p>
                     </div>
-                  )}
 
-                  {advice.recommendations.length > 0 && (
-                    <div
-                      className="pt-4 border-t"
-                      style={{ borderColor: 'var(--brand-border, #D9CDB8)' }}
-                    >
-                      <h4 className="text-sm font-semibold mb-3">
-                        {t.advisorRecTitle}
-                      </h4>
-                      <div className="space-y-3">
-                        {advice.recommendations.map((rec) => {
-                          const product = productMap.get(rec.productId);
-                          if (!product) return null;
-                          return (
-                            <div
-                              key={product.id}
-                              style={{
-                                backgroundColor: 'var(--brand-card-alt, #EFE6D8)',
-                                borderColor: 'var(--brand-border, #D9CDB8)',
-                              }}
-                              className="flex flex-col sm:flex-row gap-4 p-3.5 rounded-lg border"
+                    {advice.stylingTips.length > 0 && (
+                      <div
+                        className="pt-4 border-t"
+                        style={{ borderColor: 'var(--brand-border, #D9CDB8)' }}
+                      >
+                        <h4 className="text-sm font-semibold mb-2.5">
+                          {t.advisorTipsTitle}
+                        </h4>
+                        <ol
+                          className="space-y-2 text-sm"
+                          style={{ color: 'var(--brand-muted, #57534E)' }}
+                        >
+                          {advice.stylingTips.map((tip, index) => (
+                            <motion.li
+                              key={index}
+                              initial={{ opacity: 0, x: -10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: index * 0.08, duration: 0.35, ease: LUXURY_EASE }}
+                              className="flex items-start gap-2.5"
                             >
-                              <div className="w-full sm:w-28 aspect-[4/3] rounded-md overflow-hidden shrink-0">
-                                <ResilientImage
-                                  src={product.image}
-                                  alt={product.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-
-                              <div className="flex-1 min-w-0 flex flex-col justify-between">
-                                <div>
-                                  <div className="flex items-start justify-between gap-2">
-                                    <h5 className="text-sm font-semibold">
-                                      {product.name}
-                                    </h5>
-                                    <span
-                                      className="text-sm font-bold tabular-nums shrink-0"
-                                      style={{ color: 'var(--brand-accent, #7A1C32)' }}
-                                    >
-                                      {formatBDT(product.price, langCode)}
-                                    </span>
-                                  </div>
-                                  <p
-                                    className="text-xs mt-1 leading-relaxed"
-                                    style={{ color: 'var(--brand-muted, #57534E)' }}
-                                  >
-                                    {rec.reason}
-                                  </p>
-                                </div>
-
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onAddToCart(
-                                        product,
-                                        product.sizes[0],
-                                        product.colors[0],
-                                        1,
-                                      )
-                                    }
-                                    style={{
-                                      backgroundColor: 'var(--brand-accent, #7A1C32)',
-                                      color: 'var(--brand-accent-ink, #FFFFFF)',
-                                    }}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium hover:opacity-90 rounded-md transition-opacity cursor-pointer"
-                                  >
-                                    <ShoppingBag className="w-3.5 h-3.5" />
-                                    <span>{t.addToCart}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onViewDetails(product)}
-                                    style={{
-                                      backgroundColor: 'var(--brand-card, #FAF6EE)',
-                                      color: 'var(--brand-ink, #1C1917)',
-                                      borderColor: 'var(--brand-border, #D9CDB8)',
-                                    }}
-                                    className="px-3 py-1.5 min-h-[36px] text-xs font-medium border hover:opacity-85 rounded-md transition-opacity cursor-pointer"
-                                  >
-                                    {t.viewDetails}
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
+                              <span
+                                className="font-semibold tabular-nums shrink-0"
+                                style={{ color: 'var(--brand-accent, #7A1C32)' }}
+                              >
+                                {formatCount(index + 1, langCode)}.
+                              </span>
+                              <span>{tip}</span>
+                            </motion.li>
+                          ))}
+                        </ol>
                       </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="py-8 text-center max-w-md mx-auto space-y-3">
-                  <p className="font-display text-lg font-semibold">
-                    {t.advisorEmptyTitle}
-                  </p>
-                  <p
-                    className="text-sm leading-relaxed"
-                    style={{ color: 'var(--brand-muted, #57534E)' }}
+                    )}
+
+                    {advice.recommendations.length > 0 && (
+                      <div
+                        className="pt-4 border-t"
+                        style={{ borderColor: 'var(--brand-border, #D9CDB8)' }}
+                      >
+                        <h4 className="text-sm font-semibold mb-3">
+                          {t.advisorRecTitle}
+                        </h4>
+                        <div className="space-y-3">
+                          {advice.recommendations.map((rec, rIdx) => {
+                            const product = productMap.get(rec.productId);
+                            if (!product) return null;
+                            return (
+                              <motion.div
+                                key={product.id}
+                                initial={{ opacity: 0, y: 12 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.1 + rIdx * 0.09, duration: 0.4, ease: LUXURY_EASE }}
+                                style={{
+                                  backgroundColor: 'var(--brand-card-alt, #EFE6D8)',
+                                  borderColor: 'var(--brand-border, #D9CDB8)',
+                                }}
+                                className="flex flex-col sm:flex-row gap-4 p-3.5 rounded-lg border"
+                              >
+                                <div className="w-full sm:w-28 aspect-[4/3] rounded-md overflow-hidden shrink-0">
+                                  <ResilientImage
+                                    src={product.image}
+                                    alt={product.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+
+                                <div className="flex-1 min-w-0 flex flex-col justify-between">
+                                  <div>
+                                    <div className="flex items-start justify-between gap-2">
+                                      <h5 className="text-base font-bold">
+                                        {product.name}
+                                      </h5>
+                                      <span
+                                        className="text-base font-bold tabular-nums shrink-0"
+                                        style={{ color: 'var(--brand-accent, #7A1C32)' }}
+                                      >
+                                        {formatBDT(product.price, langCode)}
+                                      </span>
+                                    </div>
+                                    <p
+                                      className="text-sm mt-1 leading-relaxed"
+                                      style={{ color: 'var(--brand-muted, #57534E)' }}
+                                    >
+                                      {rec.reason}
+                                    </p>
+                                  </div>
+
+                                  <div className="mt-3 flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onAddToCart(
+                                          product,
+                                          product.sizes[0],
+                                          product.colors[0],
+                                          1,
+                                        )
+                                      }
+                                      style={{
+                                        backgroundColor: 'var(--brand-accent, #7A1C32)',
+                                        color: 'var(--brand-accent-ink, #FFFFFF)',
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium hover:opacity-90 rounded-md transition-opacity cursor-pointer"
+                                    >
+                                      <ShoppingBag className="w-3.5 h-3.5" />
+                                      <span>{t.addToCart}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onViewDetails(product)}
+                                      style={{
+                                        backgroundColor: 'var(--brand-card, #FAF6EE)',
+                                        color: 'var(--brand-ink, #1C1917)',
+                                        borderColor: 'var(--brand-border, #D9CDB8)',
+                                      }}
+                                      className="px-3 py-1.5 min-h-[36px] text-xs font-medium border hover:opacity-85 rounded-md transition-opacity cursor-pointer"
+                                    >
+                                      {t.viewDetails}
+                                    </button>
+                                  </div>
+                                </div>
+                              </motion.div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="empty"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="py-8 text-center max-w-md mx-auto space-y-3"
                   >
-                    {t.advisorEmptyDesc}
-                  </p>
-                </div>
-              )}
+                    <p className="font-display text-xl font-semibold">
+                      {t.advisorEmptyTitle}
+                    </p>
+                    <p
+                      className="text-sm leading-relaxed"
+                      style={{ color: 'var(--brand-muted, #57534E)' }}
+                    >
+                      {t.advisorEmptyDesc}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
       </div>
     </section>

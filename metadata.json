@@ -1,6 +1,6 @@
 {
-  "name": "মল্লিকা ফ্যাশন হাউস | Mallika Fashion House",
-  "description": "ঐতিহ্যবাহী শাড়ি, থ্রি-পিস, টি-শার্ট, থ্রি-কোয়ার্টার প্যান্ট, পাঞ্জাবি, কুর্তি, ওড়না ও সুতি বেডশিটের আধুনিক অনলাইন কাপড়ের দোকান।",
+  "name": "Mallika Fashion House",
+  "description": "Luxury fashion atelier for handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, organic cotton tees, cargo pants, Panjabis, kurtis, muslin ornas, and pure cotton bedsheets.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

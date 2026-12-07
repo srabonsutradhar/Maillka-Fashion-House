@@ -1,7 +1,9 @@
+import { motion } from 'motion/react';
 import { ShoppingBag, User } from 'lucide-react';
 import { formatCount } from '../data/products';
 import type { UITranslationKeys } from '../lib/i18n';
 import type { CategoryKey } from '../types/store';
+import { LUXURY_EASE } from './MotionPrimitives';
 
 interface HeaderProps {
   storeName: string;
@@ -30,7 +32,7 @@ export function Header({
 }: HeaderProps) {
   return (
     <header
-      className="sticky top-0 z-40 backdrop-blur-md border-b"
+      className="sticky top-0 z-40 backdrop-blur-md border-b transition-colors duration-200"
       style={{
         backgroundColor: 'color-mix(in srgb, var(--brand-canvas, #F3ECE1) 92%, transparent)',
         borderColor: 'var(--brand-border, #D9CDB8)',
@@ -38,58 +40,63 @@ export function Header({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
-        <a
+        <motion.a
           href="#top"
+          initial={{ opacity: 0, x: -12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.6, ease: LUXURY_EASE }}
           onClick={(e) => {
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="font-display text-xl sm:text-2xl font-bold tracking-tight whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="text-xl sm:text-2xl font-bold whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 hover:opacity-85 transition-opacity"
           style={{ color: 'var(--brand-ink, #1C1917)' }}
         >
           {storeName}
-        </a>
+        </motion.a>
 
         {/* Zone 2: Concise single-line navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium"
+          className="hidden md:flex items-center gap-7 text-base font-medium"
           style={{ color: 'var(--brand-muted, #57534E)' }}
         >
           <button
             type="button"
             onClick={() => onSelectCategoryJump('all')}
-            className="hover:opacity-100 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="relative py-1 hover:text-[var(--brand-ink,#1C1917)] transition-colors whitespace-nowrap shrink-0 cursor-pointer after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:w-full after:bg-[var(--brand-accent,#7A1C32)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200"
           >
             {t.navAll}
           </button>
           <button
             type="button"
             onClick={() => onSelectCategoryJump('saree-threepiece')}
-            className="hover:opacity-100 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="relative py-1 hover:text-[var(--brand-ink,#1C1917)] transition-colors whitespace-nowrap shrink-0 cursor-pointer after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:w-full after:bg-[var(--brand-accent,#7A1C32)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200"
           >
             {t.navSaree}
           </button>
           <button
             type="button"
             onClick={() => onSelectCategoryJump('tshirt-pant')}
-            className="hover:opacity-100 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="relative py-1 hover:text-[var(--brand-ink,#1C1917)] transition-colors whitespace-nowrap shrink-0 cursor-pointer after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:w-full after:bg-[var(--brand-accent,#7A1C32)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200"
           >
             {t.navTshirt}
           </button>
           <button
             type="button"
             onClick={onJumpToAdvisor}
-            className="hover:opacity-100 hover:underline underline-offset-4 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="relative py-1 hover:text-[var(--brand-ink,#1C1917)] transition-colors whitespace-nowrap shrink-0 cursor-pointer after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:w-full after:bg-[var(--brand-accent,#7A1C32)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200"
           >
             {t.navAdvisor}
           </button>
         </nav>
 
-        {/* Zone 3: Member Profile & Cart Actions */}
+        {/* Zone 3: Member Profile & Bag Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          <motion.button
             type="button"
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.97 }}
             onClick={onOpenProfile}
             aria-label={t.profileBtn}
             style={{
@@ -114,10 +121,12 @@ export function Header({
                 {formatCount(unusedCouponCount, langCode)}
               </span>
             )}
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.97 }}
             onClick={onOpenCart}
             aria-label={`${t.cart} (${cartCount})`}
             style={{
@@ -128,10 +137,16 @@ export function Header({
           >
             <ShoppingBag className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{t.cart}</span>
-            <span className="tabular-nums font-semibold">
+            <motion.span
+              key={cartCount}
+              initial={{ scale: 1.25 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+              className="tabular-nums font-semibold"
+            >
               ({formatCount(cartCount, langCode)})
-            </span>
-          </button>
+            </motion.span>
+          </motion.button>
         </div>
       </div>
     </header>

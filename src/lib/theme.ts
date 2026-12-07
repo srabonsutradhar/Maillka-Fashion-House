@@ -41,6 +41,7 @@ export function getThemeStyleVars(design: StoreDesignSettings): CSSProperties {
   const muted = darkCanvas ? '#BEB4A5' : '#57534E';
   const border = darkCanvas ? '#362F28' : '#D9CDB8';
   const gold = darkCanvas ? '#D4AF37' : '#A67C33';
+  const successColor = darkCanvas ? '#86EFAC' : '#166534';
   const accentInk = darkAccent ? '#FFFFFF' : '#141210';
 
   return {
@@ -55,6 +56,7 @@ export function getThemeStyleVars(design: StoreDesignSettings): CSSProperties {
     '--brand-muted': muted,
     '--brand-border': border,
     '--brand-gold': gold,
+    '--brand-success': successColor,
     backgroundColor: design.canvasColor,
     color: ink,
   } as CSSProperties;

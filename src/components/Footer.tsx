@@ -1,6 +1,7 @@
 import { Mail, MapPin, Phone, RotateCcw, Truck } from 'lucide-react';
 import type { UITranslationKeys } from '../lib/i18n';
 import type { CategoryKey } from '../types/store';
+import { EditorialReveal } from './MotionPrimitives';
 
 interface FooterProps {
   storeName: string;
@@ -31,26 +32,26 @@ export function Footer({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
           {/* Column 1: Store Info */}
-          <div>
+          <EditorialReveal delay={0}>
             <h2
-              className="font-display text-2xl font-bold mb-3"
+              className="text-2xl font-bold mb-3"
               style={{ color: 'var(--brand-ink, #1C1917)' }}
             >
               {storeName}
             </h2>
             <p
-              className="text-sm leading-relaxed mb-5 max-w-sm"
+              className="text-[15px] leading-relaxed mb-5 max-w-sm"
               style={{ color: 'var(--brand-muted, #57534E)' }}
             >
               {t.footerTagline}
             </p>
             <ul
-              className="space-y-2.5 text-sm"
+              className="space-y-2.5 text-[15px]"
               style={{ color: 'var(--brand-muted, #57534E)' }}
             >
               <li className="flex items-start gap-2.5">
                 <MapPin
-                  className="w-4 h-4 mt-0.5 shrink-0"
+                  className="w-4 h-4 mt-1 shrink-0"
                   style={{ color: 'var(--brand-accent, #7A1C32)' }}
                 />
                 <span>{storeAddress || t.footerAddress}</span>
@@ -67,50 +68,55 @@ export function Footer({
                   className="w-4 h-4 shrink-0"
                   style={{ color: 'var(--brand-accent, #7A1C32)' }}
                 />
-                <span>{storeEmail || 'concierge@mallikafashion.com'}</span>
+                <a
+                  href={`mailto:${storeEmail || 'concierge@mallikafashion.com'}`}
+                  className="hover:underline underline-offset-4 break-all transition-colors"
+                >
+                  {storeEmail || 'concierge@mallikafashion.com'}
+                </a>
               </li>
             </ul>
-          </div>
+          </EditorialReveal>
 
           {/* Column 2: Delivery & Return Notes */}
-          <div>
+          <EditorialReveal delay={0.1}>
             <h3
-              className="text-sm font-semibold mb-4"
+              className="text-base font-bold mb-4"
               style={{ color: 'var(--brand-ink, #1C1917)' }}
             >
               {t.footerDeliveryHeading}
             </h3>
             <ul
-              className="space-y-3 text-sm leading-relaxed"
+              className="space-y-3 text-[15px] leading-relaxed"
               style={{ color: 'var(--brand-muted, #57534E)' }}
             >
               <li className="flex items-start gap-2.5">
                 <Truck
-                  className="w-4 h-4 mt-0.5 shrink-0"
+                  className="w-4 h-4 mt-1 shrink-0"
                   style={{ color: 'var(--brand-accent, #7A1C32)' }}
                 />
                 <span>{t.footerDeliveryNote}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <RotateCcw
-                  className="w-4 h-4 mt-0.5 shrink-0"
+                  className="w-4 h-4 mt-1 shrink-0"
                   style={{ color: 'var(--brand-accent, #7A1C32)' }}
                 />
                 <span>{t.footerReturnNote}</span>
               </li>
             </ul>
-          </div>
+          </EditorialReveal>
 
           {/* Column 3: Categories */}
-          <div>
+          <EditorialReveal delay={0.18}>
             <h3
-              className="text-sm font-semibold mb-4"
+              className="text-base font-bold mb-4"
               style={{ color: 'var(--brand-ink, #1C1917)' }}
             >
               {t.footerQuickCategories}
             </h3>
             <div
-              className="flex flex-col items-start gap-2.5 text-sm"
+              className="flex flex-col items-start gap-2.5 text-[15px]"
               style={{ color: 'var(--brand-muted, #57534E)' }}
             >
               <button
@@ -142,21 +148,23 @@ export function Footer({
                 {t.footerCatBedsheet}
               </button>
             </div>
-          </div>
+          </EditorialReveal>
         </div>
 
-        <div
-          className="mt-10 pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"
-          style={{
-            borderColor: 'var(--brand-border, #D9CDB8)',
-            color: 'var(--brand-muted, #57534E)',
-          }}
-        >
-          <p>
-            © 2026 {storeName}. {t.footerCopyrightSuffix}
-          </p>
-          <span>{t.footerBottomTagline}</span>
-        </div>
+        <EditorialReveal delay={0.22} className="mt-10">
+          <div
+            className="pt-6 border-t w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-sm"
+            style={{
+              borderColor: 'var(--brand-border, #D9CDB8)',
+              color: 'var(--brand-muted, #57534E)',
+            }}
+          >
+            <p>
+              © 2026 {storeName}. {t.footerCopyrightSuffix}
+            </p>
+            <span>{t.footerBottomTagline}</span>
+          </div>
+        </EditorialReveal>
       </div>
     </footer>
   );
