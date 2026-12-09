@@ -235,6 +235,38 @@ export const UI_STRINGS_EN = {
   passQuizReadySuffix: 'boutique quizzes ready to unlock discounts',
   passQuizFallback: 'Play boutique quizzes & unlock instant discounts',
   passUnlockNow: 'Unlock Now',
+  // Style Advisor quick presets & messages
+  advisorPreset1Label: 'Festive & Wedding (৳ 3,000–5,000)',
+  advisorPreset1Occasion: 'Family wedding invitation & celebration',
+  advisorPreset1Budget: '3,000 – 5,000 BDT',
+  advisorPreset1Pref: 'Heritage Jamdani saree or tailored Panjabi in rich jewel tones',
+  advisorPreset2Label: 'Summer Breathable Casual (৳ 1,500)',
+  advisorPreset2Occasion: 'Everyday outings and relaxed weekends',
+  advisorPreset2Budget: '1,000 – 2,000 BDT',
+  advisorPreset2Pref: 'Pure cotton t-shirt with three-quarter pant or airy kurti',
+  advisorPreset3Label: 'Refined Office Look (৳ 2,500)',
+  advisorPreset3Occasion: 'Office and daytime formal appointments',
+  advisorPreset3Budget: '1,500 – 2,500 BDT',
+  advisorPreset3Pref: 'Tailored block-print kurti with muslin orna or embroidered 3-piece',
+  advisorPreset4Label: 'Home Sanctuary & Gifting',
+  advisorPreset4Occasion: 'Bedroom styling and family housewarming gift',
+  advisorPreset4Budget: '1,500 – 2,000 BDT',
+  advisorPreset4Pref: '100% combed cotton king-size floral bedsheet set',
+  advisorInputError: 'Please describe your occasion or style preference.',
+  advisorFailError: 'Unable to fetch style advice right now. Please try again.',
+  // Cart & Profile validation / status messages
+  cartErrName: 'Please enter your full name.',
+  cartErrPhone: 'Please enter a valid mobile number (e.g. 017XXXXXXXX).',
+  cartErrAddress: 'Please enter your complete delivery address.',
+  cartErrOrder: 'Could not complete order. Please try again.',
+  profileErrName: 'Please enter your full name (at least 2 characters).',
+  profileErrPhone: 'Please enter a valid phone number.',
+  profileErrAddress: 'Please enter your complete delivery address.',
+  profileErrSave: 'Could not save profile.',
+  googleSignInError: 'Google sign-in failed. Please try again.',
+  adminProfileCardDesc:
+    'Manage products, imagery, pricing, themes, store address, quizzes & live orders directly from your studio.',
+  translationErrorMsg: 'Could not translate everything right now. Please try again.',
 } as const;
 
 export type UITranslationKeys = Record<keyof typeof UI_STRINGS_EN, string>;
@@ -447,6 +479,36 @@ export const UI_STRINGS_BN: UITranslationKeys = {
   passQuizReadySuffix: 'টি বুটিক কুইজের সঠিক উত্তর দিয়ে ছাড় পান',
   passQuizFallback: 'বুটিক কুইজ খেলে তাৎক্ষণিক ডিসকাউন্ট কুপন আনলক করুন',
   passUnlockNow: 'এখনই আনলক করুন',
+  advisorPreset1Label: 'উৎসব ও দাওয়াত (৳ ৩,০০০–৫,০০০)',
+  advisorPreset1Occasion: 'পারিবারিক বিয়ের দাওয়াত ও উৎসব',
+  advisorPreset1Budget: '৩,০০০ – ৫,০০০ টাকা',
+  advisorPreset1Pref: 'ঐতিহ্যবাহী জামদানি বা মার্জিত পাঞ্জাবি, আরামদায়ক ও অভিজাত রঙ',
+  advisorPreset2Label: 'গরমে আরামদায়ক ক্যাজুয়াল (৳ ১,৫০০)',
+  advisorPreset2Occasion: 'দৈনন্দিন ব্যবহার ও বন্ধুদের সাথে আড্ডা',
+  advisorPreset2Budget: '১,০০০ – ২,০০০ টাকা',
+  advisorPreset2Pref: 'খাঁটি সুতি টি-শার্ট ও থ্রি-কোয়ার্টার প্যান্ট বা হালকা কুর্তি',
+  advisorPreset3Label: 'অফিস বা ভার্সিটি লুক (৳ ২,৫০০)',
+  advisorPreset3Occasion: 'অফিস ও প্রতিদিনের কর্মক্ষেত্র',
+  advisorPreset3Budget: '১,৫০০ – ২,৫০০ টাকা',
+  advisorPreset3Pref: 'পরিপাটি কুর্তি ও ওড়না অথবা সুতি থ্রি-পিস',
+  advisorPreset4Label: 'নতুন ঘর সাজানো বা উপহার',
+  advisorPreset4Occasion: 'নতুন বাসা সাজানো ও পারিবারিক উপহার',
+  advisorPreset4Budget: '১,৫০০ – ২,০০০ টাকা',
+  advisorPreset4Pref: '১০০% সুতি রঙ-পাকা কিং সাইজ বেডশিট',
+  advisorInputError: 'অনুগ্রহ করে অন্তত উপলক্ষ বা পছন্দের ধরন লিখুন।',
+  advisorFailError: 'এই মুহূর্তে এআই পরামর্শ নেওয়া যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+  cartErrName: 'অনুগ্রহ করে ক্রেতার নাম লিখুন।',
+  cartErrPhone: 'অনুগ্রহ করে একটি সঠিক মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)।',
+  cartErrAddress: 'অনুগ্রহ করে সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।',
+  cartErrOrder: 'অর্ডার সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+  profileErrName: 'আপনার পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।',
+  profileErrPhone: 'সঠিক মোবাইল নম্বর লিখুন।',
+  profileErrAddress: 'আপনার সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।',
+  profileErrSave: 'প্রোফাইল সংরক্ষণ করা যায়নি।',
+  googleSignInError: 'Google সাইন-ইন করতে সমস্যা হয়েছে।',
+  adminProfileCardDesc:
+    'আপনার প্রোফাইল থেকেই দোকানের পণ্য, ছবি, রেট, কালার থিম, ঠিকানা, কুইজ ও অর্ডার পরিচালনা করতে পারবেন।',
+  translationErrorMsg: 'এই মুহূর্তে সম্পূর্ণ অনুবাদ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
 };
 
 export function formatOrderStatus(
@@ -496,6 +558,77 @@ export function isRtlLanguage(langCodeOrName: string): boolean {
   );
 }
 
+export function resolveLanguageInput(rawInput: string): LanguageOption {
+  const cleaned = rawInput.trim();
+  const lower = cleaned.toLowerCase();
+
+  const aliases: Record<string, string> = {
+    en: 'en',
+    english: 'en',
+    ইংরেজি: 'en',
+    bn: 'bn',
+    bangla: 'bn',
+    bengali: 'bn',
+    বাংলা: 'bn',
+    ar: 'ar',
+    arabic: 'ar',
+    আরবি: 'ar',
+    fr: 'fr',
+    french: 'fr',
+    ফরাসি: 'fr',
+    es: 'es',
+    spanish: 'es',
+    স্প্যানিশ: 'es',
+    it: 'it',
+    italian: 'it',
+    de: 'de',
+    german: 'de',
+    pt: 'pt',
+    portuguese: 'pt',
+    hi: 'hi',
+    hindi: 'hi',
+    হিন্দি: 'hi',
+    ur: 'ur',
+    urdu: 'ur',
+    উর্দু: 'ur',
+    tr: 'tr',
+    turkish: 'tr',
+    ms: 'ms',
+    malay: 'ms',
+    ja: 'ja',
+    japanese: 'ja',
+    zh: 'zh',
+    chinese: 'zh',
+    ko: 'ko',
+    korean: 'ko',
+  };
+
+  const aliasCode = aliases[lower];
+  if (aliasCode) {
+    const preset = PRESET_LANGUAGES.find((p) => p.code === aliasCode);
+    if (preset) return preset;
+  }
+
+  const matchedPreset = PRESET_LANGUAGES.find(
+    (p) =>
+      p.code.toLowerCase() === lower ||
+      p.label.toLowerCase() === lower ||
+      p.nativeLabel.toLowerCase() === lower ||
+      p.promptName.toLowerCase() === lower,
+  );
+  if (matchedPreset) return matchedPreset;
+
+  return {
+    code: `custom-${lower}`,
+    label: cleaned,
+    nativeLabel: cleaned,
+    promptName: cleaned,
+    rtl: isRtlLanguage(cleaned),
+  };
+}
+
+const CACHE_PREFIX = 'mfh_i18n_v2_';
+
 export async function translateStringsBatch(
   targetLanguagePromptName: string,
   stringsMap: Record<string, string>,
@@ -510,57 +643,86 @@ export async function translateStringsBatch(
   )}`;
 
   const cachedMem = MEMORY_CACHE.get(cacheKey);
-  if (cachedMem) return cachedMem;
+  if (cachedMem && Object.keys(cachedMem).length > 0) return cachedMem;
 
   try {
-    const rawStored = window.sessionStorage.getItem(`mfh_i18n_${cacheKey}`);
+    const rawStored = window.sessionStorage.getItem(`${CACHE_PREFIX}${cacheKey}`);
     if (rawStored) {
       const parsed = JSON.parse(rawStored) as Record<string, string>;
-      MEMORY_CACHE.set(cacheKey, parsed);
-      return parsed;
+      if (parsed && Object.keys(parsed).length > 0) {
+        MEMORY_CACHE.set(cacheKey, parsed);
+        return parsed;
+      }
     }
   } catch {
     // Ignore storage quota / privacy errors
   }
 
-  // Chunk into batches of up to 120 keys so large catalogs translate reliably
-  const mergedResult: Record<string, string> = {};
-  const chunkSize = 120;
-
+  // Run balanced 115-key chunks with bounded concurrency (max 3) to avoid API queuing
+  const chunkSize = 115;
+  const chunks: Record<string, string>[] = [];
   for (let i = 0; i < entries.length; i += chunkSize) {
     const chunkObj: Record<string, string> = {};
     for (const [k, v] of entries.slice(i, i + chunkSize)) {
       chunkObj[k] = v;
     }
+    chunks.push(chunkObj);
+  }
 
-    const res = await fetch('/api/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        targetLanguage: targetLanguagePromptName,
-        strings: chunkObj,
-      }),
-    });
+  const chunkResults: Record<string, string>[] = new Array(chunks.length);
+  let nextIdx = 0;
+  const workerCount = Math.min(3, chunks.length);
 
-    if (!res.ok) {
-      const errData = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errData.error || 'Translation service unavailable');
-    }
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIdx < chunks.length) {
+        const currentIdx = nextIdx++;
+        const chunkObj = chunks[currentIdx];
+        const res = await fetch('/api/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetLanguage: targetLanguagePromptName,
+            strings: chunkObj,
+          }),
+        });
 
-    const data = (await res.json()) as { translations?: Record<string, string> };
-    if (data.translations && typeof data.translations === 'object') {
-      Object.assign(mergedResult, data.translations);
+        if (!res.ok) {
+          const errData = (await res.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          throw new Error(errData.error || 'Translation service unavailable');
+        }
+
+        const data = (await res.json()) as {
+          translations?: Record<string, string>;
+        };
+        chunkResults[currentIdx] =
+          data.translations && typeof data.translations === 'object'
+            ? data.translations
+            : {};
+      }
+    }),
+  );
+
+  const mergedResult: Record<string, string> = {};
+  for (const part of chunkResults) {
+    if (part) {
+      Object.assign(mergedResult, part);
     }
   }
 
-  MEMORY_CACHE.set(cacheKey, mergedResult);
-  try {
-    window.sessionStorage.setItem(
-      `mfh_i18n_${cacheKey}`,
-      JSON.stringify(mergedResult),
-    );
-  } catch {
-    // Ignore storage errors
+  // Only cache when meaningful translations were returned (never cache empty failures)
+  if (Object.keys(mergedResult).length >= Math.min(entries.length, Math.ceil(entries.length * 0.5))) {
+    MEMORY_CACHE.set(cacheKey, mergedResult);
+    try {
+      window.sessionStorage.setItem(
+        `${CACHE_PREFIX}${cacheKey}`,
+        JSON.stringify(mergedResult),
+      );
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   return mergedResult;

@@ -128,11 +128,7 @@ export function CustomerProfileDrawer({
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : langCode === 'bn'
-            ? 'Google সাইন-ইন করতে সমস্যা হয়েছে।'
-            : 'Google sign-in failed. Please try again.',
+        err instanceof Error ? err.message : t.googleSignInError,
       );
     } finally {
       setAuthLoading(false);
@@ -152,27 +148,15 @@ export function CustomerProfileDrawer({
     setStatusMsg('');
 
     if (fullName.trim().length < 2) {
-      setErrorMsg(
-        langCode === 'bn'
-          ? 'আপনার পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।'
-          : 'Please enter your full name (at least 2 characters).',
-      );
+      setErrorMsg(t.profileErrName);
       return;
     }
     if (phone.trim().length < 6) {
-      setErrorMsg(
-        langCode === 'bn'
-          ? 'সঠিক মোবাইল নম্বর লিখুন।'
-          : 'Please enter a valid phone number.',
-      );
+      setErrorMsg(t.profileErrPhone);
       return;
     }
     if (defaultAddress.trim().length < 4) {
-      setErrorMsg(
-        langCode === 'bn'
-          ? 'আপনার সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।'
-          : 'Please enter your complete delivery address.',
-      );
+      setErrorMsg(t.profileErrAddress);
       return;
     }
 
@@ -192,11 +176,7 @@ export function CustomerProfileDrawer({
       setStatusMsg(t.profileSavedSuccess);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : langCode === 'bn'
-            ? 'প্রোফাইল সংরক্ষণ করা যায়নি।'
-            : 'Could not save profile.',
+        err instanceof Error ? err.message : t.profileErrSave,
       );
     } finally {
       setSavingProfile(false);
@@ -516,9 +496,7 @@ export function CustomerProfileDrawer({
                           <span>{t.adminStudioActive}</span>
                         </div>
                         <p className="text-xs text-[#57534E] leading-relaxed">
-                          {langCode === 'bn'
-                            ? 'আপনার প্রোফাইল থেকেই দোকানের পণ্য, ছবি, রেট, কালার থিম, ঠিকানা, কুইজ ও অর্ডার পরিচালনা করতে পারবেন।'
-                            : 'Manage products, imagery, pricing, themes, store address, quizzes & live orders directly from your studio.'}
+                          {t.adminProfileCardDesc}
                         </p>
                       </div>
                       <button

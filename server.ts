@@ -13,6 +13,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const UPLOADS_DIR = path.resolve(__dirname, 'uploads');
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const serverTranslationCache = new Map<string, string>();
 
 interface FirebaseAppletConfig {
   projectId: string;
@@ -200,25 +201,51 @@ async function startServer() {
         return;
       }
 
-      const itemsList = entries.map(([key, text]) => ({ key, text }));
+      const itemsList = entries.map(([key, text], idx) => ({
+        idx,
+        key,
+        text,
+      }));
+
+      // Reuse server-side per-(lang, text) translations when available
+      const translations: Record<string, string> = {};
+      const uncachedItems: { idx: number; key: string; text: string }[] = [];
+      const langCacheKeyPrefix = cleanLang.toLowerCase();
+
+      for (const item of itemsList) {
+        const cached = serverTranslationCache.get(`${langCacheKeyPrefix}\u0000${item.text}`);
+        if (cached) {
+          translations[item.key] = cached;
+        } else {
+          uncachedItems.push(item);
+        }
+      }
+
+      if (uncachedItems.length === 0) {
+        res.json({ translations });
+        return;
+      }
+
+      const compactInput = uncachedItems.map((it, i) => ({ i, s: it.text }));
 
       let responseText = '{}';
       let lastError: unknown = null;
-      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+      const modelsToTry = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'] as const;
 
       for (let attempt = 0; attempt < modelsToTry.length; attempt++) {
         const modelName = modelsToTry[attempt];
+        const thinkingLevel =
+          modelName === 'gemini-3.1-flash-lite'
+            ? ThinkingLevel.MINIMAL
+            : ThinkingLevel.LOW;
         try {
           const response = await ai.models.generateContent({
             model: modelName,
-            contents: `Translate the following e-commerce fashion storefront texts into ${cleanLang}. Preserve the exact "key" values, keep luxury boutique tone natural in ${cleanLang}, preserve numbers/brand intent appropriately, and return every key.\n\nInput:\n${JSON.stringify(itemsList)}`,
+            contents: `Translate each item's "s" text into ${cleanLang} for a luxury fashion boutique storefront. Preserve the exact numeric "i" index for every item, keep numbers/currency symbols appropriate, and return all ${compactInput.length} items.\n\nInput:\n${JSON.stringify(compactInput)}`,
             config: {
-              thinkingConfig:
-                modelName === 'gemini-4-hydrogen'
-                  ? { thinkingLevel: ThinkingLevel.LOW }
-                  : { thinkingLevel: ThinkingLevel.MINIMAL },
+              thinkingConfig: { thinkingLevel },
               systemInstruction:
-                'You are an expert luxury fashion copy translator. Translate every provided item accurately into the requested target language while returning strictly matching keys.',
+                'You are an expert luxury fashion copy translator. Translate every provided item accurately into the requested target language while returning matching index numbers.',
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -228,10 +255,10 @@ async function startServer() {
                     items: {
                       type: Type.OBJECT,
                       properties: {
-                        key: { type: Type.STRING },
-                        text: { type: Type.STRING },
+                        i: { type: Type.INTEGER },
+                        t: { type: Type.STRING },
                       },
-                      required: ['key', 'text'],
+                      required: ['i', 't'],
                     },
                   },
                 },
@@ -244,12 +271,10 @@ async function startServer() {
           break;
         } catch (err) {
           lastError = err;
-          const msg = err instanceof Error ? err.message : String(err);
-          const isTransient = msg.includes('503') || msg.includes('429') || msg.includes('UNAVAILABLE');
-          if (!isTransient || attempt === modelsToTry.length - 1) {
+          if (attempt === modelsToTry.length - 1) {
             throw err;
           }
-          await new Promise((r) => setTimeout(r, 400));
+          await new Promise((r) => setTimeout(r, 300));
         }
       }
 
@@ -259,14 +284,28 @@ async function startServer() {
 
       const rawText = responseText;
       const parsed = JSON.parse(rawText) as {
-        items?: { key?: string; text?: string }[];
+        items?: { i?: number; t?: string }[];
       };
 
-      const translations: Record<string, string> = {};
       if (Array.isArray(parsed.items)) {
-        for (const item of parsed.items) {
-          if (typeof item.key === 'string' && typeof item.text === 'string') {
-            translations[item.key] = item.text;
+        for (const out of parsed.items) {
+          if (
+            typeof out.i === 'number' &&
+            Number.isInteger(out.i) &&
+            out.i >= 0 &&
+            out.i < uncachedItems.length &&
+            typeof out.t === 'string' &&
+            out.t.trim().length > 0
+          ) {
+            const orig = uncachedItems[out.i];
+            translations[orig.key] = out.t;
+            if (serverTranslationCache.size > 6000) {
+              serverTranslationCache.clear();
+            }
+            serverTranslationCache.set(
+              `${langCacheKeyPrefix}\u0000${orig.text}`,
+              out.t,
+            );
           }
         }
       }

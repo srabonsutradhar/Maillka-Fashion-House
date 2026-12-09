@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ArrowDown, Award, Check, Search, User as UserIcon, X } from 'lucide-react';
@@ -101,15 +101,35 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Multilingual state (English default with instant switching + Gemini any-language translation)
-  const [selectedLang, setSelectedLang] = useState<LanguageOption>(
-    PRESET_LANGUAGES[0],
-  );
+  // Multilingual state (English default with localStorage persistence + Gemini any-language translation)
+  const [selectedLang, setSelectedLang] = useState<LanguageOption>(() => {
+    try {
+      const saved = window.localStorage.getItem('mfh_selected_lang');
+      if (saved) {
+        const parsed = JSON.parse(saved) as LanguageOption;
+        if (parsed && parsed.code && parsed.promptName) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return PRESET_LANGUAGES[0];
+  });
   const [translatedUi, setTranslatedUi] = useState<Partial<UITranslationKeys>>({});
   const [translatedContent, setTranslatedContent] = useState<
     Record<string, string>
   >({});
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const prevLangCodeRef = useRef<string>(selectedLang.code);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('mfh_selected_lang', JSON.stringify(selectedLang));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [selectedLang]);
 
   // Live Firestore state
   const [liveProducts, setLiveProducts] = useState<Product[]>(PRODUCTS);
@@ -380,6 +400,9 @@ export default function App() {
             ...c,
             name: seed.colors[idx]?.name || c.name,
           })),
+          sizes: p.sizes.map((sz, idx) =>
+            containsBengaliScript(sz) ? seed.sizes[idx] || sz : sz,
+          ),
         };
       }
       return p;
@@ -404,6 +427,23 @@ export default function App() {
   // Dynamic translation effect across English (default), Bengali, and any world language
   useEffect(() => {
     let cancelled = false;
+
+    if (prevLangCodeRef.current !== selectedLang.code) {
+      prevLangCodeRef.current = selectedLang.code;
+      setTranslatedUi({});
+      setTranslatedContent({});
+    }
+
+    const notifyTranslationError = () => {
+      const msg =
+        selectedLang.code === 'bn'
+          ? UI_STRINGS_BN.translationErrorMsg
+          : UI_STRINGS_EN.translationErrorMsg;
+      setToastMessage(msg);
+      window.setTimeout(() => {
+        setToastMessage((prev) => (prev === msg ? '' : prev));
+      }, 3400);
+    };
 
     const runTranslation = async () => {
       // Case 1: English default — translate any custom admin-entered Bengali text cleanly
@@ -461,6 +501,11 @@ export default function App() {
               customBengaliPayload[`prod.${p.id}.color.${cIdx}`] = c.name;
             }
           });
+          p.sizes.forEach((sz, sIdx) => {
+            if (containsBengaliScript(sz)) {
+              customBengaliPayload[`prod.${p.id}.size.${sIdx}`] = sz;
+            }
+          });
         });
 
         englishBaselineQuizzes.forEach((qz) => {
@@ -494,6 +539,7 @@ export default function App() {
           }
         } catch (err) {
           console.error('Custom English translation error:', err);
+          if (!cancelled) notifyTranslationError();
         } finally {
           if (!cancelled) setIsTranslating(false);
         }
@@ -528,6 +574,9 @@ export default function App() {
         }
         p.colors.forEach((c, cIdx) => {
           dynamicPayload[`prod.${p.id}.color.${cIdx}`] = c.name;
+        });
+        p.sizes.forEach((sz, sIdx) => {
+          dynamicPayload[`prod.${p.id}.size.${sIdx}`] = sz;
         });
       });
 
@@ -566,10 +615,14 @@ export default function App() {
           if (!cancelled) {
             setTranslatedUi(uiMap as Partial<UITranslationKeys>);
             setTranslatedContent(contentMap);
+            if (Object.keys(uiMap).length === 0) {
+              notifyTranslationError();
+            }
           }
         }
       } catch (err) {
         console.error('Translation error:', err);
+        if (!cancelled) notifyTranslationError();
       } finally {
         if (!cancelled) {
           setIsTranslating(false);
@@ -631,6 +684,9 @@ export default function App() {
         ...c,
         name: translatedContent[`prod.${p.id}.color.${idx}`] || c.name,
       })),
+      sizes: p.sizes.map(
+        (sz, idx) => translatedContent[`prod.${p.id}.size.${idx}`] || sz,
+      ),
     }));
   }, [englishBaselineProducts, translatedContent]);
 
@@ -1382,6 +1438,7 @@ export default function App() {
         <CartDrawer
           isOpen={isCartOpen}
           items={cartItems}
+          localizedProducts={localizedProducts}
           langCode={selectedLang.code}
           t={t}
           user={user}

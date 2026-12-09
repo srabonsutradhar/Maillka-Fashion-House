@@ -26,60 +26,6 @@ interface StyleAdvisorSectionProps {
   ) => void;
 }
 
-const PRESET_SCENARIOS_BN = [
-  {
-    label: 'উৎসব ও দাওয়াত (৳ ৩,০০০–৫,০০০)',
-    occasion: 'পারিবারিক বিয়ের দাওয়াত ও উৎসব',
-    budget: '৩,০০০ – ৫,০০০ টাকা',
-    preference: 'ঐতিহ্যবাহী জামদানি বা মার্জিত পাঞ্জাবি, আরামদায়ক ও অভিজাত রঙ',
-  },
-  {
-    label: 'গরমে আরামদায়ক ক্যাজুয়াল (৳ ১,৫০০)',
-    occasion: 'দৈনন্দিন ব্যবহার ও বন্ধুদের সাথে আড্ডা',
-    budget: '১,০০০ – ২,০০০ টাকা',
-    preference: 'খাঁটি সুতি টি-শার্ট ও থ্রি-কোয়ার্টার প্যান্ট বা হালকা কুর্তি',
-  },
-  {
-    label: 'অফিস বা ভার্সিটি লুক (৳ ২,৫০০)',
-    occasion: 'অফিস ও প্রতিদিনের কর্মক্ষেত্র',
-    budget: '১,৫০০ – ২,৫০০ টাকা',
-    preference: 'পরিপাটি কুর্তি ও ওড়না অথবা সুতি থ্রি-পিস',
-  },
-  {
-    label: 'নতুন ঘর সাজানো বা উপহার',
-    occasion: 'নতুন বাসা সাজানো ও পারিবারিক উপহার',
-    budget: '১,৫০০ – ২,০০০ টাকা',
-    preference: '১০০% সুতি রঙ-পাকা কিং সাইজ বেডশিট',
-  },
-];
-
-const PRESET_SCENARIOS_EN = [
-  {
-    label: 'Festive & Wedding (৳ 3,000–5,000)',
-    occasion: 'Family wedding invitation & celebration',
-    budget: '3,000 – 5,000 BDT',
-    preference: 'Heritage Jamdani saree or tailored Panjabi in rich jewel tones',
-  },
-  {
-    label: 'Summer Breathable Casual (৳ 1,500)',
-    occasion: 'Everyday outings and relaxed weekends',
-    budget: '1,000 – 2,000 BDT',
-    preference: 'Pure cotton t-shirt with three-quarter pant or airy kurti',
-  },
-  {
-    label: 'Refined Office Look (৳ 2,500)',
-    occasion: 'Office and daytime formal appointments',
-    budget: '1,500 – 2,500 BDT',
-    preference: 'Tailored block-print kurti with muslin orna or embroidered 3-piece',
-  },
-  {
-    label: 'Home Sanctuary & Gifting',
-    occasion: 'Bedroom styling and family housewarming gift',
-    budget: '1,500 – 2,000 BDT',
-    preference: '100% combed cotton king-size floral bedsheet set',
-  },
-];
-
 export function StyleAdvisorSection({
   products,
   langCode,
@@ -88,17 +34,42 @@ export function StyleAdvisorSection({
   onViewDetails,
   onAddToCart,
 }: StyleAdvisorSectionProps) {
-  const [occasion, setOccasion] = useState('');
-  const [budget, setBudget] = useState('');
-  const [preference, setPreference] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [occasion, setOccasion] = useState<string>('');
+  const [budget, setBudget] = useState<string>('');
+  const [preference, setPreference] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
   const [advice, setAdvice] = useState<StyleAdviceResponse | null>(null);
 
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const presets = langCode === 'bn' ? PRESET_SCENARIOS_BN : PRESET_SCENARIOS_EN;
+  const presets = [
+    {
+      label: t.advisorPreset1Label,
+      occasion: t.advisorPreset1Occasion,
+      budget: t.advisorPreset1Budget,
+      preference: t.advisorPreset1Pref,
+    },
+    {
+      label: t.advisorPreset2Label,
+      occasion: t.advisorPreset2Occasion,
+      budget: t.advisorPreset2Budget,
+      preference: t.advisorPreset2Pref,
+    },
+    {
+      label: t.advisorPreset3Label,
+      occasion: t.advisorPreset3Occasion,
+      budget: t.advisorPreset3Budget,
+      preference: t.advisorPreset3Pref,
+    },
+    {
+      label: t.advisorPreset4Label,
+      occasion: t.advisorPreset4Occasion,
+      budget: t.advisorPreset4Budget,
+      preference: t.advisorPreset4Pref,
+    },
+  ];
 
-  const applyPreset = (preset: (typeof PRESET_SCENARIOS_EN)[number]) => {
+  const applyPreset = (preset: (typeof presets)[number]) => {
     setOccasion(preset.occasion);
     setBudget(preset.budget);
     setPreference(preset.preference);
@@ -110,11 +81,7 @@ export function StyleAdvisorSection({
     setError('');
 
     if (!occasion.trim() && !preference.trim()) {
-      setError(
-        langCode === 'bn'
-          ? 'অনুগ্রহ করে অন্তত উপলক্ষ বা পছন্দের ধরন লিখুন।'
-          : 'Please describe your occasion or style preference.',
-      );
+      setError(t.advisorInputError);
       return;
     }
 
@@ -145,17 +112,13 @@ export function StyleAdvisorSection({
 
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error || 'Unable to generate style recommendation.');
+        setError(data.error || t.advisorFailError);
         return;
       }
 
       setAdvice(data as StyleAdviceResponse);
     } catch {
-      setError(
-        langCode === 'bn'
-          ? 'নেটওয়ার্ক সমস্যার কারণে পরামর্শক সেবাটি এই মুহূর্তে সাড়া দিচ্ছে না।'
-          : 'Network error while reaching style concierge.',
-      );
+      setError(t.advisorFailError);
     } finally {
       setLoading(false);
     }

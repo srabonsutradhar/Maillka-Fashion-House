@@ -23,6 +23,7 @@ import type {
   CartItem,
   CheckoutFormData,
   OrderConfirmation,
+  Product,
   UserCoupon,
   UserProfile,
 } from '../types/store';
@@ -33,6 +34,7 @@ import { ResilientImage } from './ResilientImage';
 interface CartDrawerProps {
   isOpen: boolean;
   items: CartItem[];
+  localizedProducts?: Product[];
   langCode: string;
   t: UITranslationKeys;
   user: User | null;
@@ -52,6 +54,7 @@ const FREE_DELIVERY_THRESHOLD = 2500;
 export function CartDrawer({
   isOpen,
   items,
+  localizedProducts = [],
   langCode,
   t,
   user,
@@ -63,6 +66,25 @@ export function CartDrawer({
   onRemoveItem,
   onClearCart,
 }: CartDrawerProps) {
+  const localizedProductMap = new Map(localizedProducts.map((p) => [p.id, p]));
+  const resolveCartItem = (item: CartItem) => {
+    const live = localizedProductMap.get(item.product.id) || item.product;
+    const colorIdx = item.product.colors.findIndex(
+      (c) => c.hex === item.selectedColor.hex || c.name === item.selectedColor.name,
+    );
+    const sizeIdx = item.product.sizes.indexOf(item.selectedSize);
+    return {
+      product: live,
+      colorName:
+        colorIdx >= 0 && live.colors[colorIdx]
+          ? live.colors[colorIdx].name
+          : item.selectedColor.name,
+      size:
+        sizeIdx >= 0 && live.sizes[sizeIdx]
+          ? live.sizes[sizeIdx]
+          : item.selectedSize,
+    };
+  };
   const [step, setStep] = useState<DrawerStep>('cart');
   const [form, setForm] = useState<CheckoutFormData>({
     customerName: '',
@@ -114,7 +136,7 @@ export function CartDrawer({
   }, [user]);
 
   const subtotal = items.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) => sum + resolveCartItem(item).product.price * item.quantity,
     0,
   );
   const unusedCoupons = userCoupons.filter((c) => !c.used);
@@ -158,27 +180,15 @@ export function CartDrawer({
     setFormError('');
 
     if (!form.customerName.trim()) {
-      setFormError(
-        langCode === 'bn'
-          ? 'অনুগ্রহ করে ক্রেতার নাম লিখুন।'
-          : 'Please enter your full name.',
-      );
+      setFormError(t.cartErrName);
       return;
     }
     if (!form.phone.trim() || form.phone.trim().length < 6) {
-      setFormError(
-        langCode === 'bn'
-          ? 'অনুগ্রহ করে একটি সঠিক মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)।'
-          : 'Please enter a valid mobile number (e.g. 017XXXXXXXX).',
-      );
+      setFormError(t.cartErrPhone);
       return;
     }
     if (!form.address.trim() || form.address.trim().length < 4) {
-      setFormError(
-        langCode === 'bn'
-          ? 'অনুগ্রহ করে সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।'
-          : 'Please enter your complete delivery address.',
-      );
+      setFormError(t.cartErrAddress);
       return;
     }
 
@@ -186,14 +196,17 @@ export function CartDrawer({
     try {
       const orderReceipt = await createOrderInFirestore(
         form,
-        items.map((item) => ({
-          productId: item.product.id,
-          name: item.product.name,
-          size: item.selectedSize,
-          colorName: item.selectedColor.name,
-          quantity: item.quantity,
-          unitPrice: item.product.price,
-        })),
+        items.map((item) => {
+          const resolved = resolveCartItem(item);
+          return {
+            productId: resolved.product.id,
+            name: resolved.product.name,
+            size: resolved.size,
+            colorName: resolved.colorName,
+            quantity: item.quantity,
+            unitPrice: resolved.product.price,
+          };
+        }),
         {
           userId: user?.emailVerified ? user.uid : undefined,
           coupon: activeCoupon,
@@ -224,11 +237,7 @@ export function CartDrawer({
       setStep('confirmation');
       onClearCart();
     } catch {
-      setFormError(
-        langCode === 'bn'
-          ? 'অর্ডার সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
-          : 'Could not complete order. Please try again.',
-      );
+      setFormError(t.cartErrOrder);
     } finally {
       setIsSubmitting(false);
     }
@@ -381,7 +390,9 @@ export function CartDrawer({
                         style={{ borderColor: 'var(--brand-border, #D9CDB8)' }}
                       >
                         <AnimatePresence initial={false}>
-                          {items.map((item) => (
+                          {items.map((item) => {
+                            const resolved = resolveCartItem(item);
+                            return (
                             <motion.li
                               key={item.key}
                               layout
@@ -396,8 +407,8 @@ export function CartDrawer({
                                 className="w-20 h-20 rounded-lg overflow-hidden border shrink-0"
                               >
                                 <ResilientImage
-                                  src={item.product.image}
-                                  alt={item.product.name}
+                                  src={resolved.product.image}
+                                  alt={resolved.product.name}
                                   className="w-full h-full object-cover"
                                 />
                               </div>
@@ -405,7 +416,7 @@ export function CartDrawer({
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-start justify-between gap-2">
                                   <h3 className="text-sm font-semibold leading-snug line-clamp-2">
-                                    {item.product.name}
+                                    {resolved.product.name}
                                   </h3>
                                   <button
                                     type="button"
@@ -421,7 +432,7 @@ export function CartDrawer({
                                   className="text-xs mt-1"
                                   style={{ color: 'var(--brand-muted, #57534E)' }}
                                 >
-                                  {item.selectedSize} · {item.selectedColor.name}
+                                  {resolved.size} · {resolved.colorName}
                                 </p>
 
                                 <div className="mt-3 flex items-center justify-between gap-3">
@@ -454,12 +465,13 @@ export function CartDrawer({
                                   </div>
 
                                   <span className="text-sm font-bold tabular-nums">
-                                    {formatBDT(item.product.price * item.quantity, langCode)}
+                                    {formatBDT(resolved.product.price * item.quantity, langCode)}
                                   </span>
                                 </div>
                               </div>
                             </motion.li>
-                          ))}
+                            );
+                          })}
                         </AnimatePresence>
                       </ul>
                     </div>

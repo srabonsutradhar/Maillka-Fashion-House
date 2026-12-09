@@ -35,21 +35,24 @@ export function ProductDetailModal({
   onAddToCart,
   onAddAndOpenCart,
 }: ProductDetailModalProps) {
-  const [selectedSize, setSelectedSize] = useState<string>('');
-  const [selectedColor, setSelectedColor] = useState<ProductColor | null>(null);
+  const [selectedSizeIdx, setSelectedSizeIdx] = useState<number>(0);
+  const [selectedColorIdx, setSelectedColorIdx] = useState<number>(0);
   const [activeImage, setActiveImage] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
   const [addedFeedback, setAddedFeedback] = useState<boolean>(false);
 
+  const productId = product?.id ?? null;
+
   useEffect(() => {
-    if (product) {
-      setSelectedSize(product.sizes[0]);
-      setSelectedColor(product.colors[0]);
+    if (productId && product) {
+      setSelectedSizeIdx(0);
+      setSelectedColorIdx(0);
       setActiveImage(product.image);
       setQuantity(1);
       setAddedFeedback(false);
     }
-  }, [product]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
 
   useEffect(() => {
     if (!product) return;
@@ -60,8 +63,12 @@ export function ProductDetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [product, onClose]);
 
-  const activeSize = product ? selectedSize || product.sizes[0] : '';
-  const activeColor = product ? selectedColor || product.colors[0] : null;
+  const activeSize = product
+    ? product.sizes[selectedSizeIdx] || product.sizes[0] || ''
+    : '';
+  const activeColor = product
+    ? product.colors[selectedColorIdx] || product.colors[0] || null
+    : null;
   const allImages = product
     ? [
         product.image,
@@ -266,13 +273,13 @@ export function ProductDetailModal({
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {product.colors.map((color) => {
+                    {product.colors.map((color, cIdx) => {
                       const isActive = activeColor.name === color.name;
                       return (
                         <button
-                          key={color.name}
+                          key={`${color.hex}-${cIdx}`}
                           type="button"
-                          onClick={() => setSelectedColor(color)}
+                          onClick={() => setSelectedColorIdx(cIdx)}
                           style={{
                             borderColor: isActive
                               ? 'var(--brand-accent, #7A1C32)'
@@ -303,13 +310,13 @@ export function ProductDetailModal({
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {product.sizes.map((size) => {
+                    {product.sizes.map((size, sIdx) => {
                       const isActive = activeSize === size;
                       return (
                         <button
-                          key={size}
+                          key={`${size}-${sIdx}`}
                           type="button"
-                          onClick={() => setSelectedSize(size)}
+                          onClick={() => setSelectedSizeIdx(sIdx)}
                           style={
                             isActive
                               ? {

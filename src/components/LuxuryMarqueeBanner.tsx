@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, Globe, Languages, Loader2 } from 'lucide-react';
-import { PRESET_LANGUAGES, type LanguageOption } from '../lib/i18n';
+import {
+  PRESET_LANGUAGES,
+  resolveLanguageInput,
+  type LanguageOption,
+} from '../lib/i18n';
 import type { BannerSpeedOption } from '../types/store';
 import { LUXURY_EASE } from './MotionPrimitives';
 
@@ -75,12 +79,7 @@ export function LuxuryMarqueeBanner({
     e.preventDefault();
     const cleaned = customLang.trim();
     if (!cleaned) return;
-    onSelectLanguage({
-      code: `custom-${cleaned.toLowerCase()}`,
-      label: cleaned,
-      nativeLabel: cleaned,
-      promptName: cleaned,
-    });
+    onSelectLanguage(resolveLanguageInput(cleaned));
     setCustomLang('');
     setIsMenuOpen(false);
   };
