@@ -169,3 +169,12 @@ export interface StyleAdviceResponse {
   stylingTips: string[];
   recommendations: StyleAdviceRecommendation[];
 }
+
+export interface AdminEmailAccess {
+  email: string;
+  note?: string;
+  role: 'admin';
+  addedByUid: string;
+  addedByEmail: string;
+  createdAtText?: string;
+}

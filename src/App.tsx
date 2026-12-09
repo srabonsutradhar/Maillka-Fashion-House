@@ -50,6 +50,7 @@ import {
 import {
   seedInitialCatalogIfEmpty,
   subscribeActiveQuizzes,
+  subscribeAdminEmails,
   subscribeAdminQuizzes,
   subscribeAllProductsAdmin,
   subscribeDraftDesign,
@@ -62,6 +63,7 @@ import {
 } from './lib/storeSync';
 import { getThemeStyleVars, isDarkColor } from './lib/theme';
 import type {
+  AdminEmailAccess,
   CartItem,
   CategoryKey,
   Product,
@@ -146,9 +148,11 @@ export default function App() {
   const [activeQuizzes, setActiveQuizzes] = useState<QuizPublic[]>([]);
   const [adminQuizzes, setAdminQuizzes] = useState<QuizAdminItem[]>([]);
 
-  // Auth, Customer Profile & Admin status (never exposes admin email in client UI)
+  // Auth, Customer Profile & Admin status (never exposes admin email in public UI)
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [mainOwnerEmail, setMainOwnerEmail] = useState<string>('');
+  const [adminEmails, setAdminEmails] = useState<AdminEmailAccess[]>([]);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [userCoupons, setUserCoupons] = useState<UserCoupon[]>([]);
   const [userOrders, setUserOrders] = useState<StoredOrder[]>([]);
@@ -206,6 +210,7 @@ export default function App() {
       setUser(currentUser);
       if (!currentUser || !currentUser.emailVerified) {
         setIsAdmin(false);
+        setMainOwnerEmail('');
         return;
       }
 
@@ -216,21 +221,36 @@ export default function App() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (verifyRes.ok) {
-          const data = (await verifyRes.json()) as { isAdmin?: boolean };
+          const data = (await verifyRes.json()) as {
+            isAdmin?: boolean;
+            mainOwnerEmail?: string;
+          };
           if (data.isAdmin) {
             setIsAdmin(true);
+            setMainOwnerEmail(data.mainOwnerEmail || '');
             return;
           }
         }
       } catch {
-        // Fallback to Firestore /admins/{uid} check
+        // Fallback to Firestore /adminEmails/{email} or /admins/{uid} check
       }
 
       try {
+        const cleanEmail = (currentUser.email || '').trim().toLowerCase();
+        if (cleanEmail) {
+          const emailAdminDoc = await getDoc(doc(db, 'adminEmails', cleanEmail));
+          if (emailAdminDoc.exists()) {
+            setIsAdmin(true);
+            setMainOwnerEmail('');
+            return;
+          }
+        }
         const adminDoc = await getDoc(doc(db, 'admins', currentUser.uid));
         setIsAdmin(adminDoc.exists());
+        setMainOwnerEmail('');
       } catch {
         setIsAdmin(false);
+        setMainOwnerEmail('');
       }
     });
 
@@ -273,6 +293,7 @@ export default function App() {
   useEffect(() => {
     if (!user || !isAdmin) {
       setAdminQuizzes([]);
+      setAdminEmails([]);
       return;
     }
 
@@ -301,11 +322,19 @@ export default function App() {
       (err) => console.error('Admin quizzes subscription error:', err),
     );
 
+    const unsubAdminEmails = subscribeAdminEmails(
+      (emailList) => {
+        setAdminEmails(emailList);
+      },
+      (err) => console.error('Admin emails subscription error:', err),
+    );
+
     return () => {
       unsubAllProducts();
       unsubDraftDesign();
       unsubOrders();
       unsubAdminQuizzes();
+      unsubAdminEmails();
     };
   }, [user, isAdmin]);
 
@@ -1479,6 +1508,8 @@ export default function App() {
             onClose={() => setIsAdminOpen(false)}
             user={user}
             isAdmin={isAdmin}
+            mainOwnerEmail={mainOwnerEmail}
+            adminEmails={adminEmails}
             products={adminProducts}
             publishedDesign={publishedDesign}
             draftDesign={draftDesign}

@@ -20,6 +20,7 @@ import {
   type QuizSeedInput,
 } from '../data/products';
 import type {
+  AdminEmailAccess,
   CheckoutFormData,
   OrderConfirmation,
   OrderItemSummary,
@@ -1015,5 +1016,140 @@ export async function claimQuizCouponInFirestore(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// =========================================================
+// Admin Email Access Registry (Main Owner + Delegated Admins)
+// =========================================================
+
+export function normalizeAdminEmail(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function isValidAdminEmailFormat(email: string): boolean {
+  const clean = normalizeAdminEmail(email);
+  return (
+    clean.length >= 5 &&
+    clean.length <= 150 &&
+    /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(clean)
+  );
+}
+
+export function subscribeAdminEmails(
+  onData: (admins: AdminEmailAccess[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'adminEmails';
+  return onSnapshot(
+    collection(db, path),
+    (snapshot) => {
+      const list: AdminEmailAccess[] = snapshot.docs
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          const ts = data.createdAt as { toDate?: () => Date } | undefined;
+          return {
+            email: normalizeAdminEmail(String(data.email || d.id)),
+            note: data.note ? String(data.note) : undefined,
+            role: 'admin' as const,
+            addedByUid: String(data.addedByUid || ''),
+            addedByEmail: String(data.addedByEmail || ''),
+            createdAtText: ts?.toDate
+              ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+              : undefined,
+          };
+        })
+        .sort((a, b) => a.email.localeCompare(b.email));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export async function addAdminEmailToFirestore(
+  emailRaw: string,
+  noteRaw: string,
+  actor: { uid: string; email?: string | null },
+): Promise<void> {
+  const cleanEmail = normalizeAdminEmail(emailRaw);
+  const cleanNote = noteRaw.trim().slice(0, 80);
+  const actorEmail =
+    normalizeAdminEmail(actor.email || '') || 'main-owner@admin';
+  const path = `adminEmails/${cleanEmail}`;
+
+  const payload: Record<string, unknown> = {
+    email: cleanEmail,
+    role: 'admin',
+    addedByUid: actor.uid,
+    addedByEmail: actorEmail.slice(0, 150),
+    createdAt: serverTimestamp(),
+  };
+  if (cleanNote) {
+    payload.note = cleanNote;
+  }
+
+  try {
+    await setDoc(doc(db, 'adminEmails', cleanEmail), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function replaceDelegatedAdminEmailsInFirestore(
+  newEmailRaw: string,
+  noteRaw: string,
+  existingAdmins: AdminEmailAccess[],
+  mainOwnerEmail: string,
+  actor: { uid: string; email?: string | null },
+): Promise<void> {
+  const cleanEmail = normalizeAdminEmail(newEmailRaw);
+  const cleanMain = normalizeAdminEmail(mainOwnerEmail);
+  const cleanNote = noteRaw.trim().slice(0, 80);
+  const actorEmail =
+    normalizeAdminEmail(actor.email || '') || 'main-owner@admin';
+
+  const payload: Record<string, unknown> = {
+    email: cleanEmail,
+    role: 'admin',
+    addedByUid: actor.uid,
+    addedByEmail: actorEmail.slice(0, 150),
+    createdAt: serverTimestamp(),
+  };
+  if (cleanNote) {
+    payload.note = cleanNote;
+  }
+
+  try {
+    const alreadyExists = existingAdmins.some((item) => item.email === cleanEmail);
+    const batch = writeBatch(db);
+    for (const item of existingAdmins) {
+      if (item.email !== cleanEmail && item.email !== cleanMain) {
+        batch.delete(doc(db, 'adminEmails', item.email));
+      }
+    }
+    if (!alreadyExists && cleanEmail !== cleanMain) {
+      batch.set(doc(db, 'adminEmails', cleanEmail), payload);
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `adminEmails/${cleanEmail}`);
+  }
+}
+
+export async function removeAdminEmailFromFirestore(
+  emailRaw: string,
+): Promise<void> {
+  const cleanEmail = normalizeAdminEmail(emailRaw);
+  const path = `adminEmails/${cleanEmail}`;
+  try {
+    await deleteDoc(doc(db, 'adminEmails', cleanEmail));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

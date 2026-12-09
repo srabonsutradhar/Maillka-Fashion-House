@@ -17,6 +17,7 @@ import {
   Package,
   Palette,
   Save,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { DEFAULT_DESIGN_SETTINGS } from '../data/products';
@@ -24,6 +25,7 @@ import { auth, googleProvider } from '../lib/firebase';
 import { uploadProductImageFromDevice } from '../lib/imageUpload';
 import { saveDesignSettings } from '../lib/storeSync';
 import type {
+  AdminEmailAccess,
   Product,
   QuizAdminItem,
   StoreDesignSettings,
@@ -31,6 +33,7 @@ import type {
 } from '../types/store';
 import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
+import { AdminAccessTab } from './admin/AdminAccessTab';
 import { AdminBannerTab } from './admin/AdminBannerTab';
 import { AdminContactTab } from './admin/AdminContactTab';
 import { AdminHeroTab } from './admin/AdminHeroTab';
@@ -45,6 +48,8 @@ interface AdminPanelDrawerProps {
   onClose: () => void;
   user: User | null;
   isAdmin: boolean;
+  mainOwnerEmail: string;
+  adminEmails: AdminEmailAccess[];
   products: Product[];
   publishedDesign: StoreDesignSettings;
   draftDesign: StoreDesignSettings | null;
@@ -62,7 +67,8 @@ type AdminSection =
   | 'banner'
   | 'hero'
   | 'theme'
-  | 'layout';
+  | 'layout'
+  | 'admin-access';
 
 interface NavGroup {
   groupTitle: string;
@@ -80,6 +86,8 @@ export function AdminPanelDrawer({
   onClose,
   user,
   isAdmin,
+  mainOwnerEmail,
+  adminEmails,
   products,
   publishedDesign,
   draftDesign,
@@ -196,10 +204,16 @@ export function AdminPanelDrawer({
             icon: Award,
             badge: quizzes.length.toLocaleString('bn-BD'),
           },
+          {
+            key: 'admin-access',
+            label: 'অ্যাডমিন জিমেইল ও মালিকানা',
+            icon: ShieldCheck,
+            badge: (1 + adminEmails.filter((a) => a.email !== mainOwnerEmail).length).toLocaleString('bn-BD'),
+          },
         ],
       },
     ],
-    [products.length, orders.length, quizzes.length],
+    [products.length, orders.length, quizzes.length, adminEmails, mainOwnerEmail],
   );
 
   const flatItems = useMemo(
@@ -720,6 +734,16 @@ export function AdminPanelDrawer({
                         <AdminQuizzesTab
                           user={user}
                           quizzes={quizzes}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'admin-access' && (
+                        <AdminAccessTab
+                          user={user}
+                          mainOwnerEmail={mainOwnerEmail}
+                          adminEmails={adminEmails}
                           onSuccess={showSuccess}
                           onError={showError}
                         />

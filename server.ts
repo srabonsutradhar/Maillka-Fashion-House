@@ -38,7 +38,10 @@ const BOOTSTRAP_ADMIN_EMAIL = 'srabon10010@gmail.com';
 
 async function verifyAdminIdToken(
   authHeader: string | undefined,
-): Promise<{ ok: true; uid: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; uid: string; email: string; isMainOwner: boolean }
+  | { ok: false; error: string }
+> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return { ok: false, error: 'অ্যাডমিন অনুমোদন টোকেন পাওয়া যায়নি।' };
   }
@@ -78,8 +81,20 @@ async function verifyAdminIdToken(
       return { ok: false, error: 'যাচাইকৃত ইমেইলসহ লগইন প্রয়োজন।' };
     }
 
-    if (user.email === BOOTSTRAP_ADMIN_EMAIL) {
-      return { ok: true, uid: user.localId };
+    const normalizedEmail = (user.email || '').trim().toLowerCase();
+    const isMain = normalizedEmail === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+    if (isMain) {
+      return { ok: true, uid: user.localId, email: normalizedEmail, isMainOwner: true };
+    }
+
+    if (normalizedEmail) {
+      const adminEmailUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId)}/databases/${encodeURIComponent(FIREBASE_CONFIG.firestoreDatabaseId)}/documents/adminEmails/${encodeURIComponent(normalizedEmail)}`;
+      const adminEmailRes = await fetch(adminEmailUrl, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (adminEmailRes.ok) {
+        return { ok: true, uid: user.localId, email: normalizedEmail, isMainOwner: false };
+      }
     }
 
     // Check /admins/{uid} document using caller's verified ID token
@@ -88,7 +103,7 @@ async function verifyAdminIdToken(
       headers: { Authorization: `Bearer ${idToken}` },
     });
     if (adminCheckRes.ok) {
-      return { ok: true, uid: user.localId };
+      return { ok: true, uid: user.localId, email: normalizedEmail, isMainOwner: false };
     }
 
     return { ok: false, error: 'এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই।' };
@@ -162,7 +177,11 @@ async function startServer() {
       res.json({ isAdmin: false });
       return;
     }
-    res.json({ isAdmin: true });
+    res.json({
+      isAdmin: true,
+      isMainOwner: authCheck.isMainOwner,
+      mainOwnerEmail: BOOTSTRAP_ADMIN_EMAIL.toLowerCase(),
+    });
   });
 
   app.post('/api/translate', async (req, res) => {

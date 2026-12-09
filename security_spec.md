@@ -8,7 +8,7 @@
 5. Coupon redemption on `/users/{uid}/coupons/{quizId}` may ONLY transition `used` from `false` to `true` (`usedInOrderId`, `usedAt == request.time`) and can never be reverted or tampered with.
 6. Shoppers may create `/orders/{orderId}` with `status == 'নতুন অর্ডার'` and `createdAt == request.time`. If `userId` is present, it must equal `request.auth.uid`. If `couponQuizId` or `discountAmount > 0` is present, the coupon must exist for `request.auth.uid` with `used == false`, be atomically marked `used == true` in the same batch (`getAfter`), and `discountAmount` must not exceed the coupon's configured discount cap while `subtotal >= minOrderAmount`.
 7. Customer PII in `/orders/{orderId}` and `/users/{uid}` is strictly isolated to the owning `userId` (`isVerifiedUser()`) or verified administrators.
-8. No client may self-assign admin privileges via `/admins/{uid}`.
+8. No client may self-assign admin privileges via `/admins/{uid}` or `/adminEmails/{emailId}`. Only existing verified admins (`isAdmin()`) may add/remove delegated Gmails in `/adminEmails/{emailId}`, and the main owner email cannot be deleted.
 
 ## 2. Dirty Dozen Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. Unauthenticated write to `/products/mfh-jamdani-01` with modified `price: 1`.
@@ -17,9 +17,9 @@
 4. User claiming `/users/uid1/coupons/quiz-jamdani-01` a second time after already claiming or using it.
 5. User updating `/users/uid1/coupons/quiz-jamdani-01` to reset `used: false` after redemption.
 6. User submitting `/orders/order-1` with `discountAmount: 2000` without atomically marking their coupon `used: true` in the same batch.
-7. Non-admin user reading `/users/other-uid` or `/orders/other-users-order` (PII leak attempt).
+7. Non-admin user reading `/users/other-uid` or `/orders/other-users-order` or listing `/adminEmails` (PII leak attempt).
 8. User creating `/users/uid1` with an injected ghost/privilege field (`isAdmin: true` or `role: 'admin'`).
 9. User updating `/users/uid1` with a forged `createdAt` timestamp or `uid` mutation.
-10. Admin email spoofing attempt (`email == 'srabon10010@gmail.com'`, `email_verified: false`) writing to `/quizzes/q1`.
+10. Admin email spoofing attempt (`email == 'srabon10010@gmail.com'`, `email_verified: false`) writing to `/quizzes/q1` or `/adminEmails/attacker@gmail.com`.
 11. Shopper creating an `/orders` document with `status: 'সম্পন্ন'` instead of `'নতুন অর্ডার'`, or forged `createdAt != request.time`.
-12. Non-admin user creating `/admins/{uid}` to escalate privileges.
+12. Non-admin user creating `/admins/{uid}` or `/adminEmails/self@gmail.com` or attempting to delete main owner access.

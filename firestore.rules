@@ -12,6 +12,13 @@ service cloud.firestore {
       return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidEmailDocId(emailId) {
+      return emailId is string
+        && emailId.size() >= 5
+        && emailId.size() <= 150
+        && emailId.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -28,18 +35,32 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function hasVerifiedEmail() {
+      return isVerifiedUser()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 5
+        && request.auth.token.email.size() <= 150;
+    }
+
     function isVerifiedOwner(uid) {
       return isVerifiedUser() && request.auth.uid == uid;
     }
 
-    function isBootstrapAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'srabon10010@gmail.com';
+    function isMainOwner() {
+      return hasVerifiedEmail()
+        && request.auth.token.email.lower() == 'srabon10010@gmail.com';
+    }
+
+    function isListedAdminEmail() {
+      return hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()));
     }
 
     function isAdmin() {
-      return isBootstrapAdmin() || (
-        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isMainOwner()
+        || isListedAdminEmail()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isValidHex(val) {
@@ -281,15 +302,27 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
         && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
         && isValidId(data.uid)
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 150
         && data.role == 'admin'
+        && data.createdAt == request.time;
+    }
+
+    function isValidAdminEmailAccess(data, emailId) {
+      return data.keys().hasAll(['email', 'role', 'addedByUid', 'addedByEmail', 'createdAt'])
+        && data.keys().hasOnly(['email', 'note', 'role', 'addedByUid', 'addedByEmail', 'createdAt'])
+        && isValidEmailDocId(data.email)
+        && data.email == emailId
+        && (!('note' in data) || (data.note is string && data.note.size() <= 80))
+        && data.role == 'admin'
+        && isValidId(data.addedByUid) && data.addedByUid == request.auth.uid
+        && data.addedByEmail is string && data.addedByEmail.size() >= 5 && data.addedByEmail.size() <= 150
         && data.createdAt == request.time;
     }
 
     // Products catalog: shoppers read published items live; admins read & manage all items
     match /products/{productId} {
       allow get: if isValidId(productId) && (existing().published == true || isAdmin());
-      allow list: if resource.data.published == true || isBootstrapAdmin();
+      allow list: if resource.data.published == true || isAdmin();
       allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) && incoming().id == productId;
       allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) && incoming().id == existing().id;
       allow delete: if isValidId(productId) && isAdmin();
@@ -298,7 +331,7 @@ service cloud.firestore {
     // Store design settings: 'published' doc is readable by all shoppers; 'draft' is admin-only
     match /storeSettings/{settingId} {
       allow get: if isValidId(settingId) && (settingId == 'published' || isAdmin());
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(settingId) && settingId in ['published', 'draft'] && isAdmin() && isValidStoreDesignSettings(incoming());
       allow update: if isValidId(settingId) && settingId in ['published', 'draft'] && isAdmin() && isValidStoreDesignSettings(incoming());
       allow delete: if false;
@@ -307,7 +340,7 @@ service cloud.firestore {
     // Customer profiles: strictly isolated to the owning verified user or admin
     match /users/{uid} {
       allow get: if isValidId(uid) && (isVerifiedOwner(uid) || isAdmin());
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(uid)
         && isVerifiedOwner(uid)
         && isValidUserProfile(incoming(), uid)
@@ -325,7 +358,7 @@ service cloud.firestore {
       // Earned quiz discount coupons per user
       match /coupons/{quizId} {
         allow get: if isValidId(uid) && isValidId(quizId) && (isVerifiedOwner(uid) || isAdmin());
-        allow list: if isVerifiedOwner(uid) || isBootstrapAdmin();
+        allow list: if isVerifiedOwner(uid) || isAdmin();
         allow create: if isValidId(uid)
           && isValidId(quizId)
           && isVerifiedOwner(uid)
@@ -357,7 +390,7 @@ service cloud.firestore {
     // Store quizzes (public question & reward info; correct option excluded)
     match /quizzes/{quizId} {
       allow get: if isValidId(quizId) && (existing().active == true || isAdmin());
-      allow list: if resource.data.active == true || isBootstrapAdmin();
+      allow list: if resource.data.active == true || isAdmin();
       allow create: if isValidId(quizId) && isAdmin() && isValidQuizPublic(incoming(), quizId);
       allow update: if isValidId(quizId) && isAdmin() && isValidQuizPublic(incoming(), quizId) && incoming().id == existing().id;
       allow delete: if isValidId(quizId) && isAdmin();
@@ -366,7 +399,7 @@ service cloud.firestore {
     // Secret quiz answer index & verification truth: strictly admin-only read/write
     match /quizAnswers/{quizId} {
       allow get: if isValidId(quizId) && isAdmin();
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(quizId) && isAdmin() && isValidQuizAnswerSecret(incoming(), quizId);
       allow update: if isValidId(quizId) && isAdmin() && isValidQuizAnswerSecret(incoming(), quizId) && incoming().quizId == existing().quizId;
       allow delete: if isValidId(quizId) && isAdmin();
@@ -376,7 +409,7 @@ service cloud.firestore {
     // PII reads restricted to owning user and admins
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
-      allow list: if isBootstrapAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
       allow create: if isValidId(orderId)
         && isValidCustomerOrder(incoming())
         && incoming().status == 'নতুন অর্ডার'
@@ -392,13 +425,23 @@ service cloud.firestore {
       allow delete: if isValidId(orderId) && isAdmin();
     }
 
-    // Admin registry: only existing verified admins can read/write
+    // Legacy UID-keyed admin registry
     match /admins/{uid} {
-      allow get: if isValidId(uid) && isAdmin();
-      allow list: if isBootstrapAdmin();
+      allow get: if isValidId(uid) && (isVerifiedOwner(uid) || isAdmin());
+      allow list: if isAdmin();
       allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == uid;
       allow update: if false;
       allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // Delegated admin Gmails: Main owner retains permanent access; added Gmails gain full admin capabilities
+    match /adminEmails/{emailId} {
+      allow get: if isValidEmailDocId(emailId)
+        && ((hasVerifiedEmail() && request.auth.token.email.lower() == emailId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidEmailDocId(emailId) && isAdmin() && isValidAdminEmailAccess(incoming(), emailId);
+      allow update: if false;
+      allow delete: if isValidEmailDocId(emailId) && isAdmin() && emailId != 'srabon10010@gmail.com';
     }
   }
 }

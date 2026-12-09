@@ -189,6 +189,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "role", "createdAt"]
+    },
+    "AdminEmailAccess": {
+      "title": "AdminEmailAccess",
+      "description": "Email-keyed admin allowlist entry granting full store admin capabilities while main owner retains permanent access.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 150 },
+        "note": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "addedByUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addedByEmail": { "type": "string", "minLength": 5, "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "addedByUid", "addedByEmail", "createdAt"]
     }
   },
   "firestore": {
@@ -223,6 +237,10 @@
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "মল্লিকা ফ্যাশন হাউস admin role documents."
+    },
+    "/adminEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmailAccess" },
+      "description": "Added admin Gmail registry granting full storefront management capabilities."
     }
   }
 }
