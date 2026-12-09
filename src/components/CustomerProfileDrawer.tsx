@@ -127,9 +127,19 @@ export function CustomerProfileDrawer({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : t.googleSignInError,
-      );
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setErrorMsg(
+          `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
+        );
+      } else {
+        setErrorMsg(
+          err instanceof Error ? err.message : t.googleSignInError,
+        );
+      }
     } finally {
       setAuthLoading(false);
     }

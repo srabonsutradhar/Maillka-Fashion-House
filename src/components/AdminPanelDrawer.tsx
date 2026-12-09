@@ -242,11 +242,21 @@ export function AdminPanelDrawer({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error
-          ? `লগইন করা যায়নি: ${err.message}`
-          : 'লগইন করতে সমস্যা হয়েছে।',
-      );
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setErrorMessage(
+          `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
+        );
+      } else {
+        setErrorMessage(
+          err instanceof Error
+            ? `লগইন করা যায়নি: ${err.message}`
+            : 'লগইন করতে সমস্যা হয়েছে।',
+        );
+      }
     } finally {
       setAuthLoading(false);
     }
