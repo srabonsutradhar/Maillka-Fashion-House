@@ -72,19 +72,29 @@ const BENGALI_MONTH_NAMES = [
   'ডিসেম্বর',
 ];
 
-function formatMonthLabel(monthKey: string): string {
-  if (monthKey === 'all') return 'সকল মাস (সম্পূর্ণ হিসাব)';
-  const parts = monthKey.split('-');
-  if (parts.length !== 2) return monthKey;
-  const year = parts[0];
-  const monthIdx = Number(parts[1]) - 1;
-  const monthName = BENGALI_MONTH_NAMES[monthIdx] || parts[1];
+function formatPeriodLabel(year: string, monthNum: string): string {
+  const monthName =
+    monthNum === 'all'
+      ? ''
+      : BENGALI_MONTH_NAMES[Number(monthNum) - 1] || monthNum;
+
+  if (year === 'all' && monthNum === 'all') {
+    return 'সকল বছর ও সকল মাস (সম্পূর্ণ হিসাব)';
+  }
+  if (year !== 'all' && monthNum === 'all') {
+    return `${year} সালের সকল মাস`;
+  }
+  if (year === 'all' && monthNum !== 'all') {
+    return `সকল বছরের ${monthName} মাস`;
+  }
   return `${monthName} ${year}`;
 }
 
-function getCurrentMonthKey(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+function getPeriodSlug(year: string, monthNum: string): string {
+  if (year === 'all' && monthNum === 'all') return 'all';
+  if (year !== 'all' && monthNum === 'all') return `${year}-all`;
+  if (year === 'all' && monthNum !== 'all') return `all-${monthNum}`;
+  return `${year}-${monthNum}`;
 }
 
 function getTodayDateString(): string {
@@ -115,8 +125,12 @@ export function AdminMonthlyReportTab({
   onSuccess,
   onError,
 }: AdminMonthlyReportTabProps) {
-  const currentMonthKey = useMemo(() => getCurrentMonthKey(), []);
-  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
+  const nowDate = useMemo(() => new Date(), []);
+  const currentYearStr = String(nowDate.getFullYear());
+  const currentMonthStr = String(nowDate.getMonth() + 1).padStart(2, '0');
+
+  const [selectedMonthNum, setSelectedMonthNum] = useState<string>(currentMonthStr);
+  const [selectedYear, setSelectedYear] = useState<string>(currentYearStr);
   const [excludeCancelled, setExcludeCancelled] = useState<boolean>(true);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
 
@@ -139,29 +153,59 @@ export function AdminMonthlyReportTab({
     [products],
   );
 
-  const availableMonths = useMemo(() => {
-    const set = new Set<string>([currentMonthKey]);
+  const availableYears = useMemo(() => {
+    const currentYear = nowDate.getFullYear();
+    const yearsSet = new Set<number>();
+    for (let y = currentYear; y >= 2020; y -= 1) {
+      yearsSet.add(y);
+    }
+
     orders.forEach((o) => {
-      if (o.monthKey) set.add(o.monthKey);
+      if (o.monthKey && /^\d{4}-\d{2}$/.test(o.monthKey)) {
+        yearsSet.add(Number(o.monthKey.slice(0, 4)));
+      }
     });
+
     purchaseEntries.forEach((p) => {
-      if (p.monthKey) set.add(p.monthKey);
+      if (p.monthKey && /^\d{4}-\d{2}$/.test(p.monthKey)) {
+        yearsSet.add(Number(p.monthKey.slice(0, 4)));
+      }
     });
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [orders, purchaseEntries, currentMonthKey]);
+
+    return Array.from(yearsSet)
+      .sort((a, b) => b - a)
+      .map(String);
+  }, [orders, purchaseEntries, nowDate]);
+
+  const selectedPeriodLabel = useMemo(
+    () => formatPeriodLabel(selectedYear, selectedMonthNum),
+    [selectedYear, selectedMonthNum],
+  );
+  const selectedPeriodSlug = useMemo(
+    () => getPeriodSlug(selectedYear, selectedMonthNum),
+    [selectedYear, selectedMonthNum],
+  );
+
+  const matchesSelectedPeriod = (monthKey?: string): boolean => {
+    if (selectedYear === 'all' && selectedMonthNum === 'all') return true;
+    if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return false;
+    const [y, m] = monthKey.split('-');
+    if (selectedYear !== 'all' && y !== selectedYear) return false;
+    if (selectedMonthNum !== 'all' && m !== selectedMonthNum) return false;
+    return true;
+  };
 
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
-      if (selectedMonth !== 'all' && o.monthKey !== selectedMonth) return false;
+      if (!matchesSelectedPeriod(o.monthKey)) return false;
       if (excludeCancelled && o.status === 'বাতিল') return false;
       return true;
     });
-  }, [orders, selectedMonth, excludeCancelled]);
+  }, [orders, selectedYear, selectedMonthNum, excludeCancelled]);
 
   const filteredPurchases = useMemo(() => {
-    if (selectedMonth === 'all') return purchaseEntries;
-    return purchaseEntries.filter((e) => e.monthKey === selectedMonth);
-  }, [purchaseEntries, selectedMonth]);
+    return purchaseEntries.filter((e) => matchesSelectedPeriod(e.monthKey));
+  }, [purchaseEntries, selectedYear, selectedMonthNum]);
 
   const orderRows = useMemo<OrderAccountingRow[]>(() => {
     return filteredOrders.map((order) => {
@@ -319,9 +363,12 @@ export function AdminMonthlyReportTab({
       setEntrySupplier('');
       setEntryQty('1');
       setEntryAmount('');
-      const addedMonth = entryDate.slice(0, 7);
-      if (selectedMonth !== 'all' && addedMonth !== selectedMonth) {
-        setSelectedMonth(addedMonth);
+      const [addedYear, addedMonthNum] = entryDate.slice(0, 7).split('-');
+      if (selectedYear !== 'all' && addedYear && addedYear !== selectedYear) {
+        setSelectedYear(addedYear);
+      }
+      if (selectedMonthNum !== 'all' && addedMonthNum && addedMonthNum !== selectedMonthNum) {
+        setSelectedMonthNum(addedMonthNum);
       }
       onSuccess('মাসিক ক্রয় ও খরচের খাতায় এন্ট্রি যুক্ত হয়েছে।');
     } catch (err) {
@@ -380,9 +427,9 @@ export function AdminMonthlyReportTab({
         pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight, undefined, 'FAST');
       }
 
-      pdf.save(`mallika-monthly-sheet-${selectedMonth}.pdf`);
+      pdf.save(`mallika-monthly-sheet-${selectedPeriodSlug}.pdf`);
       onSuccess(
-        `"${formatMonthLabel(selectedMonth)}"-এর সম্পূর্ণ মাসিক হিসাব PDF ডাউনলোড হয়েছে।`,
+        `"${selectedPeriodLabel}"-এর সম্পূর্ণ মাসিক হিসাব PDF ডাউনলোড হয়েছে।`,
       );
     } catch (err) {
       onError(
@@ -472,7 +519,7 @@ export function AdminMonthlyReportTab({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `mallika-monthly-sheet-${selectedMonth}.csv`;
+    link.download = `mallika-monthly-sheet-${selectedPeriodSlug}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -519,26 +566,64 @@ export function AdminMonthlyReportTab({
         </div>
       </div>
 
-      {/* Month Filter & Cancellation Toggle */}
+      {/* Month & Year Filter (Separate Month & Year selectors like Date of Birth) */}
       <div className="bg-white border border-[#E5DEC9] rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
             <Calendar className="w-4 h-4 text-[#7A1C32]" />
-            <span>মাস নির্বাচন করুন:</span>
+            <span>মাস ও সাল নির্বাচন করুন:</span>
           </div>
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            aria-label="হিসাবের মাস নির্বাচন"
-            className="px-4 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32] cursor-pointer"
-          >
-            {availableMonths.map((mk) => (
-              <option key={mk} value={mk}>
-                {formatMonthLabel(mk)}
-              </option>
-            ))}
-            <option value="all">সকল মাস (সম্পূর্ণ হিসাব)</option>
-          </select>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="monthly-report-month-select"
+                className="text-xs font-semibold text-[#57534E]"
+              >
+                মাস
+              </label>
+              <select
+                id="monthly-report-month-select"
+                value={selectedMonthNum}
+                onChange={(e) => setSelectedMonthNum(e.target.value)}
+                aria-label="মাস নির্বাচন"
+                className="px-3.5 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32] cursor-pointer"
+              >
+                {BENGALI_MONTH_NAMES.map((name, idx) => {
+                  const monthVal = String(idx + 1).padStart(2, '0');
+                  return (
+                    <option key={monthVal} value={monthVal}>
+                      {name}
+                    </option>
+                  );
+                })}
+                <option value="all">সকল মাস</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="monthly-report-year-select"
+                className="text-xs font-semibold text-[#57534E]"
+              >
+                সাল / ইয়ার
+              </label>
+              <select
+                id="monthly-report-year-select"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                aria-label="সাল নির্বাচন"
+                className="px-3.5 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32] cursor-pointer tabular-nums"
+              >
+                {availableYears.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+                <option value="all">সকল বছর</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#FAF8F4] border border-[#DED6C8] text-sm font-medium text-[#1C1917] cursor-pointer">
@@ -974,7 +1059,7 @@ export function AdminMonthlyReportTab({
               </div>
               <div className="text-right text-xs">
                 <p className="font-bold text-sm text-[#7A1C32]">
-                  {formatMonthLabel(selectedMonth)}
+                  {selectedPeriodLabel}
                 </p>
                 <p className="text-[#57534E] mt-1">
                   প্রিন্ট/তৈরি: {new Date().toLocaleDateString('bn-BD', { dateStyle: 'medium' })}
@@ -1158,7 +1243,7 @@ export function AdminMonthlyReportTab({
               <div className="border-b border-[#7A1C32] pb-2.5 flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-bold text-[#1C1917]">
-                    অর্ডারভিত্তিক বিস্তারিত হিসাব — {formatMonthLabel(selectedMonth)}
+                    অর্ডারভিত্তিক বিস্তারিত হিসাব — {selectedPeriodLabel}
                   </h2>
                   <p className="text-xs text-[#57534E]">
                     {storeName} · মোট {orderRows.length.toLocaleString('bn-BD')}টি অর্ডার
