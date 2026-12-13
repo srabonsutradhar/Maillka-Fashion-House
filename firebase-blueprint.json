@@ -13,6 +13,7 @@
         "subCategory": { "type": "string", "minLength": 2, "maxLength": 60 },
         "price": { "type": "number" },
         "originalPrice": { "type": "number" },
+        "costPrice": { "type": "number" },
         "image": { "type": "string", "minLength": 1, "maxLength": 500 },
         "galleryImages": { "type": "array", "description": "Up to 5 additional product photo URLs." },
         "shortDescription": { "type": "string", "minLength": 2, "maxLength": 240 },
@@ -36,13 +37,14 @@
     },
     "StoreDesignSettings": {
       "title": "StoreDesignSettings",
-      "description": "মল্লিকা ফ্যাশন হাউস live storefront design, color palette, moving banner, address, and hero settings.",
+      "description": "মল্লিকা ফ্যাশন হাউস live storefront design, color palette, moving banners, address, and hero settings.",
       "type": "object",
       "properties": {
         "storeName": { "type": "string", "minLength": 2, "maxLength": 80 },
         "storeAddress": { "type": "string", "minLength": 2, "maxLength": 240 },
         "storePhone": { "type": "string", "minLength": 2, "maxLength": 100 },
         "storeEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "minLength": 6, "maxLength": 30 },
         "heroEyebrow": { "type": "string", "minLength": 2, "maxLength": 80 },
         "heroTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
         "heroSubtitle": { "type": "string", "minLength": 2, "maxLength": 360 },
@@ -56,6 +58,9 @@
         "bannerEnabled": { "type": "boolean" },
         "bannerMessages": { "type": "array" },
         "bannerSpeed": { "type": "string", "enum": ["slow", "normal", "fast"] },
+        "runwayEnabled": { "type": "boolean" },
+        "runwayMessages": { "type": "array" },
+        "runwaySpeed": { "type": "string", "enum": ["slow", "normal", "fast"] },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
@@ -203,6 +208,52 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "role", "addedByUid", "addedByEmail", "createdAt"]
+    },
+    "PurchaseEntry": {
+      "title": "PurchaseEntry",
+      "description": "Admin-only monthly stock purchase or store expense ledger entry for monthly accounting and PDF sheet export.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["stock-purchase", "other-expense"] },
+        "quantity": { "type": "number" },
+        "amount": { "type": "number" },
+        "createdByUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "monthKey", "date", "title", "category", "quantity", "amount", "createdByUid", "createdAt"]
+    },
+    "StoreVisitorMetric": {
+      "title": "StoreVisitorMetric",
+      "description": "Public monotonic store visitor counter tracking unique browser session visits.",
+      "type": "object",
+      "properties": {
+        "totalVisits": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalVisits", "updatedAt"]
+    },
+    "CustomerReview": {
+      "title": "CustomerReview",
+      "description": "Public customer reviews and store feedback visible to all visitors.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "feedbackType": { "type": "string", "enum": ["review", "feedback"] },
+        "topicLabel": { "type": "string", "maxLength": 120 },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "verifiedMember": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorName", "rating", "feedbackType", "comment", "published", "createdAt"]
     }
   },
   "firestore": {
@@ -213,6 +264,18 @@
     "/storeSettings/{settingId}": {
       "schema": { "$ref": "#/entities/StoreDesignSettings" },
       "description": "মল্লিকা ফ্যাশন হাউস storefront design settings (published and draft documents)."
+    },
+    "/storeMetrics/{metricId}": {
+      "schema": { "$ref": "#/entities/StoreVisitorMetric" },
+      "description": "Store visitor counter metrics."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CustomerReview" },
+      "description": "Public customer reviews and feedback."
+    },
+    "/purchaseEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/PurchaseEntry" },
+      "description": "Admin-only monthly product purchase and expense ledger records."
     },
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserProfile" },

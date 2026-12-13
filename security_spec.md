@@ -9,6 +9,9 @@
 6. Shoppers may create `/orders/{orderId}` with `status == 'নতুন অর্ডার'` and `createdAt == request.time`. If `userId` is present, it must equal `request.auth.uid`. If `couponQuizId` or `discountAmount > 0` is present, the coupon must exist for `request.auth.uid` with `used == false`, be atomically marked `used == true` in the same batch (`getAfter`), and `discountAmount` must not exceed the coupon's configured discount cap while `subtotal >= minOrderAmount`.
 7. Customer PII in `/orders/{orderId}` and `/users/{uid}` is strictly isolated to the owning `userId` (`isVerifiedUser()`) or verified administrators.
 8. No client may self-assign admin privileges via `/admins/{uid}` or `/adminEmails/{emailId}`. Only existing verified admins (`isAdmin()`) may add/remove delegated Gmails in `/adminEmails/{emailId}`, and the main owner email cannot be deleted.
+9. Monthly stock purchase & expense entries in `/purchaseEntries/{entryId}` are readable, writable, and deletable strictly by verified administrators (`isAdmin()`), enforcing validated `monthKey`, `date`, positive `amount`/`quantity`, and `createdByUid == request.auth.uid`.
+10. Visitor counter `/storeMetrics/visitors` allows public `get` and strict monotonic `+1` increments (`totalVisits == existing.totalVisits + 1`) with `updatedAt == request.time`, preventing arbitrary resets or deletions.
+11. Customer reviews & feedback in `/reviews/{reviewId}` are publicly readable when `published == true`, allow schema-validated submissions (`rating` 1..5, bounded strings, `createdAt == request.time`, optional matching `userId`), and may only be moderated/updated/deleted by verified administrators.
 
 ## 2. Dirty Dozen Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. Unauthenticated write to `/products/mfh-jamdani-01` with modified `price: 1`.

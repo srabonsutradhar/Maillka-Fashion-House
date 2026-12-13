@@ -492,6 +492,29 @@ export function AdminProductsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                কেনা দাম / ক্রয়মূল্য (BDT ৳ — মাসিক হিসাবের জন্য)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={1000000}
+                value={editingProduct.costPrice ?? ''}
+                onChange={(e) =>
+                  setEditingProduct({
+                    ...editingProduct,
+                    costPrice:
+                      e.target.value === ''
+                        ? undefined
+                        : Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                placeholder="যেমন: 1100 (শুধু অ্যাডমিন দেখবেন)"
+                className="w-full px-4 py-2.5 text-[15px] tabular-nums bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
                 স্টক অবস্থা
               </label>
               <select
@@ -982,6 +1005,11 @@ export function AdminProductsTab({
                     {galleryList.length > 0 && (
                       <span className="text-[#78716C] font-medium">
                         +{galleryList.length.toLocaleString('bn-BD')}টি গ্যালারি ছবি
+                      </span>
+                    )}
+                    {typeof product.costPrice === 'number' && (
+                      <span className="px-2 py-0.5 rounded-md bg-[#F0FDF4] text-[#166534] font-semibold border border-[#BBF7D0] tabular-nums">
+                        কেনা: {formatBDT(product.costPrice, 'bn')}
                       </span>
                     )}
                   </div>

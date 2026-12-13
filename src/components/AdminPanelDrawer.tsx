@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Award,
   Check,
+  FileSpreadsheet,
   Globe,
   Image as ImageIcon,
   Layers,
@@ -14,6 +15,7 @@ import {
   LogOut,
   MapPin,
   Megaphone,
+  MessageSquareQuote,
   Package,
   Palette,
   Save,
@@ -26,7 +28,9 @@ import { uploadProductImageFromDevice } from '../lib/imageUpload';
 import { saveDesignSettings } from '../lib/storeSync';
 import type {
   AdminEmailAccess,
+  CustomerReview,
   Product,
+  PurchaseEntry,
   QuizAdminItem,
   StoreDesignSettings,
   StoredOrder,
@@ -38,9 +42,11 @@ import { AdminBannerTab } from './admin/AdminBannerTab';
 import { AdminContactTab } from './admin/AdminContactTab';
 import { AdminHeroTab } from './admin/AdminHeroTab';
 import { AdminLayoutTab } from './admin/AdminLayoutTab';
+import { AdminMonthlyReportTab } from './admin/AdminMonthlyReportTab';
 import { AdminOrdersTab } from './admin/AdminOrdersTab';
 import { AdminProductsTab } from './admin/AdminProductsTab';
 import { AdminQuizzesTab } from './admin/AdminQuizzesTab';
+import { AdminReviewsTab } from './admin/AdminReviewsTab';
 import { AdminThemeTab } from './admin/AdminThemeTab';
 
 interface AdminPanelDrawerProps {
@@ -54,6 +60,9 @@ interface AdminPanelDrawerProps {
   publishedDesign: StoreDesignSettings;
   draftDesign: StoreDesignSettings | null;
   orders: StoredOrder[];
+  purchaseEntries: PurchaseEntry[];
+  reviews: CustomerReview[];
+  visitorCount: number;
   quizzes: QuizAdminItem[];
   onPreviewDesign: (preview: StoreDesignSettings | null) => void;
   onBackToProfile?: () => void;
@@ -62,6 +71,8 @@ interface AdminPanelDrawerProps {
 type AdminSection =
   | 'products'
   | 'orders'
+  | 'monthly-report'
+  | 'reviews'
   | 'quizzes'
   | 'contact'
   | 'banner'
@@ -92,6 +103,9 @@ export function AdminPanelDrawer({
   publishedDesign,
   draftDesign,
   orders,
+  purchaseEntries,
+  reviews,
+  visitorCount,
   quizzes,
   onPreviewDesign,
   onBackToProfile,
@@ -154,7 +168,7 @@ export function AdminPanelDrawer({
           },
           {
             key: 'banner',
-            label: 'চলমান ঘোষণা ব্যানার',
+            label: 'চলমান ব্যানার ও মাঝের স্ট্রিপ',
             icon: Megaphone,
             isDesignSetting: true,
           },
@@ -199,6 +213,17 @@ export function AdminPanelDrawer({
             badge: orders.length.toLocaleString('bn-BD'),
           },
           {
+            key: 'monthly-report',
+            label: 'মাসিক হিসাব ও PDF সিট',
+            icon: FileSpreadsheet,
+          },
+          {
+            key: 'reviews',
+            label: 'ক্রেতার রিভিউ ও ভিজিটর',
+            icon: MessageSquareQuote,
+            badge: reviews.length.toLocaleString('bn-BD'),
+          },
+          {
             key: 'quizzes',
             label: 'কুইজ ও কুপন পুরস্কার',
             icon: Award,
@@ -213,7 +238,7 @@ export function AdminPanelDrawer({
         ],
       },
     ],
-    [products.length, orders.length, quizzes.length, adminEmails, mainOwnerEmail],
+    [products.length, orders.length, reviews.length, quizzes.length, adminEmails, mainOwnerEmail],
   );
 
   const flatItems = useMemo(
@@ -645,8 +670,9 @@ export function AdminPanelDrawer({
                               storeAddress: DEFAULT_DESIGN_SETTINGS.storeAddress,
                               storePhone: DEFAULT_DESIGN_SETTINGS.storePhone,
                               storeEmail: DEFAULT_DESIGN_SETTINGS.storeEmail,
+                              whatsappNumber: DEFAULT_DESIGN_SETTINGS.whatsappNumber,
                             });
-                            showSuccess('দোকানের ঠিকানা ও যোগাযোগ তথ্য ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('দোকানের ঠিকানা, WhatsApp ও যোগাযোগ তথ্য ডিফল্টে রিসেট হয়েছে।');
                           }}
                         />
                       )}
@@ -661,7 +687,15 @@ export function AdminPanelDrawer({
                               bannerMessages: DEFAULT_DESIGN_SETTINGS.bannerMessages,
                               bannerSpeed: DEFAULT_DESIGN_SETTINGS.bannerSpeed,
                             });
-                            showSuccess('ঘোষণা ব্যানার ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('ওপরের ঘোষণা ব্যানার ডিফল্টে রিসেট হয়েছে।');
+                          }}
+                          onResetRunwayDefaults={() => {
+                            handleDesignChange({
+                              runwayEnabled: DEFAULT_DESIGN_SETTINGS.runwayEnabled,
+                              runwayMessages: DEFAULT_DESIGN_SETTINGS.runwayMessages,
+                              runwaySpeed: DEFAULT_DESIGN_SETTINGS.runwaySpeed,
+                            });
+                            showSuccess('মাঝের চলমান স্ট্রিপ ডিফল্টে রিসেট হয়েছে।');
                           }}
                         />
                       )}
@@ -735,6 +769,35 @@ export function AdminPanelDrawer({
                           orders={orders}
                           products={products}
                           quizzes={quizzes}
+                          onOpenMonthlyReport={() => setActiveSection('monthly-report')}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'monthly-report' && (
+                        <AdminMonthlyReportTab
+                          user={user}
+                          storeName={designForm.storeName || DEFAULT_DESIGN_SETTINGS.storeName}
+                          storeAddress={
+                            designForm.storeAddress || DEFAULT_DESIGN_SETTINGS.storeAddress
+                          }
+                          storePhone={
+                            designForm.storePhone || DEFAULT_DESIGN_SETTINGS.storePhone
+                          }
+                          orders={orders}
+                          products={products}
+                          purchaseEntries={purchaseEntries}
+                          visitorCount={visitorCount}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'reviews' && (
+                        <AdminReviewsTab
+                          reviews={reviews}
+                          visitorCount={visitorCount}
                           onSuccess={showSuccess}
                           onError={showError}
                         />

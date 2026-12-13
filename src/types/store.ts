@@ -19,6 +19,7 @@ export interface Product {
   subCategory: string;
   price: number;
   originalPrice?: number | null;
+  costPrice?: number;
   image: string;
   galleryImages?: string[];
   shortDescription: string;
@@ -43,6 +44,7 @@ export interface StoreDesignSettings {
   storeAddress: string;
   storePhone: string;
   storeEmail: string;
+  whatsappNumber?: string;
   heroEyebrow: string;
   heroTitle: string;
   heroSubtitle: string;
@@ -56,6 +58,9 @@ export interface StoreDesignSettings {
   bannerEnabled: boolean;
   bannerMessages: string[];
   bannerSpeed: BannerSpeedOption;
+  runwayEnabled?: boolean;
+  runwayMessages?: string[];
+  runwaySpeed?: BannerSpeedOption;
 }
 
 export interface CartItem {
@@ -81,6 +86,7 @@ export interface OrderItemSummary {
   colorName: string;
   quantity: number;
   unitPrice: number;
+  unitCost?: number;
   lineTotal: number;
 }
 
@@ -157,6 +163,35 @@ export interface StoredOrder extends OrderConfirmation {
   userId?: string;
   area: 'dhaka' | 'outside';
   status: OrderStatus;
+  createdAtMs?: number;
+  monthKey?: string;
+}
+
+export interface PurchaseEntry {
+  id: string;
+  monthKey: string;
+  date: string;
+  title: string;
+  supplier?: string;
+  category: 'stock-purchase' | 'other-expense';
+  quantity: number;
+  amount: number;
+  createdByUid: string;
+  createdAtText?: string;
+}
+
+export interface CustomerReview {
+  id: string;
+  userId?: string;
+  authorName: string;
+  rating: number;
+  feedbackType: 'review' | 'feedback';
+  topicLabel?: string;
+  comment: string;
+  verifiedMember?: boolean;
+  published: boolean;
+  createdAtText?: string;
+  createdAtMs?: number;
 }
 
 export interface StyleAdviceRecommendation {

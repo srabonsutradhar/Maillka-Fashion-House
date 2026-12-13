@@ -11,6 +11,7 @@ export const DEFAULT_DESIGN_SETTINGS: StoreDesignSettings = {
   storeAddress: 'House 24, Road 11, Banani, Dhaka-1213',
   storePhone: '+880 1711-004455 (10:00 AM – 9:00 PM)',
   storeEmail: 'concierge@mallikafashion.com',
+  whatsappNumber: '+880 1711-004455',
   heroEyebrow: 'Mallika Atelier · Heritage Couture Collection',
   heroTitle: 'Handwoven Dhakai Heritage & Contemporary Tailoring',
   heroSubtitle:
@@ -29,6 +30,15 @@ export const DEFAULT_DESIGN_SETTINGS: StoreDesignSettings = {
     '100% Authentic Handloom, Muslin & Combed Cotton · 7-Day Easy Exchange',
   ],
   bannerSpeed: 'normal',
+  runwayEnabled: true,
+  runwayMessages: [
+    'Dhakai Jamdani Loom',
+    '84-Count Pure Muslin',
+    'Artisan Woodblock Indigo',
+    '300TC Combed Cotton',
+    'Hand-Embroidered Panjabi',
+  ],
+  runwaySpeed: 'normal',
 };
 
 export const THEME_PRESETS: {

@@ -22,10 +22,12 @@ import {
 import type {
   AdminEmailAccess,
   CheckoutFormData,
+  CustomerReview,
   OrderConfirmation,
   OrderItemSummary,
   OrderStatus,
   Product,
+  PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
   StoreDesignSettings,
@@ -57,6 +59,10 @@ function mapDocToProduct(data: Record<string, unknown>, docId: string): Product 
     originalPrice:
       typeof data.originalPrice === 'number' && data.originalPrice > 0
         ? data.originalPrice
+        : undefined,
+    costPrice:
+      typeof data.costPrice === 'number' && data.costPrice >= 0
+        ? data.costPrice
         : undefined,
     image: String(data.image || ''),
     galleryImages: Array.isArray(data.galleryImages)
@@ -91,6 +97,7 @@ function mapDocToDesign(data: Record<string, unknown>): StoreDesignSettings {
   const cardRadius = String(data.cardRadius);
   const ratio = String(data.cardImageRatio);
   const speed = String(data.bannerSpeed);
+  const runwaySpeed = String(data.runwaySpeed);
 
   const parsedMessages = Array.isArray(data.bannerMessages)
     ? data.bannerMessages
@@ -99,6 +106,13 @@ function mapDocToDesign(data: Record<string, unknown>): StoreDesignSettings {
         .slice(0, 8)
     : DEFAULT_DESIGN_SETTINGS.bannerMessages;
 
+  const parsedRunwayMessages = Array.isArray(data.runwayMessages)
+    ? data.runwayMessages
+        .map((m) => String(m || '').trim())
+        .filter(Boolean)
+        .slice(0, 10)
+    : DEFAULT_DESIGN_SETTINGS.runwayMessages || [];
+
   return {
     storeName: String(data.storeName || DEFAULT_DESIGN_SETTINGS.storeName),
     storeAddress: String(
@@ -106,6 +120,9 @@ function mapDocToDesign(data: Record<string, unknown>): StoreDesignSettings {
     ),
     storePhone: String(data.storePhone || DEFAULT_DESIGN_SETTINGS.storePhone),
     storeEmail: String(data.storeEmail || DEFAULT_DESIGN_SETTINGS.storeEmail),
+    whatsappNumber: String(
+      data.whatsappNumber || DEFAULT_DESIGN_SETTINGS.whatsappNumber || '',
+    ),
     heroEyebrow: String(data.heroEyebrow || DEFAULT_DESIGN_SETTINGS.heroEyebrow),
     heroTitle: String(data.heroTitle || DEFAULT_DESIGN_SETTINGS.heroTitle),
     heroSubtitle: String(
@@ -138,6 +155,16 @@ function mapDocToDesign(data: Record<string, unknown>): StoreDesignSettings {
         : DEFAULT_DESIGN_SETTINGS.bannerMessages,
     bannerSpeed:
       speed === 'slow' || speed === 'fast' ? speed : 'normal',
+    runwayEnabled:
+      typeof data.runwayEnabled === 'boolean'
+        ? data.runwayEnabled
+        : true,
+    runwayMessages:
+      parsedRunwayMessages.length > 0
+        ? parsedRunwayMessages
+        : DEFAULT_DESIGN_SETTINGS.runwayMessages,
+    runwaySpeed:
+      runwaySpeed === 'slow' || runwaySpeed === 'fast' ? runwaySpeed : 'normal',
   };
 }
 
@@ -189,6 +216,12 @@ function buildProductPayload(
       Math.min(1000000, Math.round(product.originalPrice)),
     );
   }
+  if (typeof product.costPrice === 'number' && product.costPrice >= 0) {
+    payload.costPrice = Math.max(
+      0,
+      Math.min(1000000, Math.round(product.costPrice)),
+    );
+  }
   if (product.featuredTag && product.featuredTag.trim()) {
     payload.featuredTag = product.featuredTag.trim().slice(0, 40);
   }
@@ -213,6 +246,20 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
     .filter(Boolean)
     .slice(0, 8);
 
+  const cleanRunwayMessages = (
+    Array.isArray(settings.runwayMessages)
+      ? settings.runwayMessages
+      : DEFAULT_DESIGN_SETTINGS.runwayMessages || []
+  )
+    .map((m) => m.trim().slice(0, 120))
+    .filter(Boolean)
+    .slice(0, 10);
+
+  const cleanWhatsapp =
+    (settings.whatsappNumber || '').trim().slice(0, 30) ||
+    DEFAULT_DESIGN_SETTINGS.whatsappNumber ||
+    '+880 1711-004455';
+
   return {
     storeName: settings.storeName.trim().slice(0, 80) || DEFAULT_DESIGN_SETTINGS.storeName,
     storeAddress:
@@ -224,6 +271,7 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
     storeEmail:
       (settings.storeEmail || '').trim().slice(0, 120) ||
       DEFAULT_DESIGN_SETTINGS.storeEmail,
+    whatsappNumber: cleanWhatsapp.length >= 6 ? cleanWhatsapp : '+880 1711-004455',
     heroEyebrow: settings.heroEyebrow.trim().slice(0, 80) || DEFAULT_DESIGN_SETTINGS.heroEyebrow,
     heroTitle: settings.heroTitle.trim().slice(0, 140) || DEFAULT_DESIGN_SETTINGS.heroTitle,
     heroSubtitle: settings.heroSubtitle.trim().slice(0, 360) || DEFAULT_DESIGN_SETTINGS.heroSubtitle,
@@ -239,6 +287,12 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
     bannerSpeed:
       settings.bannerSpeed === 'slow' || settings.bannerSpeed === 'fast'
         ? settings.bannerSpeed
+        : 'normal',
+    runwayEnabled: settings.runwayEnabled !== false,
+    runwayMessages: cleanRunwayMessages,
+    runwaySpeed:
+      settings.runwaySpeed === 'slow' || settings.runwaySpeed === 'fast'
+        ? settings.runwaySpeed
         : 'normal',
     updatedAt: serverTimestamp(),
     updatedBy: uid,
@@ -378,12 +432,14 @@ export function subscribeOrdersAdmin(
           deliveryFee: Number(data.deliveryFee || 0),
           total: Number(data.total || 0),
           status: (data.status as OrderStatus) || 'নতুন অর্ডার',
+          createdAtMs: createdDate.getTime(),
+          monthKey: `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}`,
           items: Array.isArray(data.items)
             ? (data.items as OrderItemSummary[])
             : [],
         };
       });
-      orders.sort((a, b) => b.docId.localeCompare(a.docId));
+      orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0) || b.docId.localeCompare(a.docId));
       onData(orders);
     },
     (error) => {
@@ -515,6 +571,7 @@ export async function createOrderInFirestore(
     colorName: string;
     quantity: number;
     unitPrice: number;
+    unitCost?: number;
   }[],
   options?: {
     userId?: string;
@@ -529,6 +586,10 @@ export async function createOrderInFirestore(
   const verifiedItems: OrderItemSummary[] = items.slice(0, 25).map((item) => {
     const qty = Math.max(1, Math.min(50, Math.floor(item.quantity)));
     const unitPrice = Math.max(1, Math.round(item.unitPrice));
+    const unitCost =
+      typeof item.unitCost === 'number' && item.unitCost >= 0
+        ? Math.round(item.unitCost)
+        : undefined;
     return {
       productId: item.productId,
       name: item.name.slice(0, 120),
@@ -536,6 +597,7 @@ export async function createOrderInFirestore(
       colorName: item.colorName.slice(0, 40),
       quantity: qty,
       unitPrice,
+      ...(unitCost !== undefined ? { unitCost } : {}),
       lineTotal: unitPrice * qty,
     };
   });
@@ -1149,6 +1211,306 @@ export async function removeAdminEmailFromFirestore(
   const path = `adminEmails/${cleanEmail}`;
   try {
     await deleteDoc(doc(db, 'adminEmails', cleanEmail));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// =========================================================
+// Monthly Purchase & Expense Ledger (Admin Only)
+// =========================================================
+
+export function subscribePurchaseEntriesAdmin(
+  onData: (entries: PurchaseEntry[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'purchaseEntries';
+  return onSnapshot(
+    collection(db, path),
+    (snapshot) => {
+      const list: PurchaseEntry[] = snapshot.docs
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          const ts = data.createdAt as { toDate?: () => Date } | undefined;
+          return {
+            id: String(data.id || d.id),
+            monthKey: String(data.monthKey || ''),
+            date: String(data.date || ''),
+            title: String(data.title || ''),
+            supplier: data.supplier ? String(data.supplier) : undefined,
+            category:
+              data.category === 'other-expense'
+                ? ('other-expense' as const)
+                : ('stock-purchase' as const),
+            quantity: Math.max(1, Number(data.quantity || 1)),
+            amount: Math.max(0, Number(data.amount || 0)),
+            createdByUid: String(data.createdByUid || ''),
+            createdAtText: ts?.toDate
+              ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+              : undefined,
+          };
+        })
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export async function addPurchaseEntryToFirestore(
+  entry: {
+    date: string;
+    title: string;
+    supplier?: string;
+    category: 'stock-purchase' | 'other-expense';
+    quantity: number;
+    amount: number;
+  },
+  uid: string,
+): Promise<void> {
+  const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
+    ? entry.date
+    : new Date().toISOString().slice(0, 10);
+  const monthKey = cleanDate.slice(0, 7);
+  const id = `pur-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+  const path = `purchaseEntries/${id}`;
+
+  const payload: Record<string, unknown> = {
+    id,
+    monthKey,
+    date: cleanDate,
+    title: entry.title.trim().slice(0, 160),
+    category: entry.category,
+    quantity: Math.max(1, Math.min(100000, Math.round(entry.quantity || 1))),
+    amount: Math.max(1, Math.min(100000000, Math.round(entry.amount || 0))),
+    createdByUid: uid,
+    createdAt: serverTimestamp(),
+  };
+
+  if (entry.supplier && entry.supplier.trim()) {
+    payload.supplier = entry.supplier.trim().slice(0, 120);
+  }
+
+  try {
+    await setDoc(doc(db, 'purchaseEntries', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deletePurchaseEntryFromFirestore(
+  entryId: string,
+): Promise<void> {
+  const safeId = sanitizeId(entryId);
+  const path = `purchaseEntries/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'purchaseEntries', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// =========================================================
+// Store Visitor Counter (1 increment per browser session)
+// =========================================================
+
+export function subscribeVisitorCount(
+  onData: (totalVisits: number) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'storeMetrics/visitors';
+  return onSnapshot(
+    doc(db, 'storeMetrics', 'visitors'),
+    (snap) => {
+      if (!snap.exists()) {
+        onData(0);
+        return;
+      }
+      const data = snap.data() as Record<string, unknown>;
+      onData(Math.max(0, Number(data.totalVisits || 0)));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export async function recordStoreVisitOncePerSession(): Promise<void> {
+  try {
+    if (window.sessionStorage.getItem('mfh_visit_recorded') === '1') {
+      return;
+    }
+    window.sessionStorage.setItem('mfh_visit_recorded', '1');
+  } catch {
+    // Proceed even if sessionStorage is restricted
+  }
+
+  try {
+    const ref = doc(db, 'storeMetrics', 'visitors');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        totalVisits: 1,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const current = Number(
+        (snap.data() as Record<string, unknown>).totalVisits || 0,
+      );
+      await updateDoc(ref, {
+        totalVisits: Math.max(0, Math.floor(current)) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Non-blocking visitor metric increment
+  }
+}
+
+// =========================================================
+// Public Customer Reviews & Feedback
+// =========================================================
+
+function mapDocToCustomerReview(
+  data: Record<string, unknown>,
+  docId: string,
+): CustomerReview {
+  const ts = data.createdAt as { toDate?: () => Date } | undefined;
+  const createdDate = ts?.toDate ? ts.toDate() : new Date();
+  return {
+    id: String(data.id || docId),
+    userId: data.userId ? String(data.userId) : undefined,
+    authorName: String(data.authorName || ''),
+    rating: Math.max(1, Math.min(5, Math.round(Number(data.rating || 5)))),
+    feedbackType:
+      data.feedbackType === 'feedback' ? ('feedback' as const) : ('review' as const),
+    topicLabel: data.topicLabel ? String(data.topicLabel) : undefined,
+    comment: String(data.comment || ''),
+    verifiedMember: Boolean(data.verifiedMember),
+    published: data.published !== false,
+    createdAtText: createdDate.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }),
+    createdAtMs: createdDate.getTime(),
+  };
+}
+
+export function subscribePublishedReviews(
+  onData: (reviews: CustomerReview[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'reviews';
+  const q = query(collection(db, path), where('published', '==', true));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => mapDocToCustomerReview(d.data() as Record<string, unknown>, d.id))
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export function subscribeAllReviewsAdmin(
+  onData: (reviews: CustomerReview[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'reviews';
+  return onSnapshot(
+    collection(db, path),
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => mapDocToCustomerReview(d.data() as Record<string, unknown>, d.id))
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export async function submitCustomerReviewToFirestore(input: {
+  authorName: string;
+  rating: number;
+  feedbackType: 'review' | 'feedback';
+  topicLabel?: string;
+  comment: string;
+  userId?: string;
+  verifiedMember?: boolean;
+}): Promise<void> {
+  const id = `rev-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+  const path = `reviews/${id}`;
+
+  const payload: Record<string, unknown> = {
+    id,
+    authorName: input.authorName.trim().slice(0, 80),
+    rating: Math.max(1, Math.min(5, Math.round(input.rating || 5))),
+    feedbackType: input.feedbackType === 'feedback' ? 'feedback' : 'review',
+    comment: input.comment.trim().slice(0, 600),
+    published: true,
+    createdAt: serverTimestamp(),
+  };
+
+  if (input.topicLabel && input.topicLabel.trim()) {
+    payload.topicLabel = input.topicLabel.trim().slice(0, 120);
+  }
+  if (input.userId) {
+    payload.userId = input.userId;
+  }
+  if (input.verifiedMember) {
+    payload.verifiedMember = true;
+  }
+
+  try {
+    await setDoc(doc(db, 'reviews', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function toggleReviewPublishedInFirestore(
+  reviewId: string,
+  published: boolean,
+): Promise<void> {
+  const safeId = sanitizeId(reviewId);
+  const path = `reviews/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'reviews', safeId), { published });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteReviewFromFirestore(reviewId: string): Promise<void> {
+  const safeId = sanitizeId(reviewId);
+  const path = `reviews/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'reviews', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

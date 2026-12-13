@@ -1,4 +1,4 @@
-import { Mail, MapPin, Phone, RotateCcw, Store } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone, RotateCcw, Store } from 'lucide-react';
 import type { StoreDesignSettings } from '../../types/store';
 
 interface AdminContactTabProps {
@@ -17,10 +17,10 @@ export function AdminContactTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold text-[#1C1917]">
-            দোকানের নাম, ঠিকানা, মোবাইল ও ইমেইল
+            দোকানের নাম, ঠিকানা, মোবাইল, WhatsApp ও ইমেইল
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            ওয়েবসাইটের হেডার, ফুটার এবং অর্ডার কনফার্মেশন স্ক্রিনে এই তথ্যগুলো প্রদর্শিত হবে।
+            ওয়েবসাইটের হেডার, ফুটার, ফ্লোটিং WhatsApp বাটন এবং অর্ডার কনফার্মেশন স্ক্রিনে এই তথ্যগুলো প্রদর্শিত হবে।
           </p>
         </div>
         <button
@@ -96,6 +96,24 @@ export function AdminContactTab({
                 className="w-full px-4 py-3 text-base text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
               />
             </div>
+
+            <div className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] mb-2">
+                <MessageCircle className="w-4 h-4 text-[#16A34A]" />
+                <span>WhatsApp সরাসরি যোগাযোগ নম্বর (কান্ট্রি কোডসহ, যেমন: +8801711004455)</span>
+              </label>
+              <input
+                type="tel"
+                maxLength={30}
+                value={designForm.whatsappNumber || ''}
+                onChange={(e) => onDesignChange({ whatsappNumber: e.target.value })}
+                placeholder="+880 1711-004455"
+                className="w-full px-4 py-3 text-base tabular-nums text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#16A34A]"
+              />
+              <p className="text-xs text-[#78716C] mt-1.5">
+                ক্রেতারা ওয়েবসাইটের নিচের বাঁ-কোণে থাকা WhatsApp বাটন ও ফুটারে ক্লিক করে সরাসরি এই নম্বরে চ্যাট করতে পারবেন।
+              </p>
+            </div>
           </div>
         </div>
 
@@ -132,6 +150,16 @@ export function AdminContactTab({
                 <p className="text-xs text-[#A89E91]">মোবাইল নম্বর</p>
                 <p className="text-base font-medium text-white mt-0.5 tabular-nums">
                   {designForm.storePhone || '+880 1711-004455'}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-3 flex items-start gap-3">
+              <MessageCircle className="w-4 h-4 text-[#4ADE80] mt-1 shrink-0" />
+              <div>
+                <p className="text-xs text-[#A89E91]">WhatsApp সরাসরি</p>
+                <p className="text-base font-medium text-[#86EFAC] mt-0.5 tabular-nums">
+                  {designForm.whatsappNumber || '+880 1711-004455'}
                 </p>
               </div>
             </div>

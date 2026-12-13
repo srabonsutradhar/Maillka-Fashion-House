@@ -1,4 +1,4 @@
-import { Mail, MapPin, Phone, RotateCcw, Truck } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone, RotateCcw, Truck } from 'lucide-react';
 import type { UITranslationKeys } from '../lib/i18n';
 import type { CategoryKey } from '../types/store';
 import { BrandLogo } from './BrandLogo';
@@ -9,6 +9,7 @@ interface FooterProps {
   storeAddress: string;
   storePhone: string;
   storeEmail: string;
+  whatsappNumber?: string;
   t: UITranslationKeys;
   onSelectCategoryJump: (category: CategoryKey) => void;
 }
@@ -18,9 +19,18 @@ export function Footer({
   storeAddress,
   storePhone,
   storeEmail,
+  whatsappNumber,
   t,
   onSelectCategoryJump,
 }: FooterProps) {
+  const cleanWhatsappDigits = (whatsappNumber || '').replace(/[^0-9]/g, '');
+  const whatsappHref =
+    cleanWhatsappDigits.length >= 6
+      ? `https://wa.me/${cleanWhatsappDigits}?text=${encodeURIComponent(
+          t.whatsappPrefillMsg,
+        )}`
+      : '';
+
   return (
     <footer
       className="border-t"
@@ -67,6 +77,22 @@ export function Footer({
                 />
                 <span className="tabular-nums">{storePhone || t.footerHours}</span>
               </li>
+              {whatsappHref && (
+                <li className="flex items-center gap-2.5">
+                  <MessageCircle className="w-4 h-4 shrink-0 text-[#15803D]" />
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-4 transition-colors tabular-nums"
+                    style={{ color: 'var(--brand-ink, #1C1917)' }}
+                  >
+                    <span>
+                      {t.whatsappFooterLabel}: {whatsappNumber}
+                    </span>
+                  </a>
+                </li>
+              )}
               <li className="flex items-center gap-2.5">
                 <Mail
                   className="w-4 h-4 shrink-0"

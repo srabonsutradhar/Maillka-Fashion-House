@@ -28,7 +28,9 @@ import {
 } from './components/MotionPrimitives';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { ReviewsAndFeedbackSection } from './components/ReviewsAndFeedbackSection';
 import { StyleAdvisorSection } from './components/StyleAdvisorSection';
+import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
 import {
   DEFAULT_DESIGN_SETTINGS,
   PRODUCTS,
@@ -48,26 +50,33 @@ import {
   type UITranslationKeys,
 } from './lib/i18n';
 import {
+  recordStoreVisitOncePerSession,
   seedInitialCatalogIfEmpty,
   subscribeActiveQuizzes,
   subscribeAdminEmails,
   subscribeAdminQuizzes,
   subscribeAllProductsAdmin,
+  subscribeAllReviewsAdmin,
   subscribeDraftDesign,
   subscribeOrdersAdmin,
   subscribePublishedDesign,
   subscribePublishedProducts,
+  subscribePublishedReviews,
+  subscribePurchaseEntriesAdmin,
   subscribeUserCoupons,
   subscribeUserOrders,
   subscribeUserProfile,
+  subscribeVisitorCount,
 } from './lib/storeSync';
 import { getThemeStyleVars, isDarkColor } from './lib/theme';
 import type {
   AdminEmailAccess,
   CartItem,
   CategoryKey,
+  CustomerReview,
   Product,
   ProductColor,
+  PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
   StoreDesignSettings,
@@ -145,6 +154,10 @@ export default function App() {
   const [previewDesign, setPreviewDesign] =
     useState<StoreDesignSettings | null>(null);
   const [orders, setOrders] = useState<StoredOrder[]>([]);
+  const [purchaseEntries, setPurchaseEntries] = useState<PurchaseEntry[]>([]);
+  const [visitorCount, setVisitorCount] = useState<number>(0);
+  const [publishedReviews, setPublishedReviews] = useState<CustomerReview[]>([]);
+  const [adminReviews, setAdminReviews] = useState<CustomerReview[]>([]);
   const [activeQuizzes, setActiveQuizzes] = useState<QuizPublic[]>([]);
   const [adminQuizzes, setAdminQuizzes] = useState<QuizAdminItem[]>([]);
 
@@ -164,8 +177,10 @@ export default function App() {
     }
   }, [user, isAdmin]);
 
-  // Subscribe to published products & design for ALL shoppers in real time
+  // Subscribe to published products, design, quizzes, reviews & live visitor metric for ALL shoppers
   useEffect(() => {
+    void recordStoreVisitOncePerSession();
+
     const unsubProducts = subscribePublishedProducts(
       (remoteList, hasRemote) => {
         if (hasRemote) {
@@ -197,10 +212,22 @@ export default function App() {
       },
     );
 
+    const unsubVisitors = subscribeVisitorCount(
+      (total) => setVisitorCount(total),
+      (err) => console.error('Visitor counter subscription error:', err),
+    );
+
+    const unsubReviews = subscribePublishedReviews(
+      (revList) => setPublishedReviews(revList),
+      (err) => console.error('Published reviews subscription error:', err),
+    );
+
     return () => {
       unsubProducts();
       unsubDesign();
       unsubQuizzes();
+      unsubVisitors();
+      unsubReviews();
     };
   }, []);
 
@@ -294,6 +321,8 @@ export default function App() {
     if (!user || !isAdmin) {
       setAdminQuizzes([]);
       setAdminEmails([]);
+      setPurchaseEntries([]);
+      setAdminReviews([]);
       return;
     }
 
@@ -315,6 +344,16 @@ export default function App() {
       setOrders(orderList);
     });
 
+    const unsubPurchases = subscribePurchaseEntriesAdmin(
+      (entries) => setPurchaseEntries(entries),
+      (err) => console.error('Purchase entries subscription error:', err),
+    );
+
+    const unsubAdminReviews = subscribeAllReviewsAdmin(
+      (revList) => setAdminReviews(revList),
+      (err) => console.error('Admin reviews subscription error:', err),
+    );
+
     const unsubAdminQuizzes = subscribeAdminQuizzes(
       (quizList) => {
         setAdminQuizzes(quizList);
@@ -333,6 +372,8 @@ export default function App() {
       unsubAllProducts();
       unsubDraftDesign();
       unsubOrders();
+      unsubPurchases();
+      unsubAdminReviews();
       unsubAdminQuizzes();
       unsubAdminEmails();
     };
@@ -407,6 +448,14 @@ export default function App() {
       bannerMessages: allLegacyBanners
         ? DEFAULT_DESIGN_SETTINGS.bannerMessages
         : activeDesign.bannerMessages,
+      whatsappNumber:
+        activeDesign.whatsappNumber || DEFAULT_DESIGN_SETTINGS.whatsappNumber,
+      runwayEnabled: activeDesign.runwayEnabled !== false,
+      runwayMessages:
+        activeDesign.runwayMessages && activeDesign.runwayMessages.length > 0
+          ? activeDesign.runwayMessages
+          : DEFAULT_DESIGN_SETTINGS.runwayMessages || [],
+      runwaySpeed: activeDesign.runwaySpeed || 'normal',
     };
   }, [activeDesign]);
 
@@ -505,6 +554,11 @@ export default function App() {
             customBengaliPayload[`banner.${idx}`] = msg;
           }
         });
+        (englishBaselineDesign.runwayMessages || []).forEach((msg, idx) => {
+          if (containsBengaliScript(msg)) {
+            customBengaliPayload[`runway.${idx}`] = msg;
+          }
+        });
 
         englishBaselineProducts.forEach((p) => {
           if (containsBengaliScript(p.name)) customBengaliPayload[`prod.${p.id}.name`] = p.name;
@@ -587,6 +641,12 @@ export default function App() {
 
       englishBaselineDesign.bannerMessages.forEach((msg, idx) => {
         dynamicPayload[`banner.${idx}`] = msg;
+      });
+      const defaultRunwaySet = new Set(DEFAULT_DESIGN_SETTINGS.runwayMessages || []);
+      (englishBaselineDesign.runwayMessages || []).forEach((msg, idx) => {
+        if (!(selectedLang.code === 'bn' && defaultRunwaySet.has(msg))) {
+          dynamicPayload[`runway.${idx}`] = msg;
+        }
       });
 
       englishBaselineProducts.forEach((p) => {
@@ -679,6 +739,15 @@ export default function App() {
 
   const localizedDesign: StoreDesignSettings = useMemo(() => {
     const base = englishBaselineDesign;
+    const defaultRunways = DEFAULT_DESIGN_SETTINGS.runwayMessages || [];
+    const defaultRunwayBnMap = new Map<string, string>([
+      [defaultRunways[0] || '', UI_STRINGS_BN.runwayStrip1],
+      [defaultRunways[1] || '', UI_STRINGS_BN.runwayStrip2],
+      [defaultRunways[2] || '', UI_STRINGS_BN.runwayStrip3],
+      [defaultRunways[3] || '', UI_STRINGS_BN.runwayStrip4],
+      [defaultRunways[4] || '', UI_STRINGS_BN.runwayStrip5],
+    ]);
+
     return {
       ...base,
       storeName: translatedContent['design.storeName'] || base.storeName,
@@ -690,8 +759,14 @@ export default function App() {
       bannerMessages: base.bannerMessages.map(
         (msg, idx) => translatedContent[`banner.${idx}`] || msg,
       ),
+      runwayMessages: (base.runwayMessages || []).map((msg, idx) => {
+        if (selectedLang.code === 'bn' && defaultRunwayBnMap.has(msg)) {
+          return defaultRunwayBnMap.get(msg) || msg;
+        }
+        return translatedContent[`runway.${idx}`] || msg;
+      }),
     };
-  }, [englishBaselineDesign, translatedContent]);
+  }, [englishBaselineDesign, translatedContent, selectedLang.code]);
 
   const localizedProducts: Product[] = useMemo(() => {
     return englishBaselineProducts.map((p) => ({
@@ -741,16 +816,26 @@ export default function App() {
     [t],
   );
 
-  const runwayCraftItems = useMemo(
-    () => [
+  const runwayCraftItems = useMemo(() => {
+    const customList = (localizedDesign.runwayMessages || [])
+      .map((m) => m.trim())
+      .filter(Boolean);
+    if (customList.length > 0) return customList;
+    return [
       t.runwayStrip1,
       t.runwayStrip2,
       t.runwayStrip3,
       t.runwayStrip4,
       t.runwayStrip5,
-    ],
-    [t],
-  );
+    ];
+  }, [localizedDesign.runwayMessages, t]);
+
+  const runwayDurations = useMemo(() => {
+    const spd = localizedDesign.runwaySpeed || 'normal';
+    if (spd === 'slow') return { track1: '54s', track2: '64s' };
+    if (spd === 'fast') return { track1: '22s', track2: '28s' };
+    return { track1: '36s', track2: '44s' };
+  }, [localizedDesign.runwaySpeed]);
 
   const detailProduct = useMemo(
     () =>
@@ -1081,70 +1166,72 @@ export default function App() {
             </div>
           </section>
 
-          {/* Dual-Track Craftsmanship Runway Ticker */}
-          <section
-            aria-label="Heritage Craftsmanship Runway"
-            className="bg-[#171310] text-[#F5EFE6] border-b border-[#D4AF37]/30 py-3.5 overflow-hidden select-none"
-          >
-            <div className="space-y-1.5">
-              {/* Track 1: Forward */}
-              <div
-                className="animate-luxury-marquee items-center whitespace-nowrap"
-                style={{ '--marquee-duration': '36s' } as CSSProperties}
-              >
-                {[0, 1].map((dupIdx) => (
-                  <div key={dupIdx} className="inline-flex items-center shrink-0">
-                    {runwayCraftItems.map((craft, i) => (
-                      <span
-                        key={`t1-${dupIdx}-${i}`}
-                        className="inline-flex items-center"
-                      >
-                        <span className="text-sm sm:text-base font-medium px-5 text-[#F5EFE6]">
-                          {craft}
-                        </span>
+          {/* Dual-Track Craftsmanship Runway Ticker (Editable via Admin Panel) */}
+          {localizedDesign.runwayEnabled !== false && runwayCraftItems.length > 0 && (
+            <section
+              aria-label="Heritage Craftsmanship Runway"
+              className="bg-[#171310] text-[#F5EFE6] border-b border-[#D4AF37]/30 py-3.5 overflow-hidden select-none"
+            >
+              <div className="space-y-1.5">
+                {/* Track 1: Forward */}
+                <div
+                  className="animate-luxury-marquee items-center whitespace-nowrap"
+                  style={{ '--marquee-duration': runwayDurations.track1 } as CSSProperties}
+                >
+                  {[0, 1].map((dupIdx) => (
+                    <div key={dupIdx} className="inline-flex items-center shrink-0">
+                      {runwayCraftItems.map((craft, i) => (
                         <span
-                          aria-hidden="true"
-                          className="text-[#D4AF37] text-xs"
+                          key={`t1-${dupIdx}-${i}`}
+                          className="inline-flex items-center"
                         >
-                          ◆
+                          <span className="text-sm sm:text-base font-medium px-5 text-[#F5EFE6]">
+                            {craft}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="text-[#D4AF37] text-xs"
+                          >
+                            ◆
+                          </span>
                         </span>
-                      </span>
-                    ))}
-                  </div>
-                ))}
-              </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
 
-              {/* Track 2: Reverse */}
-              <div
-                className="animate-luxury-marquee-reverse items-center whitespace-nowrap opacity-85"
-                style={{ '--marquee-duration': '44s' } as CSSProperties}
-              >
-                {[0, 1].map((dupIdx) => (
-                  <div key={dupIdx} className="inline-flex items-center shrink-0">
-                    {[
-                      localizedDesign.storeName,
-                      ...runwayCraftItems.slice().reverse(),
-                    ].map((craft, i) => (
-                      <span
-                        key={`t2-${dupIdx}-${i}`}
-                        className="inline-flex items-center"
-                      >
-                        <span className="text-xs sm:text-sm font-medium px-5 text-[#D4AF37]">
-                          {craft}
-                        </span>
+                {/* Track 2: Reverse */}
+                <div
+                  className="animate-luxury-marquee-reverse items-center whitespace-nowrap opacity-85"
+                  style={{ '--marquee-duration': runwayDurations.track2 } as CSSProperties}
+                >
+                  {[0, 1].map((dupIdx) => (
+                    <div key={dupIdx} className="inline-flex items-center shrink-0">
+                      {[
+                        localizedDesign.storeName,
+                        ...runwayCraftItems.slice().reverse(),
+                      ].map((craft, i) => (
                         <span
-                          aria-hidden="true"
-                          className="text-[#D4AF37]/70 text-xs"
+                          key={`t2-${dupIdx}-${i}`}
+                          className="inline-flex items-center"
                         >
-                          ✦
+                          <span className="text-xs sm:text-sm font-medium px-5 text-[#D4AF37]">
+                            {craft}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="text-[#D4AF37]/70 text-xs"
+                          >
+                            ✦
+                          </span>
                         </span>
-                      </span>
-                    ))}
-                  </div>
-                ))}
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* Section 2: Product Catalog & Filters */}
           <section id="catalog" className="py-14 lg:py-16">
@@ -1442,6 +1529,17 @@ export default function App() {
             onViewDetails={(p) => setDetailProductId(p.id)}
             onAddToCart={handleAddToCart}
           />
+
+          {/* Section 5: Live Store Visitor Counter + Public Reviews & Feedback */}
+          <ReviewsAndFeedbackSection
+            reviews={publishedReviews}
+            visitorCount={visitorCount}
+            localizedProducts={localizedProducts}
+            user={user}
+            userProfile={userProfile}
+            langCode={selectedLang.code}
+            t={t}
+          />
         </main>
 
         <Footer
@@ -1449,6 +1547,7 @@ export default function App() {
           storeAddress={localizedDesign.storeAddress}
           storePhone={localizedDesign.storePhone}
           storeEmail={localizedDesign.storeEmail}
+          whatsappNumber={localizedDesign.whatsappNumber}
           t={t}
           onSelectCategoryJump={handleSelectCategoryJump}
         />
@@ -1514,6 +1613,9 @@ export default function App() {
             publishedDesign={publishedDesign}
             draftDesign={draftDesign}
             orders={orders}
+            purchaseEntries={purchaseEntries}
+            reviews={adminReviews}
+            visitorCount={visitorCount}
             quizzes={adminQuizzes}
             onPreviewDesign={setPreviewDesign}
             onBackToProfile={() => {
@@ -1523,6 +1625,12 @@ export default function App() {
             }}
           />
         )}
+
+        {/* Direct WhatsApp Floating Button (bottom-left so it never overlaps cart toast) */}
+        <WhatsAppFloatingButton
+          whatsappNumber={localizedDesign.whatsappNumber}
+          t={t}
+        />
 
         {/* Animated Cart Feedback Toast */}
         <AnimatePresence>

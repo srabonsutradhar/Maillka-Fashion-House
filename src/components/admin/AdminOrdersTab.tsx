@@ -17,6 +17,7 @@ interface AdminOrdersTabProps {
   orders: StoredOrder[];
   products: Product[];
   quizzes: QuizAdminItem[];
+  onOpenMonthlyReport?: () => void;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
 }
@@ -41,6 +42,7 @@ export function AdminOrdersTab({
   orders,
   products,
   quizzes,
+  onOpenMonthlyReport,
   onSuccess,
   onError,
 }: AdminOrdersTabProps) {
@@ -86,13 +88,26 @@ export function AdminOrdersTab({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-xl font-bold text-[#1C1917]">
-          দোকানের সারসংক্ষেপ ও ক্রেতার অর্ডারসমূহ
-        </h3>
-        <p className="text-sm text-[#57534E] mt-1">
-          রিয়েল-টাইমে আসা প্রতিটি অর্ডারের বিস্তারিত দেখুন এবং ডেলিভারি স্ট্যাটাস পরিবর্তন করুন।
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="text-xl font-bold text-[#1C1917]">
+            দোকানের সারসংক্ষেপ ও ক্রেতার অর্ডারসমূহ
+          </h3>
+          <p className="text-sm text-[#57534E] mt-1">
+            রিয়েল-টাইমে আসা প্রতিটি অর্ডারের বিস্তারিত দেখুন এবং ডেলিভারি স্ট্যাটাস পরিবর্তন করুন।
+          </p>
+        </div>
+
+        {onOpenMonthlyReport && (
+          <button
+            type="button"
+            onClick={onOpenMonthlyReport}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1C32] hover:bg-[#5E1425] rounded-xl transition-colors cursor-pointer"
+          >
+            <TrendingUp className="w-4 h-4" />
+            <span>মাসিক হিসাব ও PDF সিট দেখুন</span>
+          </button>
+        )}
       </div>
 
       {/* Compact 4-Metric Summary Grid */}

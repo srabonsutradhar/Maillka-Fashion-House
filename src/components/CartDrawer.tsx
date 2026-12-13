@@ -205,6 +205,7 @@ export function CartDrawer({
             colorName: resolved.colorName,
             quantity: item.quantity,
             unitPrice: resolved.product.price,
+            unitCost: resolved.product.costPrice,
           };
         }),
         {
