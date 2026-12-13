@@ -165,6 +165,15 @@ function mapDocToDesign(data: Record<string, unknown>): StoreDesignSettings {
         : DEFAULT_DESIGN_SETTINGS.runwayMessages,
     runwaySpeed:
       runwaySpeed === 'slow' || runwaySpeed === 'fast' ? runwaySpeed : 'normal',
+    seoTitle: String(data.seoTitle || DEFAULT_DESIGN_SETTINGS.seoTitle || ''),
+    seoDescription: String(
+      data.seoDescription || DEFAULT_DESIGN_SETTINGS.seoDescription || '',
+    ),
+    seoKeywords: String(
+      data.seoKeywords || DEFAULT_DESIGN_SETTINGS.seoKeywords || '',
+    ),
+    googleSiteVerification: String(data.googleSiteVerification || ''),
+    googleVerificationFile: String(data.googleVerificationFile || ''),
   };
 }
 
@@ -260,6 +269,17 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
     DEFAULT_DESIGN_SETTINGS.whatsappNumber ||
     '+880 1711-004455';
 
+  const rawVerification = (settings.googleSiteVerification || '').trim();
+  const metaContentMatch = /content\s*=\s*["']([^"']+)["']/i.exec(rawVerification);
+  const cleanVerificationCode = (metaContentMatch ? metaContentMatch[1] : rawVerification)
+    .trim()
+    .slice(0, 120);
+
+  const rawFile = (settings.googleVerificationFile || '').trim().replace(/^\/+/, '');
+  const cleanVerificationFile = /^google[a-zA-Z0-9_-]{1,64}\.html$/.test(rawFile)
+    ? rawFile.slice(0, 80)
+    : '';
+
   return {
     storeName: settings.storeName.trim().slice(0, 80) || DEFAULT_DESIGN_SETTINGS.storeName,
     storeAddress:
@@ -294,6 +314,11 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
       settings.runwaySpeed === 'slow' || settings.runwaySpeed === 'fast'
         ? settings.runwaySpeed
         : 'normal',
+    seoTitle: (settings.seoTitle || '').trim().slice(0, 90),
+    seoDescription: (settings.seoDescription || '').trim().slice(0, 220),
+    seoKeywords: (settings.seoKeywords || '').trim().slice(0, 300),
+    googleSiteVerification: cleanVerificationCode,
+    googleVerificationFile: cleanVerificationFile,
     updatedAt: serverTimestamp(),
     updatedBy: uid,
   };

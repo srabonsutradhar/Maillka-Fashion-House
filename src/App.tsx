@@ -93,11 +93,41 @@ const GRID_COLUMNS_CLASS: Record<number, string> = {
   4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
 };
 
+const VALID_CATEGORY_KEYS: CategoryKey[] = [
+  'all',
+  'saree-threepiece',
+  'tshirt-pant',
+  'apparel-orna',
+  'bedsheet',
+];
+
 export default function App() {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>(() => {
+    try {
+      const cat = new URLSearchParams(window.location.search).get('category');
+      if (cat && VALID_CATEGORY_KEYS.includes(cat as CategoryKey)) {
+        return cat as CategoryKey;
+      }
+    } catch {
+      // Ignore invalid URL
+    }
+    return 'all';
+  });
+  const [searchQuery, setSearchQuery] = useState<string>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('q') || '';
+    } catch {
+      return '';
+    }
+  });
   const [sortOrder, setSortOrder] = useState<SortOrder>('featured');
-  const [detailProductId, setDetailProductId] = useState<string | null>(null);
+  const [detailProductId, setDetailProductId] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('product') || null;
+    } catch {
+      return null;
+    }
+  });
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
@@ -844,6 +874,98 @@ export default function App() {
         : null,
     [detailProductId, localizedProducts],
   );
+
+  // Sync URL query params & SEO head tags for deep-linking and search indexing
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams();
+      if (detailProductId) {
+        params.set('product', detailProductId);
+      } else {
+        if (selectedCategory !== 'all') {
+          params.set('category', selectedCategory);
+        }
+        if (searchQuery.trim()) {
+          params.set('q', searchQuery.trim());
+        }
+      }
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+
+      const baseSeoTitle =
+        activeDesign.seoTitle?.trim() ||
+        `${activeDesign.storeName} – Couture & Heritage Apparel`;
+      const baseSeoDesc =
+        activeDesign.seoDescription?.trim() ||
+        DEFAULT_DESIGN_SETTINGS.seoDescription ||
+        '';
+
+      document.title = detailProduct
+        ? `${detailProduct.name} | ${activeDesign.storeName}`
+        : baseSeoTitle;
+
+      const ensureMeta = (
+        attr: 'name' | 'property',
+        key: string,
+        content: string,
+      ) => {
+        if (!content) return;
+        let el = document.querySelector<HTMLMetaElement>(
+          `meta[${attr}="${key}"]`,
+        );
+        if (!el) {
+          el = document.createElement('meta');
+          el.setAttribute(attr, key);
+          document.head.appendChild(el);
+        }
+        el.setAttribute('content', content);
+      };
+
+      ensureMeta(
+        'name',
+        'description',
+        detailProduct ? detailProduct.shortDescription : baseSeoDesc,
+      );
+      if (activeDesign.seoKeywords?.trim()) {
+        ensureMeta('name', 'keywords', activeDesign.seoKeywords.trim());
+      }
+      if (activeDesign.googleSiteVerification?.trim()) {
+        ensureMeta(
+          'name',
+          'google-site-verification',
+          activeDesign.googleSiteVerification.trim(),
+        );
+      }
+
+      const canonicalHref = `${window.location.origin}${nextUrl}`;
+      let canonical = document.querySelector<HTMLLinkElement>(
+        'link[rel="canonical"]',
+      );
+      if (!canonical) {
+        canonical = document.createElement('link');
+        canonical.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonical);
+      }
+      canonical.setAttribute('href', canonicalHref);
+      ensureMeta('property', 'og:url', canonicalHref);
+      ensureMeta('property', 'og:title', document.title);
+    } catch {
+      // Ignore DOM/history errors
+    }
+  }, [
+    detailProductId,
+    detailProduct,
+    selectedCategory,
+    searchQuery,
+    activeDesign.storeName,
+    activeDesign.seoTitle,
+    activeDesign.seoDescription,
+    activeDesign.seoKeywords,
+    activeDesign.googleSiteVerification,
+  ]);
 
   const totalCartCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),

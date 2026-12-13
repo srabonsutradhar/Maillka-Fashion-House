@@ -61,6 +61,11 @@ export interface StoreDesignSettings {
   runwayEnabled?: boolean;
   runwayMessages?: string[];
   runwaySpeed?: BannerSpeedOption;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  googleSiteVerification?: string;
+  googleVerificationFile?: string;
 }
 
 export interface CartItem {

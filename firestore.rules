@@ -119,6 +119,8 @@ service cloud.firestore {
           'cardRadius', 'gridColumns', 'cardImageRatio',
           'bannerEnabled', 'bannerMessages', 'bannerSpeed',
           'runwayEnabled', 'runwayMessages', 'runwaySpeed',
+          'seoTitle', 'seoDescription', 'seoKeywords',
+          'googleSiteVerification', 'googleVerificationFile',
           'updatedAt', 'updatedBy'
         ])
         && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
@@ -142,6 +144,11 @@ service cloud.firestore {
         && (!('runwayEnabled' in data) || data.runwayEnabled is bool)
         && (!('runwayMessages' in data) || (data.runwayMessages is list && data.runwayMessages.size() <= 10 && (data.runwayMessages.size() == 0 || (data.runwayMessages[0] is string && data.runwayMessages[0].size() <= 120))))
         && (!('runwaySpeed' in data) || data.runwaySpeed in ['slow', 'normal', 'fast'])
+        && (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 90))
+        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 220))
+        && (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 300))
+        && (!('googleSiteVerification' in data) || (data.googleSiteVerification is string && data.googleSiteVerification.size() <= 120))
+        && (!('googleVerificationFile' in data) || (data.googleVerificationFile is string && (data.googleVerificationFile.size() == 0 || (data.googleVerificationFile.size() >= 11 && data.googleVerificationFile.size() <= 80 && data.googleVerificationFile.matches('^google[a-zA-Z0-9_\\-]+\\.html$')))))
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy == request.auth.uid;
     }

@@ -35,6 +35,349 @@ function loadFirebaseConfig(): FirebaseAppletConfig | null {
 
 const FIREBASE_CONFIG = loadFirebaseConfig();
 const BOOTSTRAP_ADMIN_EMAIL = 'srabon10010@gmail.com';
+const CATEGORY_SLUGS = [
+  'saree-threepiece',
+  'tshirt-pant',
+  'apparel-orna',
+  'bedsheet',
+] as const;
+
+interface SeoProductEntry {
+  id: string;
+  name: string;
+  price: number;
+  image: string;
+  shortDescription: string;
+  categoryLabel: string;
+  stockStatus: string;
+}
+
+interface SeoSnapshot {
+  storeName: string;
+  storeAddress: string;
+  storePhone: string;
+  storeEmail: string;
+  heroImage: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoKeywords: string;
+  googleSiteVerification: string;
+  googleVerificationFile: string;
+  products: SeoProductEntry[];
+  fetchedAtMs: number;
+}
+
+const DEFAULT_SEO_SNAPSHOT: SeoSnapshot = {
+  storeName: 'Mallika Fashion House',
+  storeAddress: 'House 24, Road 11, Banani, Dhaka-1213',
+  storePhone: '+880 1711-004455',
+  storeEmail: 'concierge@mallikafashion.com',
+  heroImage: '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg',
+  seoTitle: 'Mallika Fashion House – Couture & Heritage Apparel',
+  seoDescription:
+    'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, cotton tees, muslin ornas, and cotton bedsheets at Mallika Fashion House.',
+  seoKeywords:
+    'Mallika Fashion House, মল্লিকা ফ্যাশন হাউস, Maillka Fashion House, Dhakai Jamdani saree, three piece Bangladesh, Panjabi, muslin orna, cotton bedsheet, boutique Dhaka',
+  googleSiteVerification: '',
+  googleVerificationFile: '',
+  products: PRODUCTS.filter((p) => p.published !== false).map((p) => ({
+    id: p.id,
+    name: p.name,
+    price: p.price,
+    image: p.image,
+    shortDescription: p.shortDescription,
+    categoryLabel: p.categoryLabel,
+    stockStatus: p.stockStatus,
+  })),
+  fetchedAtMs: 0,
+};
+
+let seoCache: SeoSnapshot | null = null;
+const SEO_CACHE_TTL_MS = 20_000;
+
+function readFirestoreString(
+  fields: Record<string, Record<string, unknown>> | undefined,
+  key: string,
+  fallback = '',
+): string {
+  const val = fields?.[key]?.stringValue;
+  return typeof val === 'string' && val.trim() ? val.trim() : fallback;
+}
+
+function readFirestoreNumber(
+  fields: Record<string, Record<string, unknown>> | undefined,
+  key: string,
+  fallback = 0,
+): number {
+  const field = fields?.[key];
+  if (!field) return fallback;
+  if (typeof field.integerValue === 'string' || typeof field.integerValue === 'number') {
+    return Number(field.integerValue) || fallback;
+  }
+  if (typeof field.doubleValue === 'number') {
+    return field.doubleValue;
+  }
+  return fallback;
+}
+
+async function getPublishedSeoSnapshot(): Promise<SeoSnapshot> {
+  const now = Date.now();
+  if (seoCache && now - seoCache.fetchedAtMs < SEO_CACHE_TTL_MS) {
+    return seoCache;
+  }
+
+  if (!FIREBASE_CONFIG?.projectId || !FIREBASE_CONFIG?.firestoreDatabaseId) {
+    return DEFAULT_SEO_SNAPSHOT;
+  }
+
+  const baseFirestore = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    FIREBASE_CONFIG.projectId,
+  )}/databases/${encodeURIComponent(FIREBASE_CONFIG.firestoreDatabaseId)}/documents`;
+
+  let next: SeoSnapshot = { ...DEFAULT_SEO_SNAPSHOT, fetchedAtMs: now };
+
+  try {
+    const [designRes, productsRes] = await Promise.all([
+      fetch(`${baseFirestore}/storeSettings/published`),
+      fetch(`${baseFirestore}:runQuery`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: 'products' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'published' },
+                op: 'EQUAL',
+                value: { booleanValue: true },
+              },
+            },
+            limit: 100,
+          },
+        }),
+      }),
+    ]);
+
+    if (designRes.ok) {
+      const designJson = (await designRes.json()) as {
+        fields?: Record<string, Record<string, unknown>>;
+      };
+      const f = designJson.fields;
+      if (f) {
+        next = {
+          ...next,
+          storeName: readFirestoreString(f, 'storeName', next.storeName),
+          storeAddress: readFirestoreString(f, 'storeAddress', next.storeAddress),
+          storePhone: readFirestoreString(f, 'storePhone', next.storePhone),
+          storeEmail: readFirestoreString(f, 'storeEmail', next.storeEmail),
+          heroImage: readFirestoreString(f, 'heroImage', next.heroImage),
+          seoTitle: readFirestoreString(f, 'seoTitle', next.seoTitle),
+          seoDescription: readFirestoreString(f, 'seoDescription', next.seoDescription),
+          seoKeywords: readFirestoreString(f, 'seoKeywords', next.seoKeywords),
+          googleSiteVerification: readFirestoreString(f, 'googleSiteVerification', ''),
+          googleVerificationFile: readFirestoreString(f, 'googleVerificationFile', ''),
+        };
+      }
+    }
+
+    if (productsRes.ok) {
+      const rows = (await productsRes.json()) as {
+        document?: {
+          name?: string;
+          fields?: Record<string, Record<string, unknown>>;
+        };
+      }[];
+      const remoteProducts: SeoProductEntry[] = [];
+      for (const row of rows) {
+        const docFields = row.document?.fields;
+        if (!docFields) continue;
+        const docIdFromName = row.document?.name?.split('/').pop() || '';
+        const id = readFirestoreString(docFields, 'id', docIdFromName);
+        const name = readFirestoreString(docFields, 'name', '');
+        if (!id || !name) continue;
+        remoteProducts.push({
+          id,
+          name,
+          price: readFirestoreNumber(docFields, 'price', 0),
+          image: readFirestoreString(docFields, 'image', next.heroImage),
+          shortDescription: readFirestoreString(docFields, 'shortDescription', ''),
+          categoryLabel: readFirestoreString(docFields, 'categoryLabel', 'Apparel'),
+          stockStatus: readFirestoreString(docFields, 'stockStatus', 'InStock'),
+        });
+      }
+      if (remoteProducts.length > 0) {
+        next.products = remoteProducts;
+      }
+    }
+  } catch {
+    // Gracefully keep default snapshot when Firestore REST is unreachable
+  }
+
+  seoCache = next;
+  return next;
+}
+
+function resolveBaseUrl(req: express.Request): string {
+  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured;
+  }
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim();
+  const proto = forwardedProto || req.protocol || 'https';
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000')
+    .split(',')[0]
+    .trim();
+  return `${proto}://${host}`;
+}
+
+function escapeHtmlAttr(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeXml(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function toAbsoluteUrl(baseUrl: string, maybeRelative: string): string {
+  if (!maybeRelative) return `${baseUrl}/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg`;
+  if (/^https?:\/\//i.test(maybeRelative)) return maybeRelative;
+  return `${baseUrl}${maybeRelative.startsWith('/') ? '' : '/'}${maybeRelative}`;
+}
+
+function injectSeoIntoHtml(
+  rawHtml: string,
+  req: express.Request,
+  snapshot: SeoSnapshot,
+): string {
+  const baseUrl = resolveBaseUrl(req);
+  const productParam = typeof req.query.product === 'string' ? req.query.product.trim() : '';
+  const categoryParam = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+
+  const matchedProduct = productParam
+    ? snapshot.products.find((p) => p.id === productParam)
+    : undefined;
+
+  let canonicalUrl = `${baseUrl}/`;
+  let title = snapshot.seoTitle || `${snapshot.storeName} – Couture & Heritage Apparel`;
+  let description = snapshot.seoDescription;
+  let imageUrl = toAbsoluteUrl(baseUrl, '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg');
+
+  if (matchedProduct) {
+    canonicalUrl = `${baseUrl}/?product=${encodeURIComponent(matchedProduct.id)}`;
+    title = `${matchedProduct.name} | ${snapshot.storeName}`;
+    description =
+      matchedProduct.shortDescription ||
+      `${matchedProduct.name} — Shop authentic couture & heritage apparel at ${snapshot.storeName}.`;
+    imageUrl = toAbsoluteUrl(baseUrl, matchedProduct.image);
+  } else if (
+    categoryParam &&
+    CATEGORY_SLUGS.includes(categoryParam as (typeof CATEGORY_SLUGS)[number])
+  ) {
+    canonicalUrl = `${baseUrl}/?category=${encodeURIComponent(categoryParam)}`;
+  }
+
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'ClothingStore',
+        name: snapshot.storeName,
+        alternateName: ['মল্লিকা ফ্যাশন হাউস', 'Maillka Fashion House', 'Mallika Fashion House'],
+        url: baseUrl,
+        logo: toAbsoluteUrl(baseUrl, '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg'),
+        image: imageUrl,
+        description: snapshot.seoDescription,
+        telephone: snapshot.storePhone,
+        email: snapshot.storeEmail,
+        priceRange: '৳৳',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: snapshot.storeAddress,
+          addressLocality: 'Dhaka',
+          addressCountry: 'BD',
+        },
+      },
+      {
+        '@type': 'WebSite',
+        name: snapshot.storeName,
+        alternateName: ['মল্লিকা ফ্যাশন হাউস', 'Maillka Fashion House'],
+        url: baseUrl,
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${baseUrl}/?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'ItemList',
+        name: `${snapshot.storeName} Featured Catalog`,
+        itemListElement: snapshot.products.slice(0, 12).map((p, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          item: {
+            '@type': 'Product',
+            name: p.name,
+            description: p.shortDescription,
+            image: toAbsoluteUrl(baseUrl, p.image),
+            url: `${baseUrl}/?product=${encodeURIComponent(p.id)}`,
+            offers: {
+              '@type': 'Offer',
+              priceCurrency: 'BDT',
+              price: p.price,
+              availability: p.stockStatus.includes('শেষ')
+                ? 'https://schema.org/OutOfStock'
+                : 'https://schema.org/InStock',
+            },
+          },
+        })),
+      },
+    ],
+  };
+
+  const headTags = [
+    `<title>${escapeHtmlAttr(title)}</title>`,
+    `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
+    `<meta name="description" content="${escapeHtmlAttr(description)}" />`,
+    `<meta name="keywords" content="${escapeHtmlAttr(snapshot.seoKeywords)}" />`,
+    `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />`,
+    snapshot.googleSiteVerification
+      ? `<meta name="google-site-verification" content="${escapeHtmlAttr(snapshot.googleSiteVerification)}" />`
+      : '',
+    `<meta property="og:type" content="${matchedProduct ? 'product' : 'website'}" />`,
+    `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+    `<meta property="og:site_name" content="${escapeHtmlAttr(snapshot.storeName)}" />`,
+    `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
+    `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
+    `<meta property="og:image" content="${escapeHtmlAttr(imageUrl)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtmlAttr(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtmlAttr(imageUrl)}" />`,
+    `<script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, '\\u003c')}</script>`,
+  ]
+    .filter(Boolean)
+    .join('\n    ');
+
+  // Strip static title/description/og/twitter tags we are dynamically replacing cleanly
+  const cleaned = rawHtml
+    .replace(/<title>[\s\S]*?<\/title>/i, '')
+    .replace(/<meta\s+[^>]*name=["'](?:description|keywords|robots|google-site-verification|twitter:[^"']+)["'][^>]*>/gi, '')
+    .replace(/<meta\s+[^>]*property=["']og:(?:type|url|site_name|title|description|image)["'][^>]*>/gi, '')
+    .replace(/<link\s+[^>]*rel=["']canonical["'][^>]*>/gi, '');
+
+  return cleaned.replace(/<\/head>/i, `    ${headTags}\n  </head>`);
+}
 
 async function verifyAdminIdToken(
   authHeader: string | undefined,
@@ -169,6 +512,90 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.post('/api/seo/refresh-cache', async (req, res) => {
+    const authCheck = await verifyAdminIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error });
+      return;
+    }
+    seoCache = null;
+    await getPublishedSeoSnapshot();
+    res.json({ ok: true });
+  });
+
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl = resolveBaseUrl(req);
+    res
+      .type('text/plain; charset=utf-8')
+      .setHeader('Cache-Control', 'public, max-age=3600')
+      .send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /api/',
+          '',
+          `Sitemap: ${baseUrl}/sitemap.xml`,
+          '',
+        ].join('\n'),
+      );
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    const baseUrl = resolveBaseUrl(req);
+    const snapshot = await getPublishedSeoSnapshot();
+    const todayIso = new Date().toISOString().split('T')[0];
+
+    const urlEntries: string[] = [
+      `  <url>\n    <loc>${escapeXml(`${baseUrl}/`)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+      ...CATEGORY_SLUGS.map(
+        (slug) =>
+          `  <url>\n    <loc>${escapeXml(`${baseUrl}/?category=${slug}`)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+      ),
+      ...snapshot.products.map((product) => {
+        const loc = `${baseUrl}/?product=${encodeURIComponent(product.id)}`;
+        const imgLoc = toAbsoluteUrl(baseUrl, product.image);
+        return [
+          '  <url>',
+          `    <loc>${escapeXml(loc)}</loc>`,
+          `    <lastmod>${todayIso}</lastmod>`,
+          '    <changefreq>weekly</changefreq>',
+          '    <priority>0.8</priority>',
+          '    <image:image>',
+          `      <image:loc>${escapeXml(imgLoc)}</image:loc>`,
+          `      <image:title>${escapeXml(product.name)}</image:title>`,
+          '    </image:image>',
+          '  </url>',
+        ].join('\n');
+      }),
+    ];
+
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+      ...urlEntries,
+      '</urlset>',
+      '',
+    ].join('\n');
+
+    res
+      .type('application/xml; charset=utf-8')
+      .setHeader('Cache-Control', 'public, max-age=1800')
+      .send(xml);
+  });
+
+  // Google Search Console HTML File Verification support
+  app.get(/^\/(google[a-zA-Z0-9_-]{4,64}\.html)$/, async (req, res, next) => {
+    const requestedFile = req.params[0];
+    const snapshot = await getPublishedSeoSnapshot();
+    if (snapshot.googleVerificationFile && requestedFile === snapshot.googleVerificationFile) {
+      res
+        .type('text/html; charset=utf-8')
+        .send(`google-site-verification: ${requestedFile}`);
+      return;
+    }
+    next();
   });
 
   app.post('/api/admin/verify', async (req, res) => {
@@ -625,12 +1052,44 @@ ${JSON.stringify(catalogSummary, null, 2)}
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    app.use(async (req, res, next) => {
+      if (
+        req.method === 'GET' &&
+        (req.path === '/' || req.path === '/index.html') &&
+        req.headers.accept?.includes('text/html')
+      ) {
+        try {
+          const indexPath = path.resolve(__dirname, 'index.html');
+          const rawTemplate = await fs.promises.readFile(indexPath, 'utf8');
+          const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+          const snapshot = await getPublishedSeoSnapshot();
+          const finalHtml = injectSeoIntoHtml(transformed, req, snapshot);
+          res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+          return;
+        } catch (err) {
+          vite.ssrFixStacktrace(err as Error);
+          next(err);
+          return;
+        }
+      }
+      next();
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.use(express.static(distDir, { index: false }));
+    app.get('/{*splat}', async (req, res) => {
+      try {
+        const indexPath = path.join(distDir, 'index.html');
+        const rawHtml = await fs.promises.readFile(indexPath, 'utf8');
+        const snapshot = await getPublishedSeoSnapshot();
+        const finalHtml = injectSeoIntoHtml(rawHtml, req, snapshot);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+      } catch {
+        res.sendFile(path.join(distDir, 'index.html'));
+      }
     });
   }
 

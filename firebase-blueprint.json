@@ -61,6 +61,11 @@
         "runwayEnabled": { "type": "boolean" },
         "runwayMessages": { "type": "array" },
         "runwaySpeed": { "type": "string", "enum": ["slow", "normal", "fast"] },
+        "seoTitle": { "type": "string", "maxLength": 90 },
+        "seoDescription": { "type": "string", "maxLength": 220 },
+        "seoKeywords": { "type": "string", "maxLength": 300 },
+        "googleSiteVerification": { "type": "string", "maxLength": 120 },
+        "googleVerificationFile": { "type": "string", "maxLength": 80, "pattern": "^google[a-zA-Z0-9_\\-]+\\.html$" },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
       },

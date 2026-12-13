@@ -39,6 +39,13 @@ export const DEFAULT_DESIGN_SETTINGS: StoreDesignSettings = {
     'Hand-Embroidered Panjabi',
   ],
   runwaySpeed: 'normal',
+  seoTitle: 'Mallika Fashion House – Couture & Heritage Apparel',
+  seoDescription:
+    'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, cotton tees, muslin ornas, and cotton bedsheets at Mallika Fashion House.',
+  seoKeywords:
+    'Mallika Fashion House, মল্লিকা ফ্যাশন হাউস, Maillka Fashion House, Dhakai Jamdani saree, three piece Bangladesh, Panjabi, muslin orna, cotton bedsheet, boutique Dhaka',
+  googleSiteVerification: '',
+  googleVerificationFile: '',
 };
 
 export const THEME_PRESETS: {

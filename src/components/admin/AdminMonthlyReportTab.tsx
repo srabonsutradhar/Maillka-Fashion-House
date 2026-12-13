@@ -38,6 +38,7 @@ interface AdminMonthlyReportTabProps {
 interface OrderAccountingRow {
   order: StoredOrder;
   pieces: number;
+  itemUnitCosts: number[];
   netProductSales: number;
   discount: number;
   delivery: number;
@@ -211,6 +212,7 @@ export function AdminMonthlyReportTab({
     return filteredOrders.map((order) => {
       let pieces = 0;
       let purchaseCost = 0;
+      const itemUnitCosts: number[] = [];
 
       order.items.forEach((item) => {
         pieces += item.quantity;
@@ -218,6 +220,7 @@ export function AdminMonthlyReportTab({
           typeof item.unitCost === 'number'
             ? item.unitCost
             : productById.get(item.productId)?.costPrice ?? 0;
+        itemUnitCosts.push(unitCost);
         purchaseCost += unitCost * item.quantity;
       });
 
@@ -229,6 +232,7 @@ export function AdminMonthlyReportTab({
       return {
         order,
         pieces,
+        itemUnitCosts,
         netProductSales,
         discount,
         delivery,
@@ -460,7 +464,8 @@ export function AdminMonthlyReportTab({
         'Discount (BDT)',
         'Delivery (BDT)',
         'Total Billed (BDT)',
-        'Purchase Cost (BDT)',
+        'Unit Purchase Cost per Piece (BDT)',
+        'Total Purchase Cost (BDT)',
         'Profit (BDT)',
         'Status',
       ]
@@ -472,6 +477,7 @@ export function AdminMonthlyReportTab({
       const itemsSummary = r.order.items
         .map((i) => `${i.name} (${i.size}) x${i.quantity}`)
         .join(' | ');
+      const unitCostsSummary = r.itemUnitCosts.join(' | ');
       lines.push(
         [
           r.order.monthKey || '',
@@ -486,9 +492,41 @@ export function AdminMonthlyReportTab({
           r.discount,
           r.delivery,
           r.billedTotal,
+          unitCostsSummary,
           r.purchaseCost,
           r.profit,
           r.order.status,
+        ]
+          .map(esc)
+          .join(','),
+      );
+    });
+
+    lines.push('');
+    lines.push(['Product-wise Monthly Summary'].map(esc).join(','));
+    lines.push(
+      [
+        'Product',
+        'Qty Sold',
+        'Avg Sell Price (BDT)',
+        'Total Sales (BDT)',
+        'Unit Cost per Piece (BDT)',
+        'Total Purchase Cost (BDT)',
+        'Gross Profit (BDT)',
+      ]
+        .map(esc)
+        .join(','),
+    );
+    productBreakdown.forEach((p) => {
+      lines.push(
+        [
+          p.name,
+          p.qtySold,
+          p.avgSellPrice,
+          p.totalSales,
+          p.unitCost,
+          p.totalCost,
+          p.grossMargin,
         ]
           .map(esc)
           .join(','),
@@ -924,7 +962,8 @@ export function AdminMonthlyReportTab({
                   <th className="py-2.5 pr-4 text-center">বিক্রি (পিস)</th>
                   <th className="py-2.5 pr-4 text-right">গড় বিক্রয় দর</th>
                   <th className="py-2.5 pr-4 text-right">মোট বিক্রয়</th>
-                  <th className="py-2.5 pr-4 text-right">কেনা খরচ (COGS)</th>
+                  <th className="py-2.5 pr-4 text-right">প্রতি পিস কেনা দাম</th>
+                  <th className="py-2.5 pr-4 text-right">মোট কেনা খরচ</th>
                   <th className="py-2.5 text-right">গ্রস লাভ</th>
                 </tr>
               </thead>
@@ -942,6 +981,9 @@ export function AdminMonthlyReportTab({
                     </td>
                     <td className="py-2.5 pr-4 text-right font-semibold tabular-nums">
                       {formatBDT(item.totalSales, 'bn')}
+                    </td>
+                    <td className="py-2.5 pr-4 text-right font-semibold tabular-nums text-[#92400E]">
+                      {formatBDT(item.unitCost, 'bn')}
                     </td>
                     <td className="py-2.5 pr-4 text-right tabular-nums text-[#B45309]">
                       {formatBDT(item.totalCost, 'bn')}
@@ -979,7 +1021,8 @@ export function AdminMonthlyReportTab({
                   <th className="py-2.5 pr-3 text-right">ছাড়</th>
                   <th className="py-2.5 pr-3 text-right">ডেলিভারি</th>
                   <th className="py-2.5 pr-3 text-right">মোট বিল</th>
-                  <th className="py-2.5 pr-3 text-right">কেনা খরচ</th>
+                  <th className="py-2.5 pr-3 text-right whitespace-nowrap">প্রতি পিস কেনা দাম</th>
+                  <th className="py-2.5 pr-3 text-right whitespace-nowrap">মোট কেনা খরচ</th>
                   <th className="py-2.5 pr-3 text-right">লাভ</th>
                   <th className="py-2.5 text-right">স্ট্যাটাস</th>
                 </tr>
@@ -987,13 +1030,13 @@ export function AdminMonthlyReportTab({
               <tbody className="divide-y divide-[#EFE9DF]">
                 {orderRows.map((row) => (
                   <tr key={row.order.docId}>
-                    <td className="py-3 pr-3 font-bold tabular-nums text-[#1C1917] whitespace-nowrap">
+                    <td className="py-3 pr-3 font-bold tabular-nums text-[#1C1917] whitespace-nowrap align-top">
                       #{row.order.orderId}
                     </td>
-                    <td className="py-3 pr-3 text-xs text-[#57534E]">
+                    <td className="py-3 pr-3 text-xs text-[#57534E] align-top">
                       {row.order.createdAt}
                     </td>
-                    <td className="py-3 pr-3">
+                    <td className="py-3 pr-3 align-top">
                       <p className="font-semibold text-[#1C1917]">
                         {row.order.customerName}
                       </p>
@@ -1001,27 +1044,34 @@ export function AdminMonthlyReportTab({
                         {row.order.phone}
                       </p>
                     </td>
-                    <td className="py-3 pr-3 text-xs text-[#1C1917] max-w-[240px]">
-                      {row.order.items
-                        .map((i) => `${i.name} × ${i.quantity}`)
-                        .join(', ')}
+                    <td className="py-3 pr-3 text-xs text-[#1C1917] max-w-[240px] align-top space-y-0.5">
+                      {row.order.items.map((i, idx) => (
+                        <div key={`${i.productId}-${idx}`}>
+                          {i.name} × {i.quantity.toLocaleString('bn-BD')}
+                        </div>
+                      ))}
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-xs text-[#166534]">
+                    <td className="py-3 pr-3 text-right tabular-nums text-xs text-[#166534] align-top">
                       {row.discount > 0 ? `-${formatBDT(row.discount, 'bn')}` : '—'}
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-xs text-[#57534E]">
+                    <td className="py-3 pr-3 text-right tabular-nums text-xs text-[#57534E] align-top">
                       {formatBDT(row.delivery, 'bn')}
                     </td>
-                    <td className="py-3 pr-3 text-right font-bold tabular-nums text-[#1C1917]">
+                    <td className="py-3 pr-3 text-right font-bold tabular-nums text-[#1C1917] align-top">
                       {formatBDT(row.billedTotal, 'bn')}
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-[#B45309]">
+                    <td className="py-3 pr-3 text-right font-semibold tabular-nums text-[#92400E] align-top space-y-0.5">
+                      {row.itemUnitCosts.map((unitCost, idx) => (
+                        <div key={idx}>{formatBDT(unitCost, 'bn')}</div>
+                      ))}
+                    </td>
+                    <td className="py-3 pr-3 text-right tabular-nums text-[#B45309] align-top">
                       {formatBDT(row.purchaseCost, 'bn')}
                     </td>
-                    <td className="py-3 pr-3 text-right font-bold tabular-nums text-[#166534]">
+                    <td className="py-3 pr-3 text-right font-bold tabular-nums text-[#166534] align-top">
                       {formatBDT(row.profit, 'bn')}
                     </td>
-                    <td className="py-3 text-right text-xs font-semibold text-[#57534E] whitespace-nowrap">
+                    <td className="py-3 text-right text-xs font-semibold text-[#57534E] whitespace-nowrap align-top">
                       {row.order.status}
                     </td>
                   </tr>
@@ -1149,7 +1199,8 @@ export function AdminMonthlyReportTab({
                     <th className="p-2 text-left border border-[#D9CDB8]">পণ্যের নাম</th>
                     <th className="p-2 text-center border border-[#D9CDB8]">পিস</th>
                     <th className="p-2 text-right border border-[#D9CDB8]">মোট বিক্রয়</th>
-                    <th className="p-2 text-right border border-[#D9CDB8]">কেনা খরচ</th>
+                    <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস কেনা দাম</th>
+                    <th className="p-2 text-right border border-[#D9CDB8]">মোট কেনা খরচ</th>
                     <th className="p-2 text-right border border-[#D9CDB8]">লাভ</th>
                   </tr>
                 </thead>
@@ -1165,6 +1216,9 @@ export function AdminMonthlyReportTab({
                       <td className="p-2 border border-[#E5DEC9] text-right tabular-nums">
                         {formatBDT(p.totalSales, 'bn')}
                       </td>
+                      <td className="p-2 border border-[#E5DEC9] text-right font-semibold tabular-nums text-[#92400E]">
+                        {formatBDT(p.unitCost, 'bn')}
+                      </td>
                       <td className="p-2 border border-[#E5DEC9] text-right tabular-nums">
                         {formatBDT(p.totalCost, 'bn')}
                       </td>
@@ -1175,7 +1229,7 @@ export function AdminMonthlyReportTab({
                   ))}
                   {productBreakdown.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="p-4 text-center border border-[#E5DEC9] text-[#78716C]">
+                      <td colSpan={6} className="p-4 text-center border border-[#E5DEC9] text-[#78716C]">
                         নির্বাচিত মাসে কোনো পণ্য বিক্রয় হয়নি।
                       </td>
                     </tr>
@@ -1261,7 +1315,8 @@ export function AdminMonthlyReportTab({
                     <th className="p-2 text-left border border-[#D9CDB8]">তারিখ ও ক্রেতা</th>
                     <th className="p-2 text-left border border-[#D9CDB8]">পণ্যসমূহ</th>
                     <th className="p-2 text-right border border-[#D9CDB8]">মোট বিল</th>
-                    <th className="p-2 text-right border border-[#D9CDB8]">কেনা খরচ</th>
+                    <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস কেনা দাম</th>
+                    <th className="p-2 text-right border border-[#D9CDB8]">মোট কেনা খরচ</th>
                     <th className="p-2 text-right border border-[#D9CDB8]">লাভ</th>
                     <th className="p-2 text-center border border-[#D9CDB8]">স্ট্যাটাস</th>
                   </tr>
@@ -1269,37 +1324,44 @@ export function AdminMonthlyReportTab({
                 <tbody>
                   {chunk.map((row) => (
                     <tr key={row.order.docId}>
-                      <td className="p-2 border border-[#E5DEC9] font-bold tabular-nums whitespace-nowrap">
+                      <td className="p-2 border border-[#E5DEC9] font-bold tabular-nums whitespace-nowrap align-top">
                         #{row.order.orderId}
                       </td>
-                      <td className="p-2 border border-[#E5DEC9]">
+                      <td className="p-2 border border-[#E5DEC9] align-top">
                         <p className="font-semibold">{row.order.customerName}</p>
                         <p className="text-[9.5px] text-[#57534E]">
                           {row.order.phone} · {row.order.createdAt}
                         </p>
                       </td>
-                      <td className="p-2 border border-[#E5DEC9] max-w-[210px]">
-                        {row.order.items
-                          .map((i) => `${i.name} × ${i.quantity}`)
-                          .join(', ')}
+                      <td className="p-2 border border-[#E5DEC9] max-w-[190px] align-top space-y-0.5">
+                        {row.order.items.map((i, idx) => (
+                          <div key={`${i.productId}-${idx}`}>
+                            {i.name} × {i.quantity.toLocaleString('bn-BD')}
+                          </div>
+                        ))}
                       </td>
-                      <td className="p-2 border border-[#E5DEC9] text-right font-bold tabular-nums">
+                      <td className="p-2 border border-[#E5DEC9] text-right font-bold tabular-nums align-top">
                         {formatBDT(row.billedTotal, 'bn')}
                       </td>
-                      <td className="p-2 border border-[#E5DEC9] text-right tabular-nums text-[#B45309]">
+                      <td className="p-2 border border-[#E5DEC9] text-right font-semibold tabular-nums text-[#92400E] align-top space-y-0.5">
+                        {row.itemUnitCosts.map((unitCost, idx) => (
+                          <div key={idx}>{formatBDT(unitCost, 'bn')}</div>
+                        ))}
+                      </td>
+                      <td className="p-2 border border-[#E5DEC9] text-right tabular-nums text-[#B45309] align-top">
                         {formatBDT(row.purchaseCost, 'bn')}
                       </td>
-                      <td className="p-2 border border-[#E5DEC9] text-right font-bold tabular-nums text-[#166534]">
+                      <td className="p-2 border border-[#E5DEC9] text-right font-bold tabular-nums text-[#166534] align-top">
                         {formatBDT(row.profit, 'bn')}
                       </td>
-                      <td className="p-2 border border-[#E5DEC9] text-center">
+                      <td className="p-2 border border-[#E5DEC9] text-center align-top">
                         {row.order.status}
                       </td>
                     </tr>
                   ))}
                   {chunk.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="p-6 text-center border border-[#E5DEC9] text-[#78716C]">
+                      <td colSpan={8} className="p-6 text-center border border-[#E5DEC9] text-[#78716C]">
                         নির্বাচিত মাসে কোনো অর্ডার পাওয়া যায়নি।
                       </td>
                     </tr>

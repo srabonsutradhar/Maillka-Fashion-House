@@ -19,6 +19,7 @@ import {
   Package,
   Palette,
   Save,
+  Search,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -47,6 +48,7 @@ import { AdminOrdersTab } from './admin/AdminOrdersTab';
 import { AdminProductsTab } from './admin/AdminProductsTab';
 import { AdminQuizzesTab } from './admin/AdminQuizzesTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import { AdminSeoTab } from './admin/AdminSeoTab';
 import { AdminThemeTab } from './admin/AdminThemeTab';
 
 interface AdminPanelDrawerProps {
@@ -79,6 +81,7 @@ type AdminSection =
   | 'hero'
   | 'theme'
   | 'layout'
+  | 'seo'
   | 'admin-access';
 
 interface NavGroup {
@@ -230,6 +233,12 @@ export function AdminPanelDrawer({
             badge: quizzes.length.toLocaleString('bn-BD'),
           },
           {
+            key: 'seo',
+            label: 'SEO ও গুগল সার্চ',
+            icon: Search,
+            isDesignSetting: true,
+          },
+          {
             key: 'admin-access',
             label: 'অ্যাডমিন জিমেইল ও মালিকানা',
             icon: ShieldCheck,
@@ -307,6 +316,15 @@ export function AdminPanelDrawer({
       await saveDesignSettings(designForm, user.uid, target);
       setHasUnsavedDesign(false);
       if (target === 'published') {
+        try {
+          const idToken = await user.getIdToken();
+          await fetch('/api/seo/refresh-cache', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+        } catch {
+          // Cache refreshes automatically on TTL if endpoint is unreachable
+        }
         onPreviewDesign(null);
         showSuccess(
           'পরিবর্তনগুলো লাইভ পাবলিশ হয়েছে — ওয়েবসাইটে সব ক্রেতা এখনই দেখতে পাবেন!',
@@ -809,6 +827,23 @@ export function AdminPanelDrawer({
                           quizzes={quizzes}
                           onSuccess={showSuccess}
                           onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'seo' && (
+                        <AdminSeoTab
+                          designForm={designForm}
+                          onDesignChange={handleDesignChange}
+                          onResetSeoDefaults={() => {
+                            handleDesignChange({
+                              seoTitle: DEFAULT_DESIGN_SETTINGS.seoTitle,
+                              seoDescription: DEFAULT_DESIGN_SETTINGS.seoDescription,
+                              seoKeywords: DEFAULT_DESIGN_SETTINGS.seoKeywords,
+                              googleSiteVerification: '',
+                              googleVerificationFile: '',
+                            });
+                            showSuccess('SEO ও গুগল সার্চ তথ্য ডিফল্টে রিসেট হয়েছে।');
+                          }}
                         />
                       )}
 
