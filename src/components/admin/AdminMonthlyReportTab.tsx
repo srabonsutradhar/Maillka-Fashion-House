@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
@@ -11,13 +11,22 @@ import {
   FileSpreadsheet,
   Loader2,
   Package,
+  PenTool,
   Plus,
   Receipt,
+  RotateCcw,
   Trash2,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { formatBDT } from '../../data/products';
+import {
+  getSignatureFontClass,
+  getSignatureInkClass,
+  loadPdfSignatureSettings,
+  savePdfSignatureSettings,
+  type PdfSignatureSettings,
+} from '../../lib/pdfSignature';
 import {
   addPurchaseEntryToFirestore,
   deletePurchaseEntryFromFirestore,
@@ -193,6 +202,15 @@ export function AdminMonthlyReportTab({
   const [entryAmount, setEntryAmount] = useState<string>('');
   const [savingEntry, setSavingEntry] = useState<boolean>(false);
   const [confirmDeleteEntryId, setConfirmDeleteEntryId] = useState<string | null>(null);
+
+  // Keyboard-typed PDF signature settings (persisted in localStorage)
+  const [signatureSettings, setSignatureSettings] = useState<PdfSignatureSettings>(() =>
+    loadPdfSignatureSettings(),
+  );
+
+  useEffect(() => {
+    savePdfSignatureSettings(signatureSettings);
+  }, [signatureSettings]);
 
   const printPagesContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -545,6 +563,10 @@ export function AdminMonthlyReportTab({
     setExportingPdf(true);
     onError('');
     try {
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
       const pageNodes = Array.from(
         printPagesContainerRef.current.querySelectorAll<HTMLElement>('[data-pdf-page]'),
       );
@@ -1324,6 +1346,50 @@ export function AdminMonthlyReportTab({
     </div>
   );
 
+  const signatureFontClass = getSignatureFontClass(signatureSettings.fontStyle);
+  const signatureInkClass = getSignatureInkClass(signatureSettings.inkColor);
+  const trimmedSignatureName = signatureSettings.nameText.trim();
+  const trimmedDesignation =
+    signatureSettings.designation.trim() || 'অনুমোদিত স্বাক্ষরকারী';
+  const todayPrintDateBn = new Date().toLocaleDateString('bn-BD', { dateStyle: 'medium' });
+
+  const renderPdfSignatureBlock = () => {
+    if (!signatureSettings.enabled) return null;
+    return (
+      <div className="mt-5 pt-2 flex items-end justify-between gap-10">
+        <div className="w-[210px] text-left">
+          <div className="h-[34px] flex items-end pb-1">
+            {signatureSettings.showDate && (
+              <span className="text-[11px] text-[#57534E]">তারিখ: {todayPrintDateBn}</span>
+            )}
+          </div>
+          <div className="border-t border-[#78716C] pt-1">
+            <p className="text-[10px] font-bold text-[#1C1917]">প্রস্তুত ও যাচাইকৃত</p>
+            <p className="text-[9px] text-[#78716C]">হিসাব বিভাগ · {storeName}</p>
+          </div>
+        </div>
+
+        <div className="w-[250px] text-center">
+          <div className="min-h-[42px] flex items-end justify-center pb-1 px-2">
+            {trimmedSignatureName ? (
+              <span
+                className={`${signatureFontClass} ${signatureInkClass} text-[30px] leading-none tracking-normal`}
+              >
+                {trimmedSignatureName}
+              </span>
+            ) : (
+              <span className="text-[10px] text-[#A8A29E]">&nbsp;</span>
+            )}
+          </div>
+          <div className="border-t border-[#1C1917] pt-1">
+            <p className="text-[10px] font-bold text-[#1C1917]">{trimmedDesignation}</p>
+            <p className="text-[9px] text-[#57534E]">{storeName}</p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header & Download Controls */}
@@ -1465,6 +1531,222 @@ export function AdminMonthlyReportTab({
           />
           <span>বাতিল (Cancelled) অর্ডার বাদ দিয়ে হিসাব করুন</span>
         </label>
+      </div>
+
+      {/* Keyboard-Typed PDF Digital Signature Panel */}
+      <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF4EC] border border-[#E5DEC9] flex items-center justify-center text-[#7A1C32]">
+              <PenTool className="w-4 h-4" />
+            </div>
+            <div>
+              <h4 className="text-base font-bold text-[#1C1917]">
+                PDF সিগনেচার (কিবোর্ডে টাইপ করুন)
+              </h4>
+              <p className="text-xs text-[#57534E]">
+                কিবোর্ডে নাম লিখলেই স্বয়ংক্রিয়ভাবে হাতে লেখা সিগনেচার ফন্টে PDF-এর নিচে যুক্ত হবে।
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {trimmedSignatureName && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSignatureSettings((prev) => ({
+                    ...prev,
+                    nameText: '',
+                  }))
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#57534E] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DED6C8] rounded-lg transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>নাম মুছুন</span>
+              </button>
+            )}
+
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF8F4] border border-[#DED6C8] text-xs font-semibold text-[#1C1917] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={signatureSettings.enabled}
+                onChange={(e) =>
+                  setSignatureSettings((prev) => ({
+                    ...prev,
+                    enabled: e.target.checked,
+                  }))
+                }
+                className="w-4 h-4 accent-[#7A1C32] cursor-pointer"
+              />
+              <span>PDF-এর নিচে সিগনেচার দেখান</span>
+            </label>
+          </div>
+        </div>
+
+        {signatureSettings.enabled && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch pt-1">
+            <div className="lg:col-span-7 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="pdf-signature-name-input"
+                    className="block text-xs font-semibold text-[#57534E] mb-1.5"
+                  >
+                    সিগনেচারের নাম (ইংরেজি বা বাংলায় টাইপ করুন)
+                  </label>
+                  <input
+                    id="pdf-signature-name-input"
+                    type="text"
+                    value={signatureSettings.nameText}
+                    onChange={(e) =>
+                      setSignatureSettings((prev) => ({
+                        ...prev,
+                        nameText: e.target.value,
+                      }))
+                    }
+                    placeholder="যেমন: Mallika / Md. Srabon / মল্লিকা"
+                    maxLength={45}
+                    className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pdf-signature-designation-input"
+                    className="block text-xs font-semibold text-[#57534E] mb-1.5"
+                  >
+                    নিচের পদবি / সিল লেখা
+                  </label>
+                  <input
+                    id="pdf-signature-designation-input"
+                    type="text"
+                    value={signatureSettings.designation}
+                    onChange={(e) =>
+                      setSignatureSettings((prev) => ({
+                        ...prev,
+                        designation: e.target.value,
+                      }))
+                    }
+                    placeholder="স্বত্বাধিকারী / অনুমোদিত স্বাক্ষরকারী"
+                    maxLength={60}
+                    className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-[#57534E] mr-1">সিগনেচার ফন্ট:</span>
+                  {(
+                    [
+                      { key: 'classic', label: 'ক্লাসিক কার্সিভ' },
+                      { key: 'brush', label: 'ব্রাশ সিগনেচার' },
+                      { key: 'modern', label: 'মডার্ন স্ক্রিপ্ট' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = signatureSettings.fontStyle === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() =>
+                          setSignatureSettings((prev) => ({
+                            ...prev,
+                            fontStyle: opt.key,
+                          }))
+                        }
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#7A1C32] text-white border-[#7A1C32]'
+                            : 'bg-[#FAF8F4] text-[#1C1917] border-[#DED6C8] hover:border-[#B8A892]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[#57534E]">কালি:</span>
+                  {(
+                    [
+                      { key: 'navy', label: 'নীল', swatch: 'bg-[#1E3A8A]' },
+                      { key: 'black', label: 'কালো', swatch: 'bg-[#1C1917]' },
+                      { key: 'crimson', label: 'মেরুন', swatch: 'bg-[#7A1C32]' },
+                    ] as const
+                  ).map((ink) => {
+                    const active = signatureSettings.inkColor === ink.key;
+                    return (
+                      <button
+                        key={ink.key}
+                        type="button"
+                        onClick={() =>
+                          setSignatureSettings((prev) => ({
+                            ...prev,
+                            inkColor: ink.key,
+                          }))
+                        }
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#EFE6D8] text-[#1C1917] border-[#7A1C32]'
+                            : 'bg-[#FAF8F4] text-[#57534E] border-[#DED6C8]'
+                        }`}
+                      >
+                        <span className={`w-2.5 h-2.5 rounded-full ${ink.swatch}`} />
+                        <span>{ink.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#57534E] ml-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={signatureSettings.showDate}
+                      onChange={(e) =>
+                        setSignatureSettings((prev) => ({
+                          ...prev,
+                          showDate: e.target.checked,
+                        }))
+                      }
+                      className="w-3.5 h-3.5 accent-[#7A1C32] cursor-pointer"
+                    />
+                    <span>তারিখ</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Handwritten Signature Preview Card */}
+            <div className="lg:col-span-5 rounded-xl bg-[#FAF8F4] border border-dashed border-[#CBBBA0] p-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#78716C]">
+                <span>লাইভ সিগনেচার প্রিভিউ (PDF-এর নিচে থাকবে)</span>
+                {signatureSettings.showDate && (
+                  <span className="tabular-nums">{todayPrintDateBn}</span>
+                )}
+              </div>
+
+              <div className="py-3 flex flex-col items-center justify-end min-h-[78px]">
+                {trimmedSignatureName ? (
+                  <p
+                    className={`${signatureFontClass} ${signatureInkClass} text-3xl sm:text-4xl leading-tight text-center break-words max-w-full px-2`}
+                  >
+                    {trimmedSignatureName}
+                  </p>
+                ) : (
+                  <p className="text-xs italic text-[#A8A29E] pb-2">
+                    বাম পাশে নাম টাইপ করলে এখানে সিগনেচার ফন্টে দেখা যাবে...
+                  </p>
+                )}
+                <div className="w-4/5 border-t border-[#57534E] mt-1.5 pt-1 text-center">
+                  <p className="text-xs font-bold text-[#1C1917]">{trimmedDesignation}</p>
+                  <p className="text-[11px] text-[#78716C]">{storeName}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* SHEET 1: COMBINED (PRESERVES EVERYTHING PREVIOUSLY BUILT + 3-WAY FORMULA) */}
@@ -1823,7 +2105,7 @@ export function AdminMonthlyReportTab({
                       </tr>
                     </thead>
                     <tbody>
-                      {productBreakdown.slice(0, 12).map((p) => (
+                      {productBreakdown.slice(0, 10).map((p) => (
                         <tr key={p.productId}>
                           <td className="p-2 border border-[#E5DEC9] font-medium">{p.name}</td>
                           <td className="p-2 border border-[#E5DEC9] text-center tabular-nums">
@@ -1865,7 +2147,7 @@ export function AdminMonthlyReportTab({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredPurchases.slice(0, 12).map((entry) => (
+                        {filteredPurchases.slice(0, 8).map((entry) => (
                           <tr key={entry.id}>
                             <td className="p-2 border border-[#E5DEC9] tabular-nums">{entry.date}</td>
                             <td className="p-2 border border-[#E5DEC9] font-medium">{entry.title}</td>
@@ -1886,9 +2168,12 @@ export function AdminMonthlyReportTab({
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                <span>{storeName} — স্টক ও ক্রয় সিট</span>
-                <span>পৃষ্ঠা ১</span>
+              <div>
+                {renderPdfSignatureBlock()}
+                <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
+                  <span>{storeName} — স্টক ও ক্রয় সিট</span>
+                  <span>পৃষ্ঠা ১</span>
+                </div>
               </div>
             </div>
 
@@ -1949,9 +2234,12 @@ export function AdminMonthlyReportTab({
                   </table>
                 </div>
 
-                <div className="pt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                  <span>{storeName} — স্টক ও ক্রয়মূল্য তালিকা</span>
-                  <span>পৃষ্ঠা {(chunkIdx + 2).toLocaleString('bn-BD')}</span>
+                <div>
+                  {renderPdfSignatureBlock()}
+                  <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
+                    <span>{storeName} — স্টক ও ক্রয়মূল্য তালিকা</span>
+                    <span>পৃষ্ঠা {(chunkIdx + 2).toLocaleString('bn-BD')}</span>
+                  </div>
                 </div>
               </div>
             ))}
@@ -2094,7 +2382,7 @@ export function AdminMonthlyReportTab({
                       </tr>
                     </thead>
                     <tbody>
-                      {productBreakdown.slice(0, 14).map((p) => (
+                      {productBreakdown.slice(0, 12).map((p) => (
                         <tr key={p.productId}>
                           <td className="p-2 border border-[#E5DEC9] font-medium">
                             {p.name}
@@ -2148,7 +2436,7 @@ export function AdminMonthlyReportTab({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredPurchases.slice(0, 8).map((entry) => (
+                        {filteredPurchases.slice(0, 6).map((entry) => (
                           <tr key={entry.id}>
                             <td className="p-2 border border-[#E5DEC9] tabular-nums">
                               {entry.date}
@@ -2173,12 +2461,15 @@ export function AdminMonthlyReportTab({
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                <span>
-                  {storeName} —{' '}
-                  {sheetMode === 'sales-profit' ? 'বিক্রয় ও লাভ সিট' : 'মাসিক হিসাব সিট'}
-                </span>
-                <span>পৃষ্ঠা ১</span>
+              <div>
+                {renderPdfSignatureBlock()}
+                <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
+                  <span>
+                    {storeName} —{' '}
+                    {sheetMode === 'sales-profit' ? 'বিক্রয় ও লাভ সিট' : 'মাসিক হিসাব সিট'}
+                  </span>
+                  <span>পৃষ্ঠা ১</span>
+                </div>
               </div>
             </div>
 
@@ -2270,9 +2561,12 @@ export function AdminMonthlyReportTab({
                   </table>
                 </div>
 
-                <div className="pt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                  <span>{storeName} — অর্ডার বিবরণী</span>
-                  <span>পৃষ্ঠা {(chunkIdx + 2).toLocaleString('bn-BD')}</span>
+                <div>
+                  {renderPdfSignatureBlock()}
+                  <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
+                    <span>{storeName} — অর্ডার বিবরণী</span>
+                    <span>পৃষ্ঠা {(chunkIdx + 2).toLocaleString('bn-BD')}</span>
+                  </div>
                 </div>
               </div>
             ))}

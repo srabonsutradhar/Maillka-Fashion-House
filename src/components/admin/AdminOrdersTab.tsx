@@ -4,6 +4,7 @@ import {
   MapPin,
   Package,
   Phone,
+  Receipt,
   Search,
   ShoppingBag,
   Tag,
@@ -18,6 +19,7 @@ interface AdminOrdersTabProps {
   products: Product[];
   quizzes: QuizAdminItem[];
   onOpenMonthlyReport?: () => void;
+  onOpenCashMemo?: (orderId?: string) => void;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
 }
@@ -43,6 +45,7 @@ export function AdminOrdersTab({
   products,
   quizzes,
   onOpenMonthlyReport,
+  onOpenCashMemo,
   onSuccess,
   onError,
 }: AdminOrdersTabProps) {
@@ -98,16 +101,28 @@ export function AdminOrdersTab({
           </p>
         </div>
 
-        {onOpenMonthlyReport && (
-          <button
-            type="button"
-            onClick={onOpenMonthlyReport}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1C32] hover:bg-[#5E1425] rounded-xl transition-colors cursor-pointer"
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>মাসিক হিসাব ও PDF সিট দেখুন</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onOpenCashMemo && (
+            <button
+              type="button"
+              onClick={() => onOpenCashMemo()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#1C1917] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DED6C8] rounded-xl transition-colors cursor-pointer"
+            >
+              <Receipt className="w-4 h-4 text-[#7A1C32]" />
+              <span>ক্যাশ মেমো তৈরি</span>
+            </button>
+          )}
+          {onOpenMonthlyReport && (
+            <button
+              type="button"
+              onClick={onOpenMonthlyReport}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1C32] hover:bg-[#5E1425] rounded-xl transition-colors cursor-pointer"
+            >
+              <TrendingUp className="w-4 h-4" />
+              <span>মাসিক হিসাব ও PDF সিট দেখুন</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Compact 4-Metric Summary Grid */}
@@ -244,23 +259,36 @@ export function AdminOrdersTab({
                   <span className="text-xs text-[#78716C]">{order.createdAt}</span>
                 </div>
 
-                <select
-                  value={order.status}
-                  onChange={(e) =>
-                    handleUpdateOrderStatus(
-                      order.docId,
-                      e.target.value as OrderStatus,
-                    )
-                  }
-                  aria-label={`অর্ডার ${order.orderId} স্ট্যাটাস`}
-                  className="px-3.5 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32] cursor-pointer"
-                >
-                  {ORDER_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onOpenCashMemo && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCashMemo(order.orderId)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#7A1C32] bg-[#FDF2F4] hover:bg-[#FCE7EB] border border-[#FBCFE8] rounded-xl transition-colors cursor-pointer"
+                    >
+                      <Receipt className="w-3.5 h-3.5" />
+                      <span>ক্যাশ মেমো</span>
+                    </button>
+                  )}
+
+                  <select
+                    value={order.status}
+                    onChange={(e) =>
+                      handleUpdateOrderStatus(
+                        order.docId,
+                        e.target.value as OrderStatus,
+                      )
+                    }
+                    aria-label={`অর্ডার ${order.orderId} স্ট্যাটাস`}
+                    className="px-3.5 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32] cursor-pointer"
+                  >
+                    {ORDER_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-[#57534E]">

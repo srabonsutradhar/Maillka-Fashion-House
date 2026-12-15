@@ -18,6 +18,7 @@ import {
   MessageSquareQuote,
   Package,
   Palette,
+  Receipt,
   Save,
   Search,
   ShieldCheck,
@@ -40,6 +41,7 @@ import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { AdminAccessTab } from './admin/AdminAccessTab';
 import { AdminBannerTab } from './admin/AdminBannerTab';
+import { AdminCashMemoTab } from './admin/AdminCashMemoTab';
 import { AdminContactTab } from './admin/AdminContactTab';
 import { AdminHeroTab } from './admin/AdminHeroTab';
 import { AdminLayoutTab } from './admin/AdminLayoutTab';
@@ -73,6 +75,7 @@ interface AdminPanelDrawerProps {
 type AdminSection =
   | 'products'
   | 'orders'
+  | 'cash-memo'
   | 'monthly-report'
   | 'reviews'
   | 'quizzes'
@@ -120,6 +123,7 @@ export function AdminPanelDrawer({
 
   // Shared sub-states
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [cashMemoOrderId, setCashMemoOrderId] = useState<string>('');
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
 
   // Design settings form state
@@ -214,6 +218,11 @@ export function AdminPanelDrawer({
             label: 'অর্ডার ও পরিসংখ্যান',
             icon: Package,
             badge: orders.length.toLocaleString('bn-BD'),
+          },
+          {
+            key: 'cash-memo',
+            label: 'ক্যাশ মেমো ও PDF',
+            icon: Receipt,
           },
           {
             key: 'monthly-report',
@@ -788,6 +797,29 @@ export function AdminPanelDrawer({
                           products={products}
                           quizzes={quizzes}
                           onOpenMonthlyReport={() => setActiveSection('monthly-report')}
+                          onOpenCashMemo={(orderId) => {
+                            if (orderId) setCashMemoOrderId(orderId);
+                            setActiveSection('cash-memo');
+                          }}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'cash-memo' && (
+                        <AdminCashMemoTab
+                          orders={orders}
+                          storeName={designForm.storeName || DEFAULT_DESIGN_SETTINGS.storeName}
+                          storeAddress={
+                            designForm.storeAddress || DEFAULT_DESIGN_SETTINGS.storeAddress
+                          }
+                          storePhone={
+                            designForm.storePhone || DEFAULT_DESIGN_SETTINGS.storePhone
+                          }
+                          storeEmail={
+                            designForm.storeEmail || DEFAULT_DESIGN_SETTINGS.storeEmail
+                          }
+                          initialOrderId={cashMemoOrderId}
                           onSuccess={showSuccess}
                           onError={showError}
                         />

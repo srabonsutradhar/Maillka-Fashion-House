@@ -109,3 +109,28 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Handwritten PDF Signature Fonts (English + Bengali script fallback) */
+.font-signature-classic {
+  font-family: "Great Vibes", "Galada", cursive;
+}
+
+.font-signature-brush {
+  font-family: "Alex Brush", "Galada", cursive;
+}
+
+.font-signature-modern {
+  font-family: "Dancing Script", "Galada", cursive;
+}
+
+.sig-ink-navy {
+  color: #1E3A8A;
+}
+
+.sig-ink-black {
+  color: #1C1917;
+}
+
+.sig-ink-crimson {
+  color: #7A1C32;
+}
