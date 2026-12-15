@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ArrowDown, Award, Check, Search, User as UserIcon, X } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
-import { AdminPanelDrawer } from './components/AdminPanelDrawer';
+const AdminPanelDrawer = lazy(() =>
+  import('./components/AdminPanelDrawer').then((m) => ({ default: m.AdminPanelDrawer })),
+);
 import {
   BrandLoadingScreen,
   BrandLogo,
@@ -356,23 +358,34 @@ export default function App() {
       return;
     }
 
-    void seedInitialCatalogIfEmpty(user.uid);
+    void seedInitialCatalogIfEmpty(user.uid).catch((err) =>
+      console.error('Initial catalog seed check error:', err),
+    );
 
-    const unsubAllProducts = subscribeAllProductsAdmin((list) => {
-      if (list.length > 0) {
-        setAdminProducts(list);
-      }
-    });
+    const unsubAllProducts = subscribeAllProductsAdmin(
+      (list) => {
+        if (list.length > 0) {
+          setAdminProducts(list);
+        }
+      },
+      (err) => console.error('Admin products subscription error:', err),
+    );
 
-    const unsubDraftDesign = subscribeDraftDesign((settings) => {
-      if (settings) {
-        setDraftDesign(settings);
-      }
-    });
+    const unsubDraftDesign = subscribeDraftDesign(
+      (settings) => {
+        if (settings) {
+          setDraftDesign(settings);
+        }
+      },
+      (err) => console.error('Draft design subscription error:', err),
+    );
 
-    const unsubOrders = subscribeOrdersAdmin((orderList) => {
-      setOrders(orderList);
-    });
+    const unsubOrders = subscribeOrdersAdmin(
+      (orderList) => {
+        setOrders(orderList);
+      },
+      (err) => console.error('Admin orders subscription error:', err),
+    );
 
     const unsubPurchases = subscribePurchaseEntriesAdmin(
       (entries) => setPurchaseEntries(entries),
@@ -652,7 +665,6 @@ export default function App() {
           }
         } catch (err) {
           console.error('Custom English translation error:', err);
-          if (!cancelled) notifyTranslationError();
         } finally {
           if (!cancelled) setIsTranslating(false);
         }
@@ -1724,28 +1736,30 @@ export default function App() {
 
         {/* Owner-only Admin Studio Drawer: only accessible from inside verified Admin Profile */}
         {user && isAdmin && (
-          <AdminPanelDrawer
-            isOpen={isAdminOpen}
-            onClose={() => setIsAdminOpen(false)}
-            user={user}
-            isAdmin={isAdmin}
-            mainOwnerEmail={mainOwnerEmail}
-            adminEmails={adminEmails}
-            products={adminProducts}
-            publishedDesign={publishedDesign}
-            draftDesign={draftDesign}
-            orders={orders}
-            purchaseEntries={purchaseEntries}
-            reviews={adminReviews}
-            visitorCount={visitorCount}
-            quizzes={adminQuizzes}
-            onPreviewDesign={setPreviewDesign}
-            onBackToProfile={() => {
-              setIsAdminOpen(false);
-              setProfileInitialTab('profile');
-              setIsProfileOpen(true);
-            }}
-          />
+          <Suspense fallback={null}>
+            <AdminPanelDrawer
+              isOpen={isAdminOpen}
+              onClose={() => setIsAdminOpen(false)}
+              user={user}
+              isAdmin={isAdmin}
+              mainOwnerEmail={mainOwnerEmail}
+              adminEmails={adminEmails}
+              products={adminProducts}
+              publishedDesign={publishedDesign}
+              draftDesign={draftDesign}
+              orders={orders}
+              purchaseEntries={purchaseEntries}
+              reviews={adminReviews}
+              visitorCount={visitorCount}
+              quizzes={adminQuizzes}
+              onPreviewDesign={setPreviewDesign}
+              onBackToProfile={() => {
+                setIsAdminOpen(false);
+                setProfileInitialTab('profile');
+                setIsProfileOpen(true);
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Direct WhatsApp Floating Button (bottom-left so it never overlaps cart toast) */}

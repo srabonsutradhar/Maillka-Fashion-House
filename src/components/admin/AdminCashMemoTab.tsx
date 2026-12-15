@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import html2canvas from 'html2canvas-pro';
-import { jsPDF } from 'jspdf';
 import {
   CheckCircle2,
   FileDown,
@@ -88,12 +86,38 @@ export function AdminCashMemoTab({
   const [signatureSettings, setSignatureSettings] = useState<PdfSignatureSettings>(() =>
     loadPdfSignatureSettings(),
   );
+  const [embeddedLogoUrl, setEmbeddedLogoUrl] = useState<string>(BRAND_LOGO_URL);
 
   const memoPrintRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     savePdfSignatureSettings(signatureSettings);
   }, [signatureSettings]);
+
+  // Preload store logo into a data URL so html2canvas never hits CORS/cache errors
+  useEffect(() => {
+    let active = true;
+    const loadDataUrl = async () => {
+      try {
+        const res = await fetch(BRAND_LOGO_URL);
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (active && typeof reader.result === 'string') {
+            setEmbeddedLogoUrl(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      } catch {
+        // Keep relative path fallback
+      }
+    };
+    void loadDataUrl();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (initialOrderId && initialOrderId.trim()) {
@@ -158,13 +182,29 @@ export function AdminCashMemoTab({
     onError('');
     try {
       if (typeof document !== 'undefined' && document.fonts?.ready) {
-        await document.fonts.ready;
+        try {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise((resolve) => window.setTimeout(resolve, 1500)),
+          ]);
+        } catch {
+          // Proceed with system fallback fonts if webfont loading stalls
+        }
       }
+
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas-pro'),
+        import('jspdf'),
+      ]);
 
       const canvas = await html2canvas(memoPrintRef.current, {
         scale: 2,
         useCORS: true,
+        allowTaint: true,
         backgroundColor: '#FFFFFF',
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: 794,
         logging: false,
       });
 
@@ -239,9 +279,8 @@ export function AdminCashMemoTab({
             <div className="flex items-start gap-3.5">
               <div className="w-14 h-14 rounded-full bg-white border-2 border-[#D4AF37] p-1 shrink-0 overflow-hidden flex items-center justify-center">
                 <img
-                  src={BRAND_LOGO_URL}
+                  src={embeddedLogoUrl}
                   alt={storeName}
-                  crossOrigin="anonymous"
                   className="w-full h-full object-contain rounded-full"
                 />
               </div>
@@ -342,26 +381,29 @@ export function AdminCashMemoTab({
               </thead>
               <tbody>
                 {activeOrder.items.map((item, idx) => {
-                  const lineTotal = item.lineTotal ?? item.unitPrice * item.quantity;
+                  const qty = Math.max(1, Number(item.quantity) || 1);
+                  const unitPrice = Number(item.unitPrice) || 0;
+                  const lineTotal =
+                    typeof item.lineTotal === 'number' ? item.lineTotal : unitPrice * qty;
                   return (
                     <tr
-                      key={`${item.productId}-${idx}`}
+                      key={`${item.productId || 'item'}-${idx}`}
                       className={idx % 2 === 1 ? 'bg-[#FAF8F4]' : 'bg-white'}
                     >
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-center tabular-nums font-medium text-[#57534E]">
                         {(idx + 1).toLocaleString('bn-BD')}
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9]">
-                        <p className="font-semibold text-[#1C1917]">{item.name}</p>
+                        <p className="font-semibold text-[#1C1917]">{item.name || 'পণ্য'}</p>
                         <p className="text-[11px] text-[#78716C]">
-                          সাইজ: {item.size} · রঙ: {item.colorName}
+                          সাইজ: {item.size || 'স্ট্যান্ডার্ড'} · রঙ: {item.colorName || 'ডিফল্ট'}
                         </p>
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-center tabular-nums font-semibold">
-                        {item.quantity.toLocaleString('bn-BD')}
+                        {qty.toLocaleString('bn-BD')}
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-right tabular-nums text-[#57534E]">
-                        {formatBDT(item.unitPrice, 'bn')}
+                        {formatBDT(unitPrice, 'bn')}
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-right tabular-nums font-bold text-[#1C1917]">
                         {formatBDT(lineTotal, 'bn')}

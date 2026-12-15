@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import html2canvas from 'html2canvas-pro';
-import { jsPDF } from 'jspdf';
 import {
   Boxes,
   Calendar,
@@ -564,13 +562,25 @@ export function AdminMonthlyReportTab({
     onError('');
     try {
       if (typeof document !== 'undefined' && document.fonts?.ready) {
-        await document.fonts.ready;
+        try {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise((resolve) => window.setTimeout(resolve, 1500)),
+          ]);
+        } catch {
+          // Proceed with fallback fonts if webfont loading stalls
+        }
       }
 
       const pageNodes = Array.from(
         printPagesContainerRef.current.querySelectorAll<HTMLElement>('[data-pdf-page]'),
       );
       if (pageNodes.length === 0) return;
+
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas-pro'),
+        import('jspdf'),
+      ]);
 
       const pdf = new jsPDF({
         orientation: 'portrait',
@@ -587,7 +597,11 @@ export function AdminMonthlyReportTab({
         const canvas = await html2canvas(pageNodes[idx], {
           scale: 2,
           useCORS: true,
+          allowTaint: true,
           backgroundColor: '#FFFFFF',
+          scrollX: 0,
+          scrollY: 0,
+          windowWidth: 794,
           logging: false,
         });
         const imgData = canvas.toDataURL('image/png');

@@ -676,7 +676,11 @@ async function startServer() {
 
       let responseText = '{}';
       let lastError: unknown = null;
-      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+      const modelsToTry = [
+        'gemini-3.5-flash-lite',
+        'gemini-4-hydrogen',
+        'gemini-3.5-flash-lite',
+      ] as const;
 
       for (let attempt = 0; attempt < modelsToTry.length; attempt++) {
         const modelName = modelsToTry[attempt];
@@ -720,7 +724,7 @@ async function startServer() {
           if (attempt === modelsToTry.length - 1) {
             throw err;
           }
-          await new Promise((r) => setTimeout(r, 300));
+          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
         }
       }
 
@@ -759,9 +763,16 @@ async function startServer() {
       res.json({ translations });
     } catch (err) {
       console.error('Translation API error:', err);
-      const message =
-        err instanceof Error ? err.message : 'অনুবাদ প্রক্রিয়ায় সমস্যা হয়েছে।';
-      res.status(500).json({ error: message });
+      const rawMessage = err instanceof Error ? err.message : '';
+      const isBusy =
+        rawMessage.includes('503') ||
+        rawMessage.includes('UNAVAILABLE') ||
+        rawMessage.includes('429');
+      res.status(isBusy ? 503 : 500).json({
+        error: isBusy
+          ? 'অনুবাদ সার্ভার সাময়িকভাবে ব্যস্ত রয়েছে, অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।'
+          : 'অনুবাদ প্রক্রিয়ায় সমস্যা হয়েছে।',
+      });
     }
   });
 
@@ -889,9 +900,10 @@ ${JSON.stringify(catalogSummary, null, 2)}
 `;
 
       const advisorModelsToTry = [
-        { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+        { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
         { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
         { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+        { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
       ] as const;
 
       let rawText = '{}';
@@ -979,10 +991,15 @@ ${JSON.stringify(catalogSummary, null, 2)}
       });
     } catch (err) {
       console.error('Style advice API error:', err);
-      const message =
-        err instanceof Error ? err.message : 'অজানা সার্ভার ত্রুটি ঘটেছে।';
-      res.status(500).json({
-        error: `এই মুহূর্তে এআই পরামর্শ তৈরি করা যায়নি: ${message}`,
+      const rawMessage = err instanceof Error ? err.message : '';
+      const isBusy =
+        rawMessage.includes('503') ||
+        rawMessage.includes('UNAVAILABLE') ||
+        rawMessage.includes('429');
+      res.status(isBusy ? 503 : 500).json({
+        error: isBusy
+          ? 'এআই পরামর্শক সার্ভার এই মুহূর্তে অতিরিক্ত ব্যস্ত রয়েছে, অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।'
+          : 'এই মুহূর্তে এআই পরামর্শ তৈরি করা যায়নি, অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
       });
     }
   });
@@ -1106,7 +1123,11 @@ ${JSON.stringify(catalogSummary, null, 2)}
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir, { index: false }));
-    app.get('/{*splat}', async (req, res) => {
+    app.get('*', async (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
       try {
         const indexPath = path.join(distDir, 'index.html');
         const rawHtml = await fs.promises.readFile(indexPath, 'utf8');
