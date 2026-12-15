@@ -87,6 +87,7 @@ export function AdminProductsTab({
   const [savingProduct, setSavingProduct] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [quickRates, setQuickRates] = useState<Record<string, string>>({});
+  const [quickCostRates, setQuickCostRates] = useState<Record<string, string>>({});
   const [photoManagerProductId, setPhotoManagerProductId] = useState<string | null>(
     null,
   );
@@ -102,7 +103,8 @@ export function AdminProductsTab({
         p.name.toLowerCase().includes(q) ||
         p.subCategory.toLowerCase().includes(q) ||
         p.categoryLabel.toLowerCase().includes(q) ||
-        p.fabric.toLowerCase().includes(q)
+        p.fabric.toLowerCase().includes(q) ||
+        p.englishKeywords.toLowerCase().includes(q)
       );
     });
   }, [products, categoryFilter, searchQuery]);
@@ -201,6 +203,33 @@ export function AdminProductsTab({
       );
     } catch (err) {
       onError(err instanceof Error ? err.message : 'রেট আপডেট করা যায়নি।');
+    }
+  };
+
+  const handleQuickCostSave = async (product: Product) => {
+    const raw = quickCostRates[product.id];
+    const nextCost = Math.round(Number(raw));
+    if (!Number.isFinite(nextCost) || nextCost < 0) {
+      onError('সঠিক কেনা দাম (০ বা তার বেশি) লিখুন।');
+      return;
+    }
+    onError('');
+    try {
+      await saveProductToFirestore(
+        { ...product, costPrice: nextCost },
+        user.uid,
+        product.published !== false,
+      );
+      setQuickCostRates((prev) => {
+        const copy = { ...prev };
+        delete copy[product.id];
+        return copy;
+      });
+      onSuccess(
+        `"${product.name}"-এর প্রতি পিস কেনা দাম (${formatBDT(nextCost, 'bn')}) সংরক্ষিত হয়েছে।`,
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'কেনা দাম আপডেট করা যায়নি।');
     }
   };
 
@@ -962,11 +991,16 @@ export function AdminProductsTab({
       <div className="space-y-3.5">
         {filteredProducts.map((product) => {
           const rateDraft = quickRates[product.id];
+          const costDraft = quickCostRates[product.id];
           const isLive = product.published !== false;
           const isPhotoOpen = photoManagerProductId === product.id;
           const galleryList = product.galleryImages || [];
           const hasPriceDiff =
             rateDraft !== undefined && Number(rateDraft) !== product.price;
+          const hasCostDiff =
+            costDraft !== undefined &&
+            costDraft.trim() !== '' &&
+            Number(costDraft) !== (product.costPrice ?? -1);
 
           return (
             <div
@@ -1035,9 +1069,10 @@ export function AdminProductsTab({
                   </div>
                 </div>
 
-                {/* Quick Rate & Actions */}
+                {/* Quick Rate, Quick Cost Price & Actions */}
                 <div className="flex flex-wrap items-center gap-2 w-full md:w-auto pt-2 md:pt-0 border-t md:border-t-0 border-[#EFE9DF]">
                   <div className="flex items-center gap-1.5 bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl px-2.5 py-1.5">
+                    <span className="text-[11px] font-semibold text-[#57534E]">বিক্রয়</span>
                     <span className="text-sm font-bold text-[#7A1C32]">৳</span>
                     <input
                       type="number"
@@ -1053,14 +1088,49 @@ export function AdminProductsTab({
                           [product.id]: e.target.value,
                         }))
                       }
-                      aria-label={`${product.name} এর রেট`}
-                      className="w-20 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
+                      aria-label={`${product.name} এর বিক্রয় রেট`}
+                      className="w-18 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
                     />
                     {hasPriceDiff && (
                       <button
                         type="button"
                         onClick={() => handleQuickRateSave(product)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-[#166534] hover:bg-[#14532D] text-white rounded-lg cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#166534] hover:bg-[#14532D] text-white rounded-lg cursor-pointer"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>সেভ</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-2.5 py-1.5">
+                    <span className="text-[11px] font-semibold text-[#92400E]">কেনা</span>
+                    <span className="text-sm font-bold text-[#92400E]">৳</span>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="০"
+                      value={
+                        costDraft !== undefined
+                          ? costDraft
+                          : product.costPrice !== undefined
+                            ? String(product.costPrice)
+                            : ''
+                      }
+                      onChange={(e) =>
+                        setQuickCostRates((prev) => ({
+                          ...prev,
+                          [product.id]: e.target.value,
+                        }))
+                      }
+                      aria-label={`${product.name} এর প্রতি পিস কেনা দাম`}
+                      className="w-16 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
+                    />
+                    {hasCostDiff && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickCostSave(product)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#92400E] hover:bg-[#78350F] text-white rounded-lg cursor-pointer"
                       >
                         <Check className="w-3 h-3" />
                         <span>সেভ</span>

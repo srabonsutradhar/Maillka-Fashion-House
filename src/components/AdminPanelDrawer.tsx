@@ -376,7 +376,7 @@ export function AdminPanelDrawer({
           <aside className="hidden lg:flex w-[264px] shrink-0 bg-[#171310] text-[#F5EFE6] border-r border-[#2B241E] flex-col">
             {/* Studio Brand Header */}
             <div className="h-16 px-5 border-b border-white/10 flex items-center gap-3 shrink-0">
-              <BrandLogo size="sm" alt={designForm.storeName || 'Maillka Fashion House'} />
+              <BrandLogo size="sm" alt={designForm.storeName || 'Mallika Fashion House'} />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-white truncate">
                   {designForm.storeName || 'Mallika Fashion'}
@@ -469,7 +469,7 @@ export function AdminPanelDrawer({
             <header className="h-16 bg-white border-b border-[#E5DEC9] px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="lg:hidden shrink-0">
-                  <BrandLogo size="xs" alt={designForm.storeName || 'Maillka Fashion House'} />
+                  <BrandLogo size="xs" alt={designForm.storeName || 'Mallika Fashion House'} />
                 </div>
                 <div className="flex items-center gap-2 text-sm sm:text-base min-w-0">
                   <span className="hidden sm:inline text-[#78716C] font-medium whitespace-nowrap">
@@ -575,7 +575,7 @@ export function AdminPanelDrawer({
               <div className="flex-1 flex items-center justify-center p-6">
                 <div className="max-w-md w-full bg-white border border-[#E5DEC9] rounded-2xl p-8 text-center space-y-4">
                   <div className="flex justify-center">
-                    <BrandLogo size="xl" alt="Maillka Fashion House" />
+                    <BrandLogo size="xl" alt="Mallika Fashion House" />
                   </div>
                   <h3 className="text-xl font-bold text-[#1C1917]">
                     অ্যাডমিন স্টুডিও লগইন

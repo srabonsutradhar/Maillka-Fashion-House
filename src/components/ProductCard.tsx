@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, Eye, ShoppingBag } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
@@ -47,7 +47,12 @@ export function ProductCard({
   onViewDetails,
 }: ProductCardProps) {
   const [justAdded, setJustAdded] = useState(false);
+  const [secondaryError, setSecondaryError] = useState(false);
   const secondaryImage = product.galleryImages?.[0];
+
+  useEffect(() => {
+    setSecondaryError(false);
+  }, [secondaryImage]);
 
   const handleQuickAdd = () => {
     onAddToCart(product, product.sizes[0], product.colors[0], 1);
@@ -87,12 +92,13 @@ export function ProductCard({
           className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.07]"
         />
 
-        {secondaryImage && (
+        {secondaryImage && !secondaryError && (
           <img
             src={secondaryImage}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
+            onError={() => setSecondaryError(true)}
             className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-out"
           />
         )}

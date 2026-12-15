@@ -301,7 +301,7 @@ export function CartDrawer({
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                 )}
-                <BrandLogo size="xs" alt="Maillka Fashion House" />
+                <BrandLogo size="xs" alt="Mallika Fashion House" />
                 <h2 className="font-display text-lg font-bold">
                   {step === 'cart' && t.cartTitle}
                   {step === 'checkout' && t.checkoutTitle}
@@ -832,7 +832,7 @@ export function CartDrawer({
                         </p>
                       </div>
                     </div>
-                    <BrandLogo size="sm" alt="Maillka Fashion House" />
+                    <BrandLogo size="sm" alt="Mallika Fashion House" />
                   </div>
 
                   <div

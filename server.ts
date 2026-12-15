@@ -676,12 +676,12 @@ async function startServer() {
 
       let responseText = '{}';
       let lastError: unknown = null;
-      const modelsToTry = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'] as const;
+      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
 
       for (let attempt = 0; attempt < modelsToTry.length; attempt++) {
         const modelName = modelsToTry[attempt];
         const thinkingLevel =
-          modelName === 'gemini-3.1-flash-lite'
+          modelName === 'gemini-3.5-flash-lite'
             ? ThinkingLevel.MINIMAL
             : ThinkingLevel.LOW;
         try {
@@ -888,54 +888,80 @@ Current "মল্লিকা ফ্যাশন হাউস" catalog:
 ${JSON.stringify(catalogSummary, null, 2)}
 `;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: userQuery,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction:
-            `You are a refined, experienced luxury fashion & wardrobe stylist for "মল্লিকা ফ্যাশন হাউস" (Mallika Fashion House). Select 2 to 3 best-matching products strictly from the provided catalog (productId must match an exact catalog id). Write your entire response naturally and fluently in ${targetLang}, including realistic color, fabric, and pairing tips.`,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              summary: {
-                type: Type.STRING,
-                description:
-                  `2-3 sentence overall style advice tailored to the customer's occasion and budget in ${targetLang}.`,
-              },
-              stylingTips: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description:
-                  `3 concise, practical outfit and styling tips in ${targetLang}.`,
-              },
-              recommendations: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    productId: {
-                      type: Type.STRING,
-                      description: 'Exact catalog product id.',
-                    },
-                    reason: {
-                      type: Type.STRING,
-                      description:
-                        `1-2 sentence explanation of why this item fits the occasion and budget in ${targetLang}.`,
-                    },
+      const advisorModelsToTry = [
+        { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+        { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+        { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+      ] as const;
+
+      let rawText = '{}';
+      let lastAdvisorError: unknown = null;
+
+      for (let attempt = 0; attempt < advisorModelsToTry.length; attempt++) {
+        const { model, thinkingLevel } = advisorModelsToTry[attempt];
+        try {
+          const response = await ai.models.generateContent({
+            model,
+            contents: userQuery,
+            config: {
+              thinkingConfig: { thinkingLevel },
+              systemInstruction:
+                `You are a refined, experienced luxury fashion & wardrobe stylist for "মল্লিকা ফ্যাশন হাউস" (Mallika Fashion House). Select 2 to 3 best-matching products strictly from the provided catalog (productId must match an exact catalog id). Write your entire response naturally and fluently in ${targetLang}, including realistic color, fabric, and pairing tips.`,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  summary: {
+                    type: Type.STRING,
+                    description:
+                      `2-3 sentence overall style advice tailored to the customer's occasion and budget in ${targetLang}.`,
                   },
-                  required: ['productId', 'reason'],
+                  stylingTips: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                    description:
+                      `3 concise, practical outfit and styling tips in ${targetLang}.`,
+                  },
+                  recommendations: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        productId: {
+                          type: Type.STRING,
+                          description: 'Exact catalog product id.',
+                        },
+                        reason: {
+                          type: Type.STRING,
+                          description:
+                            `1-2 sentence explanation of why this item fits the occasion and budget in ${targetLang}.`,
+                        },
+                      },
+                      required: ['productId', 'reason'],
+                    },
+                    description: '2 to 3 recommended products.',
+                  },
                 },
-                description: '2 to 3 recommended products.',
+                required: ['summary', 'stylingTips', 'recommendations'],
               },
             },
-            required: ['summary', 'stylingTips', 'recommendations'],
-          },
-        },
-      });
+          });
+          rawText = (response.text ?? '{}').trim();
+          lastAdvisorError = null;
+          break;
+        } catch (err) {
+          lastAdvisorError = err;
+          if (attempt === advisorModelsToTry.length - 1) {
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+        }
+      }
 
-      const rawText = (response.text ?? '{}').trim();
+      if (lastAdvisorError) {
+        throw lastAdvisorError;
+      }
+
       const parsed = JSON.parse(rawText);
 
       const validIds = new Set(catalogSummary.map((p) => p.id));

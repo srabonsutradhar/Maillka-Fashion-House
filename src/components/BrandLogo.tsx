@@ -21,7 +21,7 @@ interface BrandLogoProps {
 
 export function BrandLogo({
   size = 'sm',
-  alt = 'Maillka Fashion House Logo',
+  alt = 'Mallika Fashion House Logo',
   className = '',
 }: BrandLogoProps) {
   return (

@@ -138,7 +138,7 @@ export function StyleAdvisorSection({
           {/* Left: Form */}
           <EditorialReveal direction="up" className="lg:col-span-5">
             <div className="inline-flex items-center gap-2 mb-2">
-              <BrandLogo size="xs" alt="Maillka Fashion House" />
+              <BrandLogo size="xs" alt="Mallika Fashion House" />
               <p
                 className="text-sm font-semibold"
                 style={{ color: 'var(--brand-accent, #7A1C32)' }}
@@ -318,7 +318,7 @@ export function StyleAdvisorSection({
                     className="py-12 text-center space-y-3"
                   >
                     <div className="relative inline-flex items-center justify-center">
-                      <BrandLogo size="md" alt="Maillka Fashion House" />
+                      <BrandLogo size="md" alt="Mallika Fashion House" />
                       <Loader2
                         className="w-16 h-16 animate-spin absolute"
                         style={{ color: 'var(--brand-accent, #7A1C32)' }}
@@ -485,7 +485,7 @@ export function StyleAdvisorSection({
                     className="py-8 text-center max-w-md mx-auto space-y-3"
                   >
                     <div className="flex justify-center mb-1">
-                      <BrandLogo size="md" alt="Maillka Fashion House" />
+                      <BrandLogo size="md" alt="Mallika Fashion House" />
                     </div>
                     <p className="font-display text-xl font-semibold">
                       {t.advisorEmptyTitle}
