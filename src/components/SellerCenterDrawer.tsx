@@ -244,8 +244,11 @@ export function SellerCenterDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+  const userUid = user?.uid ?? null;
+  const userEmailVerified = Boolean(user?.emailVerified);
+
   useEffect(() => {
-    if (!isOpen || !user) {
+    if (!isOpen || !userUid || !userEmailVerified) {
       setSeller(null);
       setSellerLoaded(false);
       setMyProducts([]);
@@ -253,7 +256,7 @@ export function SellerCenterDrawer({
       return;
     }
     const unsub = subscribeMySellerProfile(
-      user.uid,
+      userUid,
       (profile) => {
         setSeller(profile);
         setSellerLoaded(true);
@@ -273,21 +276,35 @@ export function SellerCenterDrawer({
       },
     );
     return () => unsub();
-  }, [isOpen, user]);
+  }, [isOpen, userUid, userEmailVerified]);
 
   useEffect(() => {
-    if (!isOpen || !user || seller?.status !== 'approved') {
+    if (!isOpen || !userUid || !userEmailVerified || seller?.status !== 'approved') {
       setMyProducts([]);
       setMyOrders([]);
       return;
     }
-    const unsubProducts = subscribeSellerProducts(user.uid, setMyProducts);
-    const unsubOrders = subscribeSellerOrders(user.uid, setMyOrders);
+    const unsubProducts = subscribeSellerProducts(
+      userUid,
+      setMyProducts,
+      (err) => {
+        console.warn('Seller products subscription issue:', err.message);
+        setErrorMsg('আপনার পণ্য লোড করতে সাময়িক সমস্যা হচ্ছে।');
+      },
+    );
+    const unsubOrders = subscribeSellerOrders(
+      userUid,
+      setMyOrders,
+      (err) => {
+        console.warn('Seller orders subscription issue:', err.message);
+        setErrorMsg('আপনার অর্ডার লোড করতে সাময়িক সমস্যা হচ্ছে।');
+      },
+    );
     return () => {
       unsubProducts();
       unsubOrders();
     };
-  }, [isOpen, user, seller?.status]);
+  }, [isOpen, userUid, userEmailVerified, seller?.status]);
 
   const showToast = (msg: string) => {
     setErrorMsg('');

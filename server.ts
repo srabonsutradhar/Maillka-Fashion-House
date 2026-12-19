@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -1339,10 +1340,19 @@ ${JSON.stringify(catalogSummary, null, 2)}
     res.status(201).json(confirmation);
   });
 
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV !== 'production') {
+    const isHmrDisabled =
+      process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE);
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: isHmrDisabled ? false : true,
+        ws: isHmrDisabled ? false : { server: httpServer },
+        watch: isHmrDisabled ? null : {},
+      },
       appType: 'spa',
     });
 
@@ -1369,6 +1379,31 @@ ${JSON.stringify(catalogSummary, null, 2)}
       next();
     });
 
+    if (isHmrDisabled) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const mod = await vite.transformRequest('/@vite/client');
+          if (!mod?.code) {
+            next();
+            return;
+          }
+          const patched = mod.code.replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR WebSocket disabled in this environment */',
+          );
+          res
+            .status(200)
+            .set({
+              'Content-Type': 'text/javascript; charset=utf-8',
+              'Cache-Control': 'no-cache',
+            })
+            .send(patched);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
@@ -1390,7 +1425,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`মল্লিকা ফ্যাশন হাউস A to Z (Mallika Fashion House A to Z) server listening on http://0.0.0.0:${PORT}`);
   });
 }

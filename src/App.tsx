@@ -210,6 +210,7 @@ export default function App() {
   const [adminQuizzes, setAdminQuizzes] = useState<QuizAdminItem[]>([]);
 
   // Auth, Customer Profile & Admin status (never exposes admin email in public UI)
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [mainOwnerEmail, setMainOwnerEmail] = useState<string>('');
@@ -218,12 +219,15 @@ export default function App() {
   const [userCoupons, setUserCoupons] = useState<UserCoupon[]>([]);
   const [userOrders, setUserOrders] = useState<StoredOrder[]>([]);
 
+  const userUid = user?.uid ?? null;
+  const userEmailVerified = Boolean(user?.emailVerified);
+
   // Ensure Admin Studio automatically closes if session signs out or lacks admin access
   useEffect(() => {
-    if (!user || !isAdmin) {
+    if (!userUid || !userEmailVerified || !isAdmin) {
       setIsAdminOpen(false);
     }
-  }, [user, isAdmin]);
+  }, [userUid, userEmailVerified, isAdmin]);
 
   // Subscribe to published products, design, quizzes, reviews & live visitor metric for ALL shoppers
   useEffect(() => {
@@ -236,7 +240,7 @@ export default function App() {
         }
       },
       (err) => {
-        console.error('Published products subscription error:', err);
+        console.warn('Published products subscription issue:', err.message);
       },
     );
 
@@ -247,7 +251,7 @@ export default function App() {
         }
       },
       (err) => {
-        console.error('Published design subscription error:', err);
+        console.warn('Published design subscription issue:', err.message);
       },
     );
 
@@ -256,23 +260,23 @@ export default function App() {
         setActiveQuizzes(quizList);
       },
       (err) => {
-        console.error('Active quizzes subscription error:', err);
+        console.warn('Active quizzes subscription issue:', err.message);
       },
     );
 
     const unsubVisitors = subscribeVisitorCount(
       (total) => setVisitorCount(total),
-      (err) => console.error('Visitor counter subscription error:', err),
+      (err) => console.warn('Visitor counter subscription issue:', err.message),
     );
 
     const unsubReviews = subscribePublishedReviews(
       (revList) => setPublishedReviews(revList),
-      (err) => console.error('Published reviews subscription error:', err),
+      (err) => console.warn('Published reviews subscription issue:', err.message),
     );
 
     const unsubSellers = subscribeApprovedSellers(
       (sellerList) => setApprovedSellers(sellerList),
-      (err) => console.error('Approved sellers subscription error:', err),
+      (err) => console.warn('Approved sellers subscription issue:', err.message),
     );
 
     return () => {
@@ -285,10 +289,18 @@ export default function App() {
     };
   }, []);
 
-  // Auth listener + Server-verified Admin check (never stores or displays admin email in client)
+  // Auth listener + Server-verified Admin check (race-safe with monotonic request ID)
   useEffect(() => {
+    let isMounted = true;
+    let verifySeq = 0;
+
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
+      const reqId = ++verifySeq;
+      if (!isMounted) return;
+
       setUser(currentUser);
+      setAuthReady(true);
+
       if (!currentUser || !currentUser.emailVerified) {
         setIsAdmin(false);
         setMainOwnerEmail('');
@@ -297,15 +309,18 @@ export default function App() {
 
       try {
         const token = await currentUser.getIdToken();
+        if (!isMounted || reqId !== verifySeq) return;
         const verifyRes = await fetch('/api/admin/verify', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (!isMounted || reqId !== verifySeq) return;
         if (verifyRes.ok) {
           const data = (await verifyRes.json()) as {
             isAdmin?: boolean;
             mainOwnerEmail?: string;
           };
+          if (!isMounted || reqId !== verifySeq) return;
           if (data.isAdmin) {
             setIsAdmin(true);
             setMainOwnerEmail(data.mainOwnerEmail || '');
@@ -316,10 +331,13 @@ export default function App() {
         // Fallback to Firestore /adminEmails/{email} or /admins/{uid} check
       }
 
+      if (!isMounted || reqId !== verifySeq) return;
+
       try {
         const cleanEmail = (currentUser.email || '').trim().toLowerCase();
         if (cleanEmail) {
           const emailAdminDoc = await getDoc(doc(db, 'adminEmails', cleanEmail));
+          if (!isMounted || reqId !== verifySeq) return;
           if (emailAdminDoc.exists()) {
             setIsAdmin(true);
             setMainOwnerEmail('');
@@ -327,20 +345,26 @@ export default function App() {
           }
         }
         const adminDoc = await getDoc(doc(db, 'admins', currentUser.uid));
+        if (!isMounted || reqId !== verifySeq) return;
         setIsAdmin(adminDoc.exists());
         setMainOwnerEmail('');
       } catch {
+        if (!isMounted || reqId !== verifySeq) return;
         setIsAdmin(false);
         setMainOwnerEmail('');
       }
     });
 
-    return () => unsubAuth();
+    return () => {
+      isMounted = false;
+      verifySeq += 1;
+      unsubAuth();
+    };
   }, []);
 
-  // Subscribe to signed-in customer's own profile, coupons, and order history
+  // Subscribe to signed-in customer's own profile, coupons, and order history (primitive deps)
   useEffect(() => {
-    if (!user || !user.emailVerified) {
+    if (!authReady || !userUid || !userEmailVerified) {
       setUserProfile(null);
       setUserCoupons([]);
       setUserOrders([]);
@@ -348,19 +372,19 @@ export default function App() {
     }
 
     const unsubProfile = subscribeUserProfile(
-      user.uid,
+      userUid,
       (prof) => setUserProfile(prof),
-      (err) => console.error('User profile subscription error:', err),
+      (err) => console.warn('User profile subscription issue:', err.message),
     );
     const unsubCoupons = subscribeUserCoupons(
-      user.uid,
+      userUid,
       (list) => setUserCoupons(list),
-      (err) => console.error('User coupons subscription error:', err),
+      (err) => console.warn('User coupons subscription issue:', err.message),
     );
     const unsubMyOrders = subscribeUserOrders(
-      user.uid,
+      userUid,
       (list) => setUserOrders(list),
-      (err) => console.error('User orders subscription error:', err),
+      (err) => console.warn('User orders subscription issue:', err.message),
     );
 
     return () => {
@@ -368,11 +392,13 @@ export default function App() {
       unsubCoupons();
       unsubMyOrders();
     };
-  }, [user]);
+  }, [authReady, userUid, userEmailVerified]);
 
-  // Seed initial catalog once when admin signs in & subscribe to admin-only live streams
+  // Seed initial catalog once when admin signs in & subscribe to admin-only live streams (primitive deps)
   useEffect(() => {
-    if (!user || !isAdmin) {
+    if (!authReady || !userUid || !userEmailVerified || !isAdmin) {
+      setOrders([]);
+      setAdminSellers([]);
       setAdminQuizzes([]);
       setAdminEmails([]);
       setPurchaseEntries([]);
@@ -380,8 +406,8 @@ export default function App() {
       return;
     }
 
-    void seedInitialCatalogIfEmpty(user.uid).catch((err) =>
-      console.error('Initial catalog seed check error:', err),
+    void seedInitialCatalogIfEmpty(userUid).catch((err) =>
+      console.warn('Initial catalog seed check issue:', err),
     );
 
     const unsubAllProducts = subscribeAllProductsAdmin(
@@ -390,7 +416,7 @@ export default function App() {
           setAdminProducts(list);
         }
       },
-      (err) => console.error('Admin products subscription error:', err),
+      (err) => console.warn('Admin products subscription issue:', err.message),
     );
 
     const unsubDraftDesign = subscribeDraftDesign(
@@ -399,43 +425,43 @@ export default function App() {
           setDraftDesign(settings);
         }
       },
-      (err) => console.error('Draft design subscription error:', err),
+      (err) => console.warn('Draft design subscription issue:', err.message),
     );
 
     const unsubOrders = subscribeOrdersAdmin(
       (orderList) => {
         setOrders(orderList);
       },
-      (err) => console.error('Admin orders subscription error:', err),
+      (err) => console.warn('Admin orders subscription issue:', err.message),
     );
 
     const unsubPurchases = subscribePurchaseEntriesAdmin(
       (entries) => setPurchaseEntries(entries),
-      (err) => console.error('Purchase entries subscription error:', err),
+      (err) => console.warn('Purchase entries subscription issue:', err.message),
     );
 
     const unsubAdminReviews = subscribeAllReviewsAdmin(
       (revList) => setAdminReviews(revList),
-      (err) => console.error('Admin reviews subscription error:', err),
+      (err) => console.warn('Admin reviews subscription issue:', err.message),
     );
 
     const unsubAdminQuizzes = subscribeAdminQuizzes(
       (quizList) => {
         setAdminQuizzes(quizList);
       },
-      (err) => console.error('Admin quizzes subscription error:', err),
+      (err) => console.warn('Admin quizzes subscription issue:', err.message),
     );
 
     const unsubAdminEmails = subscribeAdminEmails(
       (emailList) => {
         setAdminEmails(emailList);
       },
-      (err) => console.error('Admin emails subscription error:', err),
+      (err) => console.warn('Admin emails subscription issue:', err.message),
     );
 
     const unsubAdminSellers = subscribeAllSellersAdmin(
       (sellerList) => setAdminSellers(sellerList),
-      (err) => console.error('Admin sellers subscription error:', err),
+      (err) => console.warn('Admin sellers subscription issue:', err.message),
     );
 
     return () => {
@@ -448,7 +474,7 @@ export default function App() {
       unsubAdminEmails();
       unsubAdminSellers();
     };
-  }, [user, isAdmin]);
+  }, [authReady, userUid, userEmailVerified, isAdmin]);
 
   const activeDesign = previewDesign || publishedDesign;
 

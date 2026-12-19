@@ -40,9 +40,111 @@ import type {
   UserCoupon,
   UserProfile,
 } from '../types/store';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import {
+  db,
+  handleFirestoreError,
+  isTransientFirestoreError,
+  OperationType,
+} from './firebase';
 import { computeQuizOptionDigest, generateQuizSalt } from './quizCrypto';
 import { sanitizeSafeImageUrl } from './urlSafety';
+
+const MAX_LISTENER_RETRIES = 5;
+const BASE_RETRY_DELAY_MS = 1500;
+
+function subscribeWithRetry(
+  operationType: OperationType,
+  path: string,
+  attach: (
+    onResetRetry: () => void,
+    onStreamError: (error: unknown) => void,
+    isDisposed: () => boolean,
+  ) => Unsubscribe,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  let disposed = false;
+  let retryCount = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let activeUnsub: Unsubscribe | null = null;
+
+  const cleanupCurrent = () => {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    if (activeUnsub) {
+      try {
+        activeUnsub();
+      } catch {
+        // Ignore teardown errors during disconnect
+      }
+      activeUnsub = null;
+    }
+  };
+
+  const handleStreamError = (error: unknown) => {
+    if (disposed) return;
+
+    if (isTransientFirestoreError(error)) {
+      if (activeUnsub) {
+        try {
+          activeUnsub();
+        } catch {
+          // Ignore teardown errors
+        }
+        activeUnsub = null;
+      }
+
+      if (retryCount < MAX_LISTENER_RETRIES) {
+        const delay = Math.min(24000, BASE_RETRY_DELAY_MS * 2 ** retryCount);
+        retryCount += 1;
+        console.warn(
+          `Firestore stream interrupted for "${path}". Reconnecting in ${Math.round(delay / 1000)}s (attempt ${retryCount}/${MAX_LISTENER_RETRIES}).`,
+        );
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (!disposed) {
+            start();
+          }
+        }, delay);
+        return;
+      }
+
+      console.warn(
+        `Firestore stream for "${path}" remained unreachable after ${MAX_LISTENER_RETRIES} retries.`,
+      );
+      if (onError) {
+        onError(error instanceof Error ? error : new Error(String(error)));
+      }
+      return;
+    }
+
+    try {
+      handleFirestoreError(error, operationType, path);
+    } catch (wrapped) {
+      if (onError && wrapped instanceof Error) {
+        onError(wrapped);
+      }
+    }
+  };
+
+  const onResetRetry = () => {
+    retryCount = 0;
+  };
+
+  const start = () => {
+    if (disposed) return;
+    cleanupCurrent();
+    activeUnsub = attach(onResetRetry, handleStreamError, () => disposed);
+  };
+
+  start();
+
+  return () => {
+    disposed = true;
+    cleanupCurrent();
+  };
+}
 
 const FALLBACK_SAFE_IMAGE = '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg';
 
@@ -373,25 +475,27 @@ export function subscribePublishedProducts(
 ): Unsubscribe {
   const path = 'products';
   const q = query(collection(db, path), where('published', '==', true), limit(200));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      if (snapshot.empty) {
-        onData([], false);
-        return;
-      }
-      const list = snapshot.docs
-        .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
-      onData(list, true);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (snapshot.empty) {
+            onData([], false);
+            return;
+          }
+          const list = snapshot.docs
+            .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+          onData(list, true);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -400,21 +504,24 @@ export function subscribeAllProductsAdmin(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'products';
-  return onSnapshot(
-    collection(db, path),
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), limit(300));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -423,22 +530,24 @@ export function subscribePublishedDesign(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'storeSettings/published';
-  return onSnapshot(
-    doc(db, 'storeSettings', 'published'),
-    (snap) => {
-      if (!snap.exists()) {
-        onData(null);
-        return;
-      }
-      onData(mapDocToDesign(snap.data() as Record<string, unknown>));
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.GET, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'storeSettings', 'published'),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(null);
+            return;
+          }
+          onData(mapDocToDesign(snap.data() as Record<string, unknown>));
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -447,22 +556,24 @@ export function subscribeDraftDesign(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'storeSettings/draft';
-  return onSnapshot(
-    doc(db, 'storeSettings', 'draft'),
-    (snap) => {
-      if (!snap.exists()) {
-        onData(null);
-        return;
-      }
-      onData(mapDocToDesign(snap.data() as Record<string, unknown>));
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.GET, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'storeSettings', 'draft'),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(null);
+            return;
+          }
+          onData(mapDocToDesign(snap.data() as Record<string, unknown>));
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -471,55 +582,58 @@ export function subscribeOrdersAdmin(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'orders';
-  return onSnapshot(
-    collection(db, path),
-    (snapshot) => {
-      const orders: StoredOrder[] = snapshot.docs.map((d) => {
-        const data = d.data() as Record<string, unknown>;
-        const ts = data.createdAt as { toDate?: () => Date } | undefined;
-        const createdDate = ts?.toDate ? ts.toDate() : new Date();
-        return {
-          docId: d.id,
-          userId: data.userId ? String(data.userId) : undefined,
-          orderId: String(data.orderId || d.id),
-          createdAt: createdDate.toLocaleString('bn-BD', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          }),
-          customerName: String(data.customerName || ''),
-          phone: String(data.phone || ''),
-          area: data.area === 'outside' ? 'outside' : 'dhaka',
-          areaLabel: String(data.areaLabel || ''),
-          address: String(data.address || ''),
-          deliveryNote: String(data.deliveryNote || ''),
-          paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
-          subtotal: Number(data.subtotal || 0),
-          discountAmount:
-            typeof data.discountAmount === 'number' ? data.discountAmount : 0,
-          couponCode: data.couponCode ? String(data.couponCode) : undefined,
-          deliveryFee: Number(data.deliveryFee || 0),
-          total: Number(data.total || 0),
-          status: (data.status as OrderStatus) || 'নতুন অর্ডার',
-          createdAtMs: createdDate.getTime(),
-          monthKey: `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}`,
-          items: Array.isArray(data.items)
-            ? (data.items as OrderItemSummary[])
-            : [],
-          sellerIds: Array.isArray(data.sellerIds)
-            ? data.sellerIds.map(String).filter(Boolean)
-            : [],
-        };
-      });
-      orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0) || b.docId.localeCompare(a.docId));
-      onData(orders);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), limit(300));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const orders: StoredOrder[] = snapshot.docs.map((d) => {
+            const data = d.data() as Record<string, unknown>;
+            const ts = data.createdAt as { toDate?: () => Date } | undefined;
+            const createdDate = ts?.toDate ? ts.toDate() : new Date();
+            return {
+              docId: d.id,
+              userId: data.userId ? String(data.userId) : undefined,
+              orderId: String(data.orderId || d.id),
+              createdAt: createdDate.toLocaleString('bn-BD', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+              customerName: String(data.customerName || ''),
+              phone: String(data.phone || ''),
+              area: data.area === 'outside' ? 'outside' : 'dhaka',
+              areaLabel: String(data.areaLabel || ''),
+              address: String(data.address || ''),
+              deliveryNote: String(data.deliveryNote || ''),
+              paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+              subtotal: Number(data.subtotal || 0),
+              discountAmount:
+                typeof data.discountAmount === 'number' ? data.discountAmount : 0,
+              couponCode: data.couponCode ? String(data.couponCode) : undefined,
+              deliveryFee: Number(data.deliveryFee || 0),
+              total: Number(data.total || 0),
+              status: (data.status as OrderStatus) || 'নতুন অর্ডার',
+              createdAtMs: createdDate.getTime(),
+              monthKey: `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}`,
+              items: Array.isArray(data.items)
+                ? (data.items as OrderItemSummary[])
+                : [],
+              sellerIds: Array.isArray(data.sellerIds)
+                ? data.sellerIds.map(String).filter(Boolean)
+                : [],
+            };
+          });
+          orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0) || b.docId.localeCompare(a.docId));
+          onData(orders);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -800,31 +914,33 @@ export function subscribeUserProfile(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = `users/${uid}`;
-  return onSnapshot(
-    doc(db, 'users', uid),
-    (snap) => {
-      if (!snap.exists()) {
-        onData(null);
-        return;
-      }
-      const d = snap.data() as Record<string, unknown>;
-      onData({
-        uid: String(d.uid || uid),
-        fullName: String(d.fullName || ''),
-        phone: String(d.phone || ''),
-        defaultArea: d.defaultArea === 'outside' ? 'outside' : 'dhaka',
-        defaultAddress: String(d.defaultAddress || ''),
-        defaultNote: String(d.defaultNote || ''),
-        createdAt: d.createdAt,
-      });
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.GET, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'users', uid),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(null);
+            return;
+          }
+          const d = snap.data() as Record<string, unknown>;
+          onData({
+            uid: String(d.uid || uid),
+            fullName: String(d.fullName || ''),
+            phone: String(d.phone || ''),
+            defaultArea: d.defaultArea === 'outside' ? 'outside' : 'dhaka',
+            defaultAddress: String(d.defaultAddress || ''),
+            defaultNote: String(d.defaultNote || ''),
+            createdAt: d.createdAt,
+          });
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -876,38 +992,41 @@ export function subscribeUserCoupons(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = `users/${uid}/coupons`;
-  return onSnapshot(
-    collection(db, 'users', uid, 'coupons'),
-    (snapshot) => {
-      const list: UserCoupon[] = snapshot.docs.map((d) => {
-        const data = d.data() as Record<string, unknown>;
-        const ts = data.claimedAt as { toDate?: () => Date } | undefined;
-        return {
-          quizId: String(data.quizId || d.id),
-          couponCode: String(data.couponCode || ''),
-          rewardTitle: String(data.rewardTitle || ''),
-          discountType: data.discountType === 'percent' ? 'percent' : 'fixed',
-          discountValue: Number(data.discountValue || 0),
-          minOrderAmount: Number(data.minOrderAmount || 0),
-          selectedOption: Number(data.selectedOption ?? 0),
-          used: Boolean(data.used),
-          usedInOrderId: data.usedInOrderId
-            ? String(data.usedInOrderId)
-            : undefined,
-          claimedAtText: ts?.toDate
-            ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
-            : undefined,
-        };
-      });
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, 'users', uid, 'coupons'), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: UserCoupon[] = snapshot.docs.map((d) => {
+            const data = d.data() as Record<string, unknown>;
+            const ts = data.claimedAt as { toDate?: () => Date } | undefined;
+            return {
+              quizId: String(data.quizId || d.id),
+              couponCode: String(data.couponCode || ''),
+              rewardTitle: String(data.rewardTitle || ''),
+              discountType: data.discountType === 'percent' ? 'percent' : 'fixed',
+              discountValue: Number(data.discountValue || 0),
+              minOrderAmount: Number(data.minOrderAmount || 0),
+              selectedOption: Number(data.selectedOption ?? 0),
+              used: Boolean(data.used),
+              usedInOrderId: data.usedInOrderId
+                ? String(data.usedInOrderId)
+                : undefined,
+              claimedAtText: ts?.toDate
+                ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                : undefined,
+            };
+          });
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -918,50 +1037,52 @@ export function subscribeUserOrders(
 ): Unsubscribe {
   const path = 'orders';
   const q = query(collection(db, path), where('userId', '==', uid), limit(100));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const orders: StoredOrder[] = snapshot.docs.map((d) => {
-        const data = d.data() as Record<string, unknown>;
-        const ts = data.createdAt as { toDate?: () => Date } | undefined;
-        const createdDate = ts?.toDate ? ts.toDate() : new Date();
-        return {
-          docId: d.id,
-          userId: data.userId ? String(data.userId) : undefined,
-          orderId: String(data.orderId || d.id),
-          createdAt: createdDate.toLocaleString('bn-BD', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          }),
-          customerName: String(data.customerName || ''),
-          phone: String(data.phone || ''),
-          area: data.area === 'outside' ? 'outside' : 'dhaka',
-          areaLabel: String(data.areaLabel || ''),
-          address: String(data.address || ''),
-          deliveryNote: String(data.deliveryNote || ''),
-          paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
-          subtotal: Number(data.subtotal || 0),
-          discountAmount:
-            typeof data.discountAmount === 'number' ? data.discountAmount : 0,
-          couponCode: data.couponCode ? String(data.couponCode) : undefined,
-          deliveryFee: Number(data.deliveryFee || 0),
-          total: Number(data.total || 0),
-          status: (data.status as OrderStatus) || 'নতুন অর্ডার',
-          items: Array.isArray(data.items)
-            ? (data.items as OrderItemSummary[])
-            : [],
-        };
-      });
-      orders.sort((a, b) => b.docId.localeCompare(a.docId));
-      onData(orders);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const orders: StoredOrder[] = snapshot.docs.map((d) => {
+            const data = d.data() as Record<string, unknown>;
+            const ts = data.createdAt as { toDate?: () => Date } | undefined;
+            const createdDate = ts?.toDate ? ts.toDate() : new Date();
+            return {
+              docId: d.id,
+              userId: data.userId ? String(data.userId) : undefined,
+              orderId: String(data.orderId || d.id),
+              createdAt: createdDate.toLocaleString('bn-BD', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+              customerName: String(data.customerName || ''),
+              phone: String(data.phone || ''),
+              area: data.area === 'outside' ? 'outside' : 'dhaka',
+              areaLabel: String(data.areaLabel || ''),
+              address: String(data.address || ''),
+              deliveryNote: String(data.deliveryNote || ''),
+              paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+              subtotal: Number(data.subtotal || 0),
+              discountAmount:
+                typeof data.discountAmount === 'number' ? data.discountAmount : 0,
+              couponCode: data.couponCode ? String(data.couponCode) : undefined,
+              deliveryFee: Number(data.deliveryFee || 0),
+              total: Number(data.total || 0),
+              status: (data.status as OrderStatus) || 'নতুন অর্ডার',
+              items: Array.isArray(data.items)
+                ? (data.items as OrderItemSummary[])
+                : [],
+            };
+          });
+          orders.sort((a, b) => b.docId.localeCompare(a.docId));
+          onData(orders);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -992,22 +1113,24 @@ export function subscribeActiveQuizzes(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'quizzes';
-  const q = query(collection(db, path), where('active', '==', true));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToQuizPublic(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => a.sortOrder - b.sortOrder);
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), where('active', '==', true), limit(50));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToQuizPublic(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => a.sortOrder - b.sortOrder);
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1016,43 +1139,52 @@ export function subscribeAdminQuizzes(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'quizzes';
-  return onSnapshot(
-    collection(db, path),
-    async (snapshot) => {
-      try {
-        const answerDocs = await getDocs(collection(db, 'quizAnswers'));
-        const answerMap = new Map<string, number>();
-        answerDocs.docs.forEach((ad) => {
-          const val = (ad.data() as Record<string, unknown>).correctOptionIndex;
-          if (typeof val === 'number') {
-            answerMap.set(ad.id, val);
-          }
-        });
+  const q = query(collection(db, path), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        async (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          try {
+            const answerDocs = await getDocs(query(collection(db, 'quizAnswers'), limit(100)));
+            if (isDisposed()) return;
+            const answerMap = new Map<string, number>();
+            answerDocs.docs.forEach((ad) => {
+              const val = (ad.data() as Record<string, unknown>).correctOptionIndex;
+              if (typeof val === 'number') {
+                answerMap.set(ad.id, val);
+              }
+            });
 
-        const list: QuizAdminItem[] = snapshot.docs
-          .map((d) => {
-            const pub = mapDocToQuizPublic(
-              d.data() as Record<string, unknown>,
-              d.id,
-            );
-            return {
-              ...pub,
-              correctOptionIndex: answerMap.get(pub.id) ?? 0,
-            };
-          })
-          .sort((a, b) => a.sortOrder - b.sortOrder);
-        onData(list);
-      } catch (err) {
-        if (onError && err instanceof Error) onError(err);
-      }
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+            const list: QuizAdminItem[] = snapshot.docs
+              .map((d) => {
+                const pub = mapDocToQuizPublic(
+                  d.data() as Record<string, unknown>,
+                  d.id,
+                );
+                return {
+                  ...pub,
+                  correctOptionIndex: answerMap.get(pub.id) ?? 0,
+                };
+              })
+              .sort((a, b) => a.sortOrder - b.sortOrder);
+            onData(list);
+          } catch (err) {
+            if (isDisposed()) return;
+            if (isTransientFirestoreError(err)) {
+              console.warn('Temporary error loading quiz answers:', err);
+              return;
+            }
+            if (onError && err instanceof Error) onError(err);
+          }
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1189,34 +1321,37 @@ export function subscribeAdminEmails(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'adminEmails';
-  return onSnapshot(
-    collection(db, path),
-    (snapshot) => {
-      const list: AdminEmailAccess[] = snapshot.docs
-        .map((d) => {
-          const data = d.data() as Record<string, unknown>;
-          const ts = data.createdAt as { toDate?: () => Date } | undefined;
-          return {
-            email: normalizeAdminEmail(String(data.email || d.id)),
-            note: data.note ? String(data.note) : undefined,
-            role: 'admin' as const,
-            addedByUid: String(data.addedByUid || ''),
-            addedByEmail: String(data.addedByEmail || ''),
-            createdAtText: ts?.toDate
-              ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
-              : undefined,
-          };
-        })
-        .sort((a, b) => a.email.localeCompare(b.email));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: AdminEmailAccess[] = snapshot.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              const ts = data.createdAt as { toDate?: () => Date } | undefined;
+              return {
+                email: normalizeAdminEmail(String(data.email || d.id)),
+                note: data.note ? String(data.note) : undefined,
+                role: 'admin' as const,
+                addedByUid: String(data.addedByUid || ''),
+                addedByEmail: String(data.addedByEmail || ''),
+                createdAtText: ts?.toDate
+                  ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                  : undefined,
+              };
+            })
+            .sort((a, b) => a.email.localeCompare(b.email));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1311,41 +1446,44 @@ export function subscribePurchaseEntriesAdmin(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'purchaseEntries';
-  return onSnapshot(
-    collection(db, path),
-    (snapshot) => {
-      const list: PurchaseEntry[] = snapshot.docs
-        .map((d) => {
-          const data = d.data() as Record<string, unknown>;
-          const ts = data.createdAt as { toDate?: () => Date } | undefined;
-          return {
-            id: String(data.id || d.id),
-            monthKey: String(data.monthKey || ''),
-            date: String(data.date || ''),
-            title: String(data.title || ''),
-            supplier: data.supplier ? String(data.supplier) : undefined,
-            category:
-              data.category === 'other-expense'
-                ? ('other-expense' as const)
-                : ('stock-purchase' as const),
-            quantity: Math.max(1, Number(data.quantity || 1)),
-            amount: Math.max(0, Number(data.amount || 0)),
-            createdByUid: String(data.createdByUid || ''),
-            createdAtText: ts?.toDate
-              ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
-              : undefined,
-          };
-        })
-        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), limit(300));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: PurchaseEntry[] = snapshot.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              const ts = data.createdAt as { toDate?: () => Date } | undefined;
+              return {
+                id: String(data.id || d.id),
+                monthKey: String(data.monthKey || ''),
+                date: String(data.date || ''),
+                title: String(data.title || ''),
+                supplier: data.supplier ? String(data.supplier) : undefined,
+                category:
+                  data.category === 'other-expense'
+                    ? ('other-expense' as const)
+                    : ('stock-purchase' as const),
+                quantity: Math.max(1, Number(data.quantity || 1)),
+                amount: Math.max(0, Number(data.amount || 0)),
+                createdByUid: String(data.createdByUid || ''),
+                createdAtText: ts?.toDate
+                  ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                  : undefined,
+              };
+            })
+            .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1411,23 +1549,25 @@ export function subscribeVisitorCount(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'storeMetrics/visitors';
-  return onSnapshot(
-    doc(db, 'storeMetrics', 'visitors'),
-    (snap) => {
-      if (!snap.exists()) {
-        onData(0);
-        return;
-      }
-      const data = snap.data() as Record<string, unknown>;
-      onData(Math.max(0, Number(data.totalVisits || 0)));
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.GET, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'storeMetrics', 'visitors'),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(0);
+            return;
+          }
+          const data = snap.data() as Record<string, unknown>;
+          onData(Math.max(0, Number(data.totalVisits || 0)));
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1496,21 +1636,23 @@ export function subscribePublishedReviews(
 ): Unsubscribe {
   const path = 'reviews';
   const q = query(collection(db, path), where('published', '==', true), limit(100));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToCustomerReview(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToCustomerReview(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1519,21 +1661,24 @@ export function subscribeAllReviewsAdmin(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'reviews';
-  return onSnapshot(
-    collection(db, path),
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToCustomerReview(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), limit(250));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToCustomerReview(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1651,21 +1796,23 @@ export function subscribeApprovedSellers(
 ): Unsubscribe {
   const path = 'sellers';
   const q = query(collection(db, path), where('status', '==', 'approved'), limit(100));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToSellerProfile(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => Number(b.verified) - Number(a.verified) || a.shopName.localeCompare(b.shopName));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToSellerProfile(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => Number(b.verified) - Number(a.verified) || a.shopName.localeCompare(b.shopName));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1674,24 +1821,27 @@ export function subscribeAllSellersAdmin(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'sellers';
-  return onSnapshot(
-    collection(db, path),
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToSellerProfile(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => {
-          const rank = (s: SellerStatus) => (s === 'pending' ? 0 : s === 'approved' ? 1 : 2);
-          return rank(a.status) - rank(b.status) || a.shopName.localeCompare(b.shopName);
-        });
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), limit(250));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToSellerProfile(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => {
+              const rank = (s: SellerStatus) => (s === 'pending' ? 0 : s === 'approved' ? 1 : 2);
+              return rank(a.status) - rank(b.status) || a.shopName.localeCompare(b.shopName);
+            });
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1701,22 +1851,24 @@ export function subscribeMySellerProfile(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = `sellers/${uid}`;
-  return onSnapshot(
-    doc(db, 'sellers', uid),
-    (snap) => {
-      if (!snap.exists()) {
-        onData(null);
-        return;
-      }
-      onData(mapDocToSellerProfile(snap.data() as Record<string, unknown>, snap.id));
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.GET, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'sellers', uid),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(null);
+            return;
+          }
+          onData(mapDocToSellerProfile(snap.data() as Record<string, unknown>, snap.id));
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1801,22 +1953,24 @@ export function subscribeSellerProducts(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'products';
-  const q = query(collection(db, path), where('sellerId', '==', sellerUid));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list = snapshot.docs
-        .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
-        .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  const q = query(collection(db, path), where('sellerId', '==', sellerUid), limit(200));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
 
@@ -1831,53 +1985,55 @@ export function subscribeSellerOrders(
     where('sellerIds', 'array-contains', sellerUid),
     limit(150),
   );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const orders: StoredOrder[] = snapshot.docs.map((d) => {
-        const data = d.data() as Record<string, unknown>;
-        const ts = data.createdAt as { toDate?: () => Date } | undefined;
-        const createdDate = ts?.toDate ? ts.toDate() : new Date();
-        return {
-          docId: d.id,
-          userId: data.userId ? String(data.userId) : undefined,
-          orderId: String(data.orderId || d.id),
-          createdAt: createdDate.toLocaleString('bn-BD', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          }),
-          customerName: String(data.customerName || ''),
-          phone: String(data.phone || ''),
-          area: data.area === 'outside' ? 'outside' : 'dhaka',
-          areaLabel: String(data.areaLabel || ''),
-          address: String(data.address || ''),
-          deliveryNote: String(data.deliveryNote || ''),
-          paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
-          subtotal: Number(data.subtotal || 0),
-          discountAmount:
-            typeof data.discountAmount === 'number' ? data.discountAmount : 0,
-          couponCode: data.couponCode ? String(data.couponCode) : undefined,
-          deliveryFee: Number(data.deliveryFee || 0),
-          total: Number(data.total || 0),
-          status: (data.status as OrderStatus) || 'নতুন অর্ডার',
-          createdAtMs: createdDate.getTime(),
-          items: Array.isArray(data.items)
-            ? (data.items as OrderItemSummary[])
-            : [],
-          sellerIds: Array.isArray(data.sellerIds)
-            ? data.sellerIds.map(String)
-            : [],
-        };
-      });
-      orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-      onData(orders);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) onError(wrapped);
-      }
-    },
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const orders: StoredOrder[] = snapshot.docs.map((d) => {
+            const data = d.data() as Record<string, unknown>;
+            const ts = data.createdAt as { toDate?: () => Date } | undefined;
+            const createdDate = ts?.toDate ? ts.toDate() : new Date();
+            return {
+              docId: d.id,
+              userId: data.userId ? String(data.userId) : undefined,
+              orderId: String(data.orderId || d.id),
+              createdAt: createdDate.toLocaleString('bn-BD', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+              customerName: String(data.customerName || ''),
+              phone: String(data.phone || ''),
+              area: data.area === 'outside' ? 'outside' : 'dhaka',
+              areaLabel: String(data.areaLabel || ''),
+              address: String(data.address || ''),
+              deliveryNote: String(data.deliveryNote || ''),
+              paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+              subtotal: Number(data.subtotal || 0),
+              discountAmount:
+                typeof data.discountAmount === 'number' ? data.discountAmount : 0,
+              couponCode: data.couponCode ? String(data.couponCode) : undefined,
+              deliveryFee: Number(data.deliveryFee || 0),
+              total: Number(data.total || 0),
+              status: (data.status as OrderStatus) || 'নতুন অর্ডার',
+              createdAtMs: createdDate.getTime(),
+              items: Array.isArray(data.items)
+                ? (data.items as OrderItemSummary[])
+                : [],
+              sellerIds: Array.isArray(data.sellerIds)
+                ? data.sellerIds.map(String)
+                : [],
+            };
+          });
+          orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          onData(orders);
+        },
+        onStreamError,
+      ),
+    onError,
   );
 }
