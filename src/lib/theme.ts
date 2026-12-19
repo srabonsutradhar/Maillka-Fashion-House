@@ -27,20 +27,16 @@ export function getThemeStyleVars(design: StoreDesignSettings): CSSProperties {
   const darkCanvas = isDarkColor(design.canvasColor);
   const darkAccent = isDarkColor(design.accentColor);
 
-  const cardBg = darkCanvas
-    ? '#1E1A16'
-    : `color-mix(in srgb, ${design.canvasColor} 45%, #FAF6EE)`;
-  const cardAlt = darkCanvas
-    ? '#26211C'
-    : `color-mix(in srgb, ${design.surfaceColor} 60%, ${design.canvasColor})`;
+  const cardBg = darkCanvas ? '#1E1A16' : '#FFFFFF';
+  const cardAlt = darkCanvas ? '#26211C' : '#F8F9FA';
   const heroBg = darkCanvas
     ? `linear-gradient(135deg, ${design.surfaceColor} 0%, ${design.canvasColor} 100%)`
-    : `linear-gradient(135deg, color-mix(in srgb, ${design.canvasColor} 70%, #FAF6EE) 0%, ${design.surfaceColor} 100%)`;
+    : design.canvasColor;
 
-  const ink = darkCanvas ? '#F5EFE6' : '#1C1917';
-  const muted = darkCanvas ? '#BEB4A5' : '#57534E';
-  const border = darkCanvas ? '#362F28' : '#D9CDB8';
-  const gold = darkCanvas ? '#D4AF37' : '#A67C33';
+  const ink = darkCanvas ? '#F5EFE6' : '#212121';
+  const muted = darkCanvas ? '#BEB4A5' : '#666666';
+  const border = darkCanvas ? '#362F28' : '#E5E7EB';
+  const gold = darkCanvas ? '#FACA51' : '#D97706';
   const successColor = darkCanvas ? '#86EFAC' : '#166534';
   const accentInk = darkAccent ? '#FFFFFF' : '#141210';
 

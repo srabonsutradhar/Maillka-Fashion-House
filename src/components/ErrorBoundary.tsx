@@ -32,19 +32,19 @@ export class ErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#E4E0D8] rounded-xl p-6 text-center space-y-4">
+        <div className="min-h-screen bg-[#F5F5F5] text-[#212121] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-[#E5E7EB] rounded-xl p-6 text-center space-y-4 shadow-sm">
             <h1 className="font-display text-xl font-bold">
               কিছু একটা সমস্যা হয়েছে
             </h1>
-            <p className="text-sm text-[#57534E] leading-relaxed">
+            <p className="text-sm text-[#666666] leading-relaxed">
               তথ্য লোড করার সময় সাময়িক সমস্যা দেখা দিয়েছে। অনুগ্রহ করে পৃষ্ঠাটি
               রিফ্রেশ করুন।
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 bg-[#881337] text-white text-sm font-semibold rounded-lg cursor-pointer"
+              className="px-5 py-2.5 bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold rounded-lg cursor-pointer transition-colors"
             >
               পুনরায় লোড করুন
             </button>

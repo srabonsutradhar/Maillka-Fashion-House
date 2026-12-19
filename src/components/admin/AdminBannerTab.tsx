@@ -234,7 +234,7 @@ export function AdminBannerTab({
               </p>
               <p className="text-xs text-[#D4AF37]">
                 {[
-                  designForm.storeName || 'Mallika Fashion House',
+                  designForm.storeName || 'Mallika Fashion House A to Z',
                   ...runwayMessages.map((m) => m.trim()).filter(Boolean).slice().reverse(),
                 ].join('   ✦   ')}
               </p>

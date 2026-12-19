@@ -57,11 +57,17 @@ export const UI_STRINGS_EN = {
   sortFeatured: 'Sort: Featured',
   sortPriceAsc: 'Price: Low to High',
   sortPriceDesc: 'Price: High to Low',
-  catAll: 'All Pieces',
+  catAll: 'All Products',
   catSareeThreepiece: 'Saree & 3-Piece',
   catTshirtPant: 'T-Shirts & Pants',
   catApparelOrna: 'Apparel & Orna',
+  catKids: 'Kids & Baby',
   catBedsheet: 'Bedsheets',
+  catElectronics: 'Electronics',
+  catAccessories: 'Bags & Accessories',
+  catBeautyCare: 'Beauty & Care',
+  catHomeLiving: 'Home & Living',
+  catOther: 'Other Products',
   emptyTitle: 'No matching pieces found',
   emptySubtitle: 'Select another category or try adjusting your search terms.',
   viewAllProducts: 'View All Pieces',
@@ -271,7 +277,7 @@ export const UI_STRINGS_EN = {
   visitorsSuffix: 'shoppers visited',
   whatsappChatLabel: 'Chat on WhatsApp',
   whatsappFooterLabel: 'WhatsApp Direct',
-  whatsappPrefillMsg: 'Hello Mallika Fashion House! I would like to inquire about an outfit.',
+  whatsappPrefillMsg: 'Hello Mallika Fashion House A to Z! I would like to inquire about a product.',
   reviewsEyebrow: 'Community Trust & Verified Voices',
   reviewsTitle: 'Visitor Counter, Reviews & Feedback',
   reviewsSubtitle:
@@ -299,6 +305,80 @@ export const UI_STRINGS_EN = {
   reviewsErrComment: 'Please write at least 3 characters for your review or feedback.',
   reviewsErrSubmit: 'Could not submit your review right now. Please try again.',
   reviewsVerifiedBadge: 'Verified Member',
+  // Marketplace expansion keys
+  navKids: 'Kids',
+  navShops: 'Shops',
+  navSell: 'Sell',
+  marketplaceDirEyebrow: 'Browse by Category',
+  marketplaceDirTitle: 'Fashion First, Everything You Need',
+  marketplaceDirSubtitle: 'Handloom clothing, kids wear & toys, electronics, accessories, beauty, and home essentials from verified shops.',
+  flashDealsTitle: 'Flash Deals & Seasonal Offers',
+  flashDealsSubtitle: 'Limited-stock discounts across clothing, kids, and daily essentials.',
+  kidsSectionEyebrow: 'Dedicated Step · Kids & Baby',
+  kidsSectionTitle: "Kids' Clothing, Festive Wear & Learning Toys",
+  kidsSectionSubtitle: 'Soft combed cotton outfits and screen-free educational toys curated safely by age group.',
+  kidsAgeAll: 'All Ages',
+  shopsSectionEyebrow: 'Verified Multi-Vendor Marketplace',
+  shopsSectionTitle: 'Featured Shops & Partner Businesses',
+  shopsSectionSubtitle: 'Explore official collections and approved independent businesses across Bangladesh.',
+  shopOfficialTag: 'Official Store',
+  shopVerifiedLabel: 'Verified Seller',
+  shopFilterLabel: 'Filtering by shop:',
+  clearShopFilter: 'Show All Shops',
+  openSellerCenterCta: 'Open Your Shop / Seller Center',
+  sellerCenterDesc: 'List clothing, kids items, electronics, or any product and reach buyers nationwide.',
+  soldByPrefix: 'Sold by',
+  savePrefix: 'Save',
+  shopItemsSuffix: 'items',
+  visitShopLabel: 'Browse Shop',
+  onSaleNow: 'On Sale Now',
+  endingIn: 'Ending in',
+  shopAllProducts: 'SHOP ALL PRODUCTS',
+  justForYouTitle: 'Just For You',
+  mallTitle: 'MallikaMall',
+  mallSubtitle: 'Official & Verified Stores',
+  sellOnMarketplace: 'Sell on Mallika',
+  trackOrder: 'Track Order',
+  helpSupport: 'Help & Support',
+  searchInStore: 'Search in Mallika...',
+  searchBtn: 'Search',
+  loadMore: 'LOAD MORE',
+  allCategoriesLabel: 'Categories',
+  channelFlash: 'Flash Sale',
+  channelMall: 'MallikaMall',
+  channelKids: 'Kids & Baby',
+  channelFreeDelivery: 'Free Delivery',
+  channelVoucher: 'Quiz Vouchers',
+  channelSeller: 'Sell With Us',
+  offLabel: 'off',
+  accountLoginLabel: 'Login / Sign Up',
+  megaQuickLinks: 'Popular Sub-Categories',
+  megaTopProducts: 'Top Picks',
+  bannerSlide1Eyebrow: 'Fashion Mega Sale · 2026',
+  bannerSlide1Title: 'Dhakai Jamdani, 3-Piece & Festive Menswear',
+  bannerSlide1Sub: 'Direct from verified looms & official shops with up to 30% off seasonal picks.',
+  bannerSlide1Cta: 'Shop Fashion',
+  bannerSlide2Eyebrow: 'Dedicated Kids & Baby Zone',
+  bannerSlide2Title: 'Kids Festive Wear, Frocks & Learning Toys',
+  bannerSlide2Sub: 'Soft cotton outfits and safe toys sorted easily by age group (0–12 Yrs).',
+  bannerSlide2Cta: 'Explore Kids Zone',
+  bannerSlide3Eyebrow: 'Everyday Essentials & Tech',
+  bannerSlide3Title: 'Electronics, Leather Bags, Beauty & Home',
+  bannerSlide3Sub: 'One marketplace for everything across Bangladesh with Cash on Delivery.',
+  bannerSlide3Cta: 'Shop All Deals',
+  heroSideTag: 'Seller & Buyer Hub',
+  heroSideTitle: 'Start Selling Today',
+  heroSideBullet1: '100% Authentic Verified Shops',
+  heroSideBullet2: 'Nationwide Cash on Delivery',
+  heroSideBullet3: '7-Day Easy Return & Exchange',
+  heroSideCta: 'Open Free Shop',
+  heroSideQuizCta: 'Claim Quiz Vouchers',
+  footerCustomerCare: 'Customer Care',
+  footerAboutMarketplace: 'Mallika Marketplace',
+  footerPayments: 'Payment & Delivery',
+  footerCodBadge: 'Cash on Delivery',
+  footerNationwideTag: 'Fast delivery across 64 districts in Bangladesh',
+  footerHelpWhatsApp: 'WhatsApp Support',
 } as const;
 
 export type UITranslationKeys = Record<keyof typeof UI_STRINGS_EN, string>;
@@ -338,7 +418,13 @@ export const UI_STRINGS_BN: UITranslationKeys = {
   catSareeThreepiece: 'শাড়ি ও থ্রি-পিস',
   catTshirtPant: 'টি-শার্ট ও প্যান্ট',
   catApparelOrna: 'পোশাক ও ওড়না',
+  catKids: 'বাচ্চাদের পণ্য',
   catBedsheet: 'বেডশিট',
+  catElectronics: 'ইলেকট্রনিক্স',
+  catAccessories: 'ব্যাগ ও এক্সেসরিজ',
+  catBeautyCare: 'বিউটি ও কেয়ার',
+  catHomeLiving: 'হোম ও লিভিং',
+  catOther: 'অন্যান্য পণ্য',
   emptyTitle: 'দুঃখিত, এই মুহূর্তে কোনো পণ্য পাওয়া যায়নি',
   emptySubtitle: 'অন্য ক্যাটাগরি নির্বাচন করুন অথবা সার্চ শব্দটি পরিবর্তন করে দেখুন।',
   viewAllProducts: 'সব পণ্য দেখুন',
@@ -357,7 +443,7 @@ export const UI_STRINGS_BN: UITranslationKeys = {
   advisorEyebrow: 'এআই স্টাইল ও পোশাক পরামর্শক',
   advisorHeading: 'আপনার উপলক্ষ ও বাজেট অনুযায়ী সঠিক পোশাক বেছে নিন',
   advisorSubheading:
-    'উপলক্ষ, বাজেট এবং পছন্দের ধরন লিখুন—আমাদের স্মার্ট পরামর্শক মল্লিকা ফ্যাশন হাউসের লাইভ সংগ্রহ থেকে মানানসই পোশাক ও স্টাইলিং টিপস তৈরি করে দেবে।',
+    'উপলক্ষ, বাজেট এবং পছন্দের ধরন লিখুন—আমাদের স্মার্ট পরামর্শক মল্লিকা ফ্যাশন হাউস A to Z-এর লাইভ সংগ্রহ থেকে মানানসই পোশাক ও স্টাইলিং টিপস তৈরি করে দেবে।',
   advisorSamplesLabel: 'দ্রুত নমুনা বেছে নিন:',
   advisorOccasionLabel: 'উপলক্ষ বা ব্যবহারের ধরন',
   advisorOccasionPlaceholder: 'যেমন: ঈদ দাওয়াত, অফিস, বা ক্যাজুয়াল ভ্রমণ',
@@ -448,7 +534,7 @@ export const UI_STRINGS_BN: UITranslationKeys = {
   quizBannerEyebrow: 'সদস্য সুবিধা ও কুইজ পুরস্কার',
   quizBannerTitle: 'নিজের প্রোফাইল তৈরি করুন এবং কুইজ খেলে জিতে নিন ডিসকাউন্ট কুপন',
   quizBannerDesc:
-    'একবার ঠিকানা সেভ রাখলে পরবর্তীতে ১ ক্লিকেই দ্রুত অর্ডার করতে পারবেন। পাশাপাশি মল্লিকা ফ্যাশন হাউসের মজার কুইজের সঠিক উত্তর দিয়ে পান তাৎক্ষণিক ডিসকাউন্ট কুপন।',
+    'একবার ঠিকানা সেভ রাখলে পরবর্তীতে ১ ক্লিকেই দ্রুত অর্ডার করতে পারবেন। পাশাপাশি মল্লিকা ফ্যাশন হাউস A to Z-এর মজার কুইজের সঠিক উত্তর দিয়ে পান তাৎক্ষণিক ডিসকাউন্ট কুপন।',
   quizBannerCta: 'প্রোফাইল ও কুইজ খুলুন',
   couponDiscountLabel: 'কুপন ছাড়',
   drawerTitleGuest: 'আমার প্রোফাইল ও কুইজ',
@@ -545,7 +631,7 @@ export const UI_STRINGS_BN: UITranslationKeys = {
   visitorsSuffix: 'জন ভিজিট করেছেন',
   whatsappChatLabel: 'WhatsApp-এ কথা বলুন',
   whatsappFooterLabel: 'WhatsApp সরাসরি যোগাযোগ',
-  whatsappPrefillMsg: 'আসসালামু আলাইকুম, মল্লিকা ফ্যাশন হাউসের একটি পণ্য সম্পর্কে জানতে চাই।',
+  whatsappPrefillMsg: 'আসসালামু আলাইকুম, মল্লিকা ফ্যাশন হাউস A to Z-এর একটি পণ্য সম্পর্কে জানতে চাই।',
   reviewsEyebrow: 'ক্রেতাদের আস্থা ও মতামত',
   reviewsTitle: 'ভিজিটর সংখ্যা, ক্রেতার রিভিউ ও ফিডব্যাক',
   reviewsSubtitle:
@@ -573,6 +659,80 @@ export const UI_STRINGS_BN: UITranslationKeys = {
   reviewsErrComment: 'অনুগ্রহ করে কমপক্ষে ৩ অক্ষরের রিভিউ বা ফিডব্যাক লিখুন।',
   reviewsErrSubmit: 'এই মুহূর্তে রিভিউ জমা দেওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
   reviewsVerifiedBadge: 'যাচাইকৃত সদস্য',
+  // Marketplace expansion keys
+  navKids: 'বাচ্চাদের',
+  navShops: 'শপসমূহ',
+  navSell: 'বিক্রি করুন',
+  marketplaceDirEyebrow: 'ক্যাটাগরি অনুযায়ী খুঁজুন',
+  marketplaceDirTitle: 'কাপড়ের প্রাধান্য, সাথে সব ধরনের পণ্য',
+  marketplaceDirSubtitle: 'ঐতিহ্যবাহী পোশাক, বাচ্চাদের জামা ও খেলনা, ইলেকট্রনিক্স, ব্যাগ, বিউটি ও গৃহস্থালি পণ্য একই মার্কেটপ্লেসে।',
+  flashDealsTitle: 'ফ্ল্যাশ ডিল ও বিশেষ ছাড়',
+  flashDealsSubtitle: 'পোশাক, বাচ্চাদের পণ্য ও নিত্যপ্রয়োজনীয় জিনিসে সীমিত সময়ের বিশেষ মূল্যছাড়।',
+  kidsSectionEyebrow: 'আলাদা ধাপ · বাচ্চাদের কর্নার',
+  kidsSectionTitle: 'বাচ্চাদের পোশাক, উৎসবের পাঞ্জাবি ও শিক্ষামূলক খেলনা',
+  kidsSectionSubtitle: 'বয়স অনুযায়ী আরামদায়ক সুতি পোশাক ও নিরাপদ শেখার খেলনা বেছে নিন।',
+  kidsAgeAll: 'সব বয়স',
+  shopsSectionEyebrow: 'যাচাইকৃত মাল্টি-ভেন্ডর মার্কেটপ্লেস',
+  shopsSectionTitle: 'ফিচার্ড শপ ও পার্টনার ব্যবসা',
+  shopsSectionSubtitle: 'মল্লিকা অফিসিয়াল ও অনুমোদিত ব্যবসায়ীদের নিজস্ব শপ থেকে কেনাকাটা করুন।',
+  shopOfficialTag: 'অফিসিয়াল শপ',
+  shopVerifiedLabel: 'যাচাইকৃত সেলার',
+  shopFilterLabel: 'নির্বাচিত শপ:',
+  clearShopFilter: 'সব শপ দেখুন',
+  openSellerCenterCta: 'নিজের শপ খুলুন / সেলার সেন্টার',
+  sellerCenterDesc: 'আপনার ব্যবসার পোশাক, বাচ্চাদের পণ্য বা যেকোনো প্রোডাক্ট ডিসপ্লে ও বিক্রি করুন।',
+  soldByPrefix: 'বিক্রেতা:',
+  savePrefix: 'ছাড়',
+  shopItemsSuffix: 'টি পণ্য',
+  visitShopLabel: 'শপ দেখুন',
+  onSaleNow: 'এখনই সেল চলছে',
+  endingIn: 'শেষ হতে বাকি',
+  shopAllProducts: 'সব পণ্য দেখুন',
+  justForYouTitle: 'আপনার জন্য বাছাইকৃত',
+  mallTitle: 'মল্লিকা মল',
+  mallSubtitle: 'অফিসিয়াল ও যাচাইকৃত শপসমূহ',
+  sellOnMarketplace: 'বিক্রি করুন',
+  trackOrder: 'অর্ডার ট্র্যাক',
+  helpSupport: 'সহায়তা কেন্দ্র',
+  searchInStore: 'মল্লিকায় খুঁজুন...',
+  searchBtn: 'খুঁজুন',
+  loadMore: 'আরও পণ্য দেখুন',
+  allCategoriesLabel: 'ক্যাটাগরি',
+  channelFlash: 'ফ্ল্যাশ সেল',
+  channelMall: 'মল্লিকা মল',
+  channelKids: 'বাচ্চাদের জোন',
+  channelFreeDelivery: 'ফ্রি ডেলিভারি',
+  channelVoucher: 'কুইজ ভাউচার',
+  channelSeller: 'শপ খুলুন',
+  offLabel: 'ছাড়',
+  accountLoginLabel: 'লগইন / অ্যাকাউন্ট',
+  megaQuickLinks: 'জনপ্রিয় সাব-ক্যাটাগরি',
+  megaTopProducts: 'সেরা পণ্যসমূহ',
+  bannerSlide1Eyebrow: 'ফ্যাশন মেগা সেল · ২০২৬',
+  bannerSlide1Title: 'ঢাকাই জামদানি, থ্রি-পিস ও উৎসবের পাঞ্জাবি',
+  bannerSlide1Sub: 'যাচাইকৃত তাঁত ও অফিসিয়াল শপ থেকে সর্বোচ্চ ৩০% পর্যন্ত ছাড়।',
+  bannerSlide1Cta: 'ফ্যাশন দেখুন',
+  bannerSlide2Eyebrow: 'আলাদা ধাপ · বাচ্চাদের জোন',
+  bannerSlide2Title: 'বাচ্চাদের পোশাক, ফ্রক ও শিক্ষামূলক খেলনা',
+  bannerSlide2Sub: 'বয়স অনুযায়ী (০–১২ বছর) নরম সুতি কাপড় ও নিরাপদ খেলনা।',
+  bannerSlide2Cta: 'বাচ্চাদের জোন দেখুন',
+  bannerSlide3Eyebrow: 'নিত্যপ্রয়োজনীয় ও গ্যাজেট',
+  bannerSlide3Title: 'ইলেকট্রনিক্স, ব্যাগ, বিউটি ও হোম লিভিং',
+  bannerSlide3Sub: 'একই মার্কেটপ্লেসে সারা বাংলাদেশে ক্যাশ অন ডেলিভারি সুবিধা।',
+  bannerSlide3Cta: 'সব ডিল দেখুন',
+  heroSideTag: 'ক্রেতা ও বিক্রেতা হাব',
+  heroSideTitle: 'আজই বিক্রি শুরু করুন',
+  heroSideBullet1: '১০০% যাচাইকৃত অফিসিয়াল শপ',
+  heroSideBullet2: 'সারা দেশে ক্যাশ অন ডেলিভারি',
+  heroSideBullet3: '৭ দিনের সহজ রিটার্ন ও এক্সচেঞ্জ',
+  heroSideCta: 'ফ্রি শপ খুলুন',
+  heroSideQuizCta: 'কুইজ ভাউচার নিন',
+  footerCustomerCare: 'কাস্টমার কেয়ার',
+  footerAboutMarketplace: 'মল্লিকা মার্কেটপ্লেস',
+  footerPayments: 'পেমেন্ট ও ডেলিভারি',
+  footerCodBadge: 'ক্যাশ অন ডেলিভারি',
+  footerNationwideTag: 'বাংলাদেশের ৬৪ জেলায় দ্রুত হোম ডেলিভারি',
+  footerHelpWhatsApp: 'হোয়াটসঅ্যাপ সাপোর্ট',
 };
 
 export function formatOrderStatus(
@@ -691,7 +851,139 @@ export function resolveLanguageInput(rawInput: string): LanguageOption {
   };
 }
 
-const CACHE_PREFIX = 'mfh_i18n_v2_';
+const CACHE_PREFIX = 'mfh_i18n_v3_';
+const MAX_CONCURRENT_REQUESTS = 2;
+let activeRequests = 0;
+const requestQueue: (() => void)[] = [];
+
+async function runWithConcurrencySlot<T>(task: () => Promise<T>): Promise<T> {
+  if (activeRequests >= MAX_CONCURRENT_REQUESTS) {
+    await new Promise<void>((resolve) => {
+      requestQueue.push(resolve);
+    });
+  }
+  activeRequests++;
+  try {
+    return await task();
+  } finally {
+    activeRequests--;
+    const next = requestQueue.shift();
+    if (next) next();
+  }
+}
+
+function readStoredTranslationCache(cacheKey: string): Record<string, string> | null {
+  const fullKey = `${CACHE_PREFIX}${cacheKey}`;
+  try {
+    const rawLocal = window.localStorage.getItem(fullKey);
+    if (rawLocal) {
+      const parsed = JSON.parse(rawLocal) as Record<string, string>;
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    const rawSession = window.sessionStorage.getItem(fullKey);
+    if (rawSession) {
+      const parsed = JSON.parse(rawSession) as Record<string, string>;
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+function writeStoredTranslationCache(cacheKey: string, data: Record<string, string>): void {
+  const fullKey = `${CACHE_PREFIX}${cacheKey}`;
+  const serialized = JSON.stringify(data);
+  try {
+    window.localStorage.setItem(fullKey, serialized);
+  } catch {
+    // Evict older translation cache entries if localStorage quota is tight
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && (k.startsWith('mfh_i18n_v2_') || k.startsWith(CACHE_PREFIX))) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.slice(0, Math.max(1, Math.ceil(keysToRemove.length / 2))).forEach((k) => {
+        window.localStorage.removeItem(k);
+      });
+      window.localStorage.setItem(fullKey, serialized);
+    } catch {
+      // Ignore quota errors
+    }
+  }
+  try {
+    window.sessionStorage.setItem(fullKey, serialized);
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+async function fetchTranslateChunkWithRetry(
+  targetLanguagePromptName: string,
+  chunkObj: Record<string, string>,
+): Promise<Record<string, string>> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 35_000);
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetLanguage: targetLanguagePromptName,
+          strings: chunkObj,
+        }),
+        signal: controller.signal,
+      });
+
+      window.clearTimeout(timer);
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        const err = new Error(errData.error || 'Translation service unavailable');
+        lastError = err;
+        if (res.status >= 500 && attempt === 0) {
+          await new Promise((r) => window.setTimeout(r, 600));
+          continue;
+        }
+        throw err;
+      }
+
+      const data = (await res.json()) as {
+        translations?: Record<string, string>;
+      };
+      return data.translations && typeof data.translations === 'object'
+        ? data.translations
+        : {};
+    } catch (err) {
+      window.clearTimeout(timer);
+      lastError =
+        err instanceof Error
+          ? err
+          : new Error('Translation request failed');
+      if (attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 600));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+
+  throw lastError || new Error('Translation service unavailable');
+}
 
 export async function translateStringsBatch(
   targetLanguagePromptName: string,
@@ -709,21 +1001,14 @@ export async function translateStringsBatch(
   const cachedMem = MEMORY_CACHE.get(cacheKey);
   if (cachedMem && Object.keys(cachedMem).length > 0) return cachedMem;
 
-  try {
-    const rawStored = window.sessionStorage.getItem(`${CACHE_PREFIX}${cacheKey}`);
-    if (rawStored) {
-      const parsed = JSON.parse(rawStored) as Record<string, string>;
-      if (parsed && Object.keys(parsed).length > 0) {
-        MEMORY_CACHE.set(cacheKey, parsed);
-        return parsed;
-      }
-    }
-  } catch {
-    // Ignore storage quota / privacy errors
+  const cachedStored = readStoredTranslationCache(cacheKey);
+  if (cachedStored) {
+    MEMORY_CACHE.set(cacheKey, cachedStored);
+    return cachedStored;
   }
 
-  // Run balanced 115-key chunks with bounded concurrency (max 3) to avoid API queuing
-  const chunkSize = 115;
+  // Split into 75-key chunks under a shared concurrency-2 queue to prevent API bursts
+  const chunkSize = 75;
   const chunks: Record<string, string>[] = [];
   for (let i = 0; i < entries.length; i += chunkSize) {
     const chunkObj: Record<string, string> = {};
@@ -733,41 +1018,32 @@ export async function translateStringsBatch(
     chunks.push(chunkObj);
   }
 
-  const chunkResults: Record<string, string>[] = new Array(chunks.length);
-  let nextIdx = 0;
-  const workerCount = Math.min(3, chunks.length);
+  let firstChunkError: Error | null = null;
+  let succeededChunks = 0;
 
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (nextIdx < chunks.length) {
-        const currentIdx = nextIdx++;
-        const chunkObj = chunks[currentIdx];
-        const res = await fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            targetLanguage: targetLanguagePromptName,
-            strings: chunkObj,
-          }),
-        });
-
-        if (!res.ok) {
-          const errData = (await res.json().catch(() => ({}))) as {
-            error?: string;
-          };
-          throw new Error(errData.error || 'Translation service unavailable');
+  const chunkResults = await Promise.all(
+    chunks.map((chunkObj) =>
+      runWithConcurrencySlot(async () => {
+        try {
+          const result = await fetchTranslateChunkWithRetry(
+            targetLanguagePromptName,
+            chunkObj,
+          );
+          succeededChunks++;
+          return result;
+        } catch (err) {
+          if (!firstChunkError && err instanceof Error) {
+            firstChunkError = err;
+          }
+          return {};
         }
-
-        const data = (await res.json()) as {
-          translations?: Record<string, string>;
-        };
-        chunkResults[currentIdx] =
-          data.translations && typeof data.translations === 'object'
-            ? data.translations
-            : {};
-      }
-    }),
+      }),
+    ),
   );
+
+  if (succeededChunks === 0 && firstChunkError) {
+    throw firstChunkError;
+  }
 
   const mergedResult: Record<string, string> = {};
   for (const part of chunkResults) {
@@ -777,16 +1053,12 @@ export async function translateStringsBatch(
   }
 
   // Only cache when meaningful translations were returned (never cache empty failures)
-  if (Object.keys(mergedResult).length >= Math.min(entries.length, Math.ceil(entries.length * 0.5))) {
+  if (
+    Object.keys(mergedResult).length >=
+    Math.min(entries.length, Math.ceil(entries.length * 0.5))
+  ) {
     MEMORY_CACHE.set(cacheKey, mergedResult);
-    try {
-      window.sessionStorage.setItem(
-        `${CACHE_PREFIX}${cacheKey}`,
-        JSON.stringify(mergedResult),
-      );
-    } catch {
-      // Ignore storage errors
-    }
+    writeStoredTranslationCache(cacheKey, mergedResult);
   }
 
   return mergedResult;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { PRODUCTS } from './src/data/products.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -39,7 +39,13 @@ const CATEGORY_SLUGS = [
   'saree-threepiece',
   'tshirt-pant',
   'apparel-orna',
+  'kids',
   'bedsheet',
+  'electronics',
+  'accessories',
+  'beauty-care',
+  'home-living',
+  'other',
 ] as const;
 
 interface SeoProductEntry {
@@ -68,16 +74,16 @@ interface SeoSnapshot {
 }
 
 const DEFAULT_SEO_SNAPSHOT: SeoSnapshot = {
-  storeName: 'Mallika Fashion House',
+  storeName: 'Mallika Fashion House A to Z',
   storeAddress: 'House 24, Road 11, Banani, Dhaka-1213',
   storePhone: '+880 1711-004455',
   storeEmail: 'concierge@mallikafashion.com',
   heroImage: '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg',
-  seoTitle: 'Mallika Fashion House – Couture & Heritage Apparel',
+  seoTitle: 'Mallika Fashion House A to Z – Online Marketplace Bangladesh',
   seoDescription:
-    'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, cotton tees, muslin ornas, and cotton bedsheets at Mallika Fashion House.',
+    'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, kids clothing & toys, electronics, beauty, bags, and cotton bedsheets at Mallika Fashion House A to Z.',
   seoKeywords:
-    'Mallika Fashion House, মল্লিকা ফ্যাশন হাউস, Maillka Fashion House, Dhakai Jamdani saree, three piece Bangladesh, Panjabi, muslin orna, cotton bedsheet, boutique Dhaka',
+    'Mallika Fashion House A to Z, Mallika Fashion House, মল্লিকা ফ্যাশন হাউস A to Z, online shopping Bangladesh, Dhakai Jamdani saree, three piece Bangladesh, kids wear, electronics, Panjabi, cotton bedsheet',
   googleSiteVerification: '',
   googleVerificationFile: '',
   products: PRODUCTS.filter((p) => p.published !== false).map((p) => ({
@@ -138,10 +144,13 @@ async function getPublishedSeoSnapshot(): Promise<SeoSnapshot> {
 
   try {
     const [designRes, productsRes] = await Promise.all([
-      fetch(`${baseFirestore}/storeSettings/published`),
+      fetch(`${baseFirestore}/storeSettings/published`, {
+        signal: AbortSignal.timeout(8000),
+      }),
       fetch(`${baseFirestore}:runQuery`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           structuredQuery: {
             from: [{ collectionId: 'products' }],
@@ -217,25 +226,44 @@ async function getPublishedSeoSnapshot(): Promise<SeoSnapshot> {
   return next;
 }
 
+const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
 function resolveBaseUrl(req: express.Request): string {
   const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-  if (configured && /^https?:\/\//i.test(configured)) {
-    return configured;
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return `${parsed.protocol}//${parsed.host}`;
+      }
+    } catch {
+      // Fall through to validated request host
+    }
   }
   const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
     .split(',')[0]
-    .trim();
-  const proto = forwardedProto || req.protocol || 'https';
-  const host = String(req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000')
+    .trim()
+    .toLowerCase();
+  const proto =
+    forwardedProto === 'http' || forwardedProto === 'https'
+      ? forwardedProto
+      : req.protocol === 'http'
+        ? 'http'
+        : 'https';
+  const rawHost = String(
+    req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000',
+  )
     .split(',')[0]
     .trim();
-  return `${proto}://${host}`;
+  const safeHost = SAFE_HOST_RE.test(rawHost) ? rawHost : 'localhost:3000';
+  return `${proto}://${safeHost}`;
 }
 
 function escapeHtmlAttr(val: string): string {
   return val
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
@@ -250,9 +278,21 @@ function escapeXml(val: string): string {
 }
 
 function toAbsoluteUrl(baseUrl: string, maybeRelative: string): string {
-  if (!maybeRelative) return `${baseUrl}/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg`;
-  if (/^https?:\/\//i.test(maybeRelative)) return maybeRelative;
-  return `${baseUrl}${maybeRelative.startsWith('/') ? '' : '/'}${maybeRelative}`;
+  const fallback = `${baseUrl}/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg`;
+  const val = (maybeRelative || '').trim();
+  if (!val) return fallback;
+  if (/^\/(?!\/)[^\s<>"]*$/.test(val)) {
+    return `${baseUrl}${val}`;
+  }
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
 }
 
 function injectSeoIntoHtml(
@@ -293,7 +333,12 @@ function injectSeoIntoHtml(
       {
         '@type': 'ClothingStore',
         name: snapshot.storeName,
-        alternateName: ['মল্লিকা ফ্যাশন হাউস', 'Maillka Fashion House', 'Mallika Fashion House'],
+        alternateName: [
+          'Mallika Fashion House A to Z',
+          'মল্লিকা ফ্যাশন হাউস A to Z',
+          'Mallika Fashion House',
+          'মল্লিকা ফ্যাশন হাউস',
+        ],
         url: baseUrl,
         logo: toAbsoluteUrl(baseUrl, '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg'),
         image: imageUrl,
@@ -311,7 +356,11 @@ function injectSeoIntoHtml(
       {
         '@type': 'WebSite',
         name: snapshot.storeName,
-        alternateName: ['মল্লিকা ফ্যাশন হাউস', 'Maillka Fashion House'],
+        alternateName: [
+          'Mallika Fashion House A to Z',
+          'মল্লিকা ফ্যাশন হাউস A to Z',
+          'Mallika Fashion House',
+        ],
         url: baseUrl,
         potentialAction: {
           '@type': 'SearchAction',
@@ -376,7 +425,7 @@ function injectSeoIntoHtml(
     .replace(/<meta\s+[^>]*property=["']og:(?:type|url|site_name|title|description|image)["'][^>]*>/gi, '')
     .replace(/<link\s+[^>]*rel=["']canonical["'][^>]*>/gi, '');
 
-  return cleaned.replace(/<\/head>/i, `    ${headTags}\n  </head>`);
+  return cleaned.replace(/<\/head>/i, () => `    ${headTags}\n  </head>`);
 }
 
 async function verifyAdminIdToken(
@@ -403,6 +452,7 @@ async function verifyAdminIdToken(
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({ idToken }),
       },
     );
@@ -434,6 +484,7 @@ async function verifyAdminIdToken(
       const adminEmailUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId)}/databases/${encodeURIComponent(FIREBASE_CONFIG.firestoreDatabaseId)}/documents/adminEmails/${encodeURIComponent(normalizedEmail)}`;
       const adminEmailRes = await fetch(adminEmailUrl, {
         headers: { Authorization: `Bearer ${idToken}` },
+        signal: AbortSignal.timeout(8000),
       });
       if (adminEmailRes.ok) {
         return { ok: true, uid: user.localId, email: normalizedEmail, isMainOwner: false };
@@ -444,6 +495,7 @@ async function verifyAdminIdToken(
     const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId)}/databases/${encodeURIComponent(FIREBASE_CONFIG.firestoreDatabaseId)}/documents/admins/${encodeURIComponent(user.localId)}`;
     const adminCheckRes = await fetch(adminDocUrl, {
       headers: { Authorization: `Bearer ${idToken}` },
+      signal: AbortSignal.timeout(8000),
     });
     if (adminCheckRes.ok) {
       return { ok: true, uid: user.localId, email: normalizedEmail, isMainOwner: false };
@@ -452,6 +504,58 @@ async function verifyAdminIdToken(
     return { ok: false, error: 'এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই।' };
   } catch {
     return { ok: false, error: 'অ্যাডমিন যাচাইকরণে সমস্যা হয়েছে।' };
+  }
+}
+
+async function verifyAdminOrSellerIdToken(
+  authHeader: string | undefined,
+): Promise<{ ok: true; uid: string; role: 'admin' | 'seller' } | { ok: false; error: string }> {
+  const adminCheck = await verifyAdminIdToken(authHeader);
+  if (adminCheck.ok) {
+    return { ok: true, uid: adminCheck.uid, role: 'admin' };
+  }
+  if (!authHeader || !authHeader.startsWith('Bearer ') || !FIREBASE_CONFIG?.apiKey) {
+    return { ok: false, error: 'অ্যাডমিন বা অনুমোদিত সেলার লগইন প্রয়োজন।' };
+  }
+  const idToken = authHeader.slice('Bearer '.length).trim();
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ idToken }),
+      },
+    );
+    if (!lookupRes.ok) {
+      return { ok: false, error: 'লগইন সেশন যাচাই করা যায়নি।' };
+    }
+    const lookupData = (await lookupRes.json()) as {
+      users?: { localId?: string; emailVerified?: boolean }[];
+    };
+    const user = lookupData.users?.[0];
+    if (!user?.localId || !user.emailVerified) {
+      return { ok: false, error: 'যাচাইকৃত ইমেইলসহ লগইন প্রয়োজন।' };
+    }
+    const sellerDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId)}/databases/${encodeURIComponent(FIREBASE_CONFIG.firestoreDatabaseId)}/documents/sellers/${encodeURIComponent(user.localId)}`;
+    const sellerRes = await fetch(sellerDocUrl, {
+      headers: { Authorization: `Bearer ${idToken}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!sellerRes.ok) {
+      return { ok: false, error: 'ছবি আপলোডের জন্য অনুমোদিত সেলার বা অ্যাডমিন অ্যাকাউন্ট প্রয়োজন।' };
+    }
+    const sellerDoc = (await sellerRes.json()) as {
+      fields?: Record<string, { stringValue?: string }>;
+    };
+    const status = sellerDoc.fields?.status?.stringValue;
+    if (status === 'approved') {
+      return { ok: true, uid: user.localId, role: 'seller' };
+    }
+    return { ok: false, error: 'আপনার শপটি এখনো অ্যাডমিন কর্তৃক অনুমোদিত হয়নি।' };
+  } catch {
+    return { ok: false, error: 'সেলার যাচাইকরণে সমস্যা হয়েছে।' };
   }
 }
 
@@ -495,16 +599,118 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function extractJsonObject(raw: string): string {
+  const trimmed = raw.trim();
+  const fencedMatch = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
+  if (candidate.startsWith('{') && candidate.endsWith('}')) {
+    return candidate;
+  }
+  const firstBrace = candidate.indexOf('{');
+  const lastBrace = candidate.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return candidate.slice(firstBrace, lastBrace + 1);
+  }
+  return '{}';
+}
+
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+
+  return (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
+    const now = Date.now();
+    // Periodically prune stale buckets to prevent unbounded memory growth
+    if (hits.size > 5000) {
+      for (const [k, v] of hits.entries()) {
+        if (v.resetAt <= now) hits.delete(k);
+      }
+    }
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const current = hits.get(key);
+    if (!current || current.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      next();
+      return;
+    }
+    if (current.count >= maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: 'অতিরিক্ত অনুরোধ পাঠানো হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+      });
+      return;
+    }
+    current.count += 1;
+    next();
+  };
+}
+
+const aiRateLimiter = createRateLimiter(25, 60_000);
+const uploadRateLimiter = createRateLimiter(20, 60_000);
+const orderRateLimiter = createRateLimiter(15, 60_000);
+const adminCheckRateLimiter = createRateLimiter(40, 60_000);
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '5mb' }));
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
 
-  // Serve uploaded product pictures securely
+  // Baseline browser security headers (iframe-compatible for preview environments)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    next();
+  });
+
+  // Never cache dynamic API responses
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  // Compact JSON limit globally; image upload uses its own auth-gated parser
+  const defaultJsonParser = express.json({ limit: '256kb' });
+  const uploadJsonParser = express.json({ limit: '4mb' });
+  app.use((req, res, next) => {
+    if (req.path === '/api/upload-image') {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
+
+  // Serve uploaded product pictures securely inside a sandbox CSP
   app.use(
     '/uploads',
     express.static(UPLOADS_DIR, {
+      dotfiles: 'ignore',
       setHeaders: (res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       },
     }),
@@ -514,7 +720,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/seo/refresh-cache', async (req, res) => {
+  app.post('/api/seo/refresh-cache', adminCheckRateLimiter, async (req, res) => {
     const authCheck = await verifyAdminIdToken(req.headers.authorization);
     if (!authCheck.ok) {
       res.status(403).json({ error: authCheck.error });
@@ -598,7 +804,7 @@ async function startServer() {
     next();
   });
 
-  app.post('/api/admin/verify', async (req, res) => {
+  app.post('/api/admin/verify', adminCheckRateLimiter, async (req, res) => {
     const authCheck = await verifyAdminIdToken(req.headers.authorization);
     if (!authCheck.ok) {
       res.json({ isAdmin: false });
@@ -611,14 +817,16 @@ async function startServer() {
     });
   });
 
-  app.post('/api/translate', async (req, res) => {
+  app.post('/api/translate', aiRateLimiter, async (req, res) => {
     try {
       const { targetLanguage, strings } = req.body as {
-        targetLanguage?: string;
-        strings?: Record<string, string>;
+        targetLanguage?: unknown;
+        strings?: unknown;
       };
 
-      const cleanLang = typeof targetLanguage === 'string' ? targetLanguage.trim().slice(0, 60) : '';
+      const rawLang =
+        typeof targetLanguage === 'string' ? targetLanguage.trim().slice(0, 60) : '';
+      const cleanLang = rawLang.replace(/[^a-zA-Z0-9\s()\-.,]/g, '').trim();
       if (!cleanLang) {
         res.status(400).json({ error: 'Target language is required.' });
         return;
@@ -677,46 +885,48 @@ async function startServer() {
       let responseText = '{}';
       let lastError: unknown = null;
       const modelsToTry = [
-        'gemini-3.5-flash-lite',
-        'gemini-4-hydrogen',
-        'gemini-3.5-flash-lite',
+        { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' as const },
+        { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' as const },
+        { model: 'gemini-4-hydrogen', thinkingLevel: 'low' as const },
       ] as const;
 
       for (let attempt = 0; attempt < modelsToTry.length; attempt++) {
-        const modelName = modelsToTry[attempt];
-        const thinkingLevel =
-          modelName === 'gemini-3.5-flash-lite'
-            ? ThinkingLevel.MINIMAL
-            : ThinkingLevel.LOW;
+        const { model: modelName, thinkingLevel } = modelsToTry[attempt];
         try {
-          const response = await ai.models.generateContent({
-            model: modelName,
-            contents: `Translate each item's "s" text into ${cleanLang} for a luxury fashion boutique storefront. Preserve the exact numeric "i" index for every item, keep numbers/currency symbols appropriate, and return all ${compactInput.length} items.\n\nInput:\n${JSON.stringify(compactInput)}`,
-            config: {
-              thinkingConfig: { thinkingLevel },
-              systemInstruction:
-                'You are an expert luxury fashion copy translator. Translate every provided item accurately into the requested target language while returning matching index numbers.',
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  items: {
-                    type: Type.ARRAY,
+          const interaction = await withTimeout(
+            ai.interactions.create({
+              model: modelName,
+              input: `Translate each item's "s" text into ${cleanLang} for a luxury fashion boutique storefront. Preserve the exact numeric "i" index for every item, keep numbers and currency symbols appropriate, and return all ${compactInput.length} items.\n\nInput:\n${JSON.stringify(compactInput)}`,
+              system_instruction:
+                'You are an expert luxury fashion copy translator. Translate every provided item accurately into the requested target language while returning matching index numbers in strict JSON.',
+              generation_config: { thinking_level: thinkingLevel },
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: {
+                  type: 'object',
+                  properties: {
                     items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        i: { type: Type.INTEGER },
-                        t: { type: Type.STRING },
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          i: { type: 'integer' },
+                          t: { type: 'string' },
+                        },
+                        required: ['i', 't'],
                       },
-                      required: ['i', 't'],
                     },
                   },
+                  required: ['items'],
                 },
-                required: ['items'],
               },
-            },
-          });
-          responseText = (response.text ?? '{}').trim();
+              store: false,
+            }),
+            25_000,
+            `Translate(${modelName})`,
+          );
+          responseText = (interaction.output_text ?? '{}').trim();
           lastError = null;
           break;
         } catch (err) {
@@ -724,7 +934,7 @@ async function startServer() {
           if (attempt === modelsToTry.length - 1) {
             throw err;
           }
-          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
         }
       }
 
@@ -732,8 +942,7 @@ async function startServer() {
         throw lastError;
       }
 
-      const rawText = responseText;
-      const parsed = JSON.parse(rawText) as {
+      const parsed = JSON.parse(extractJsonObject(responseText)) as {
         items?: { i?: number; t?: string }[];
       };
 
@@ -767,7 +976,8 @@ async function startServer() {
       const isBusy =
         rawMessage.includes('503') ||
         rawMessage.includes('UNAVAILABLE') ||
-        rawMessage.includes('429');
+        rawMessage.includes('429') ||
+        rawMessage.includes('timed out');
       res.status(isBusy ? 503 : 500).json({
         error: isBusy
           ? 'অনুবাদ সার্ভার সাময়িকভাবে ব্যস্ত রয়েছে, অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।'
@@ -776,12 +986,20 @@ async function startServer() {
     }
   });
 
-  app.post('/api/upload-image', async (req, res) => {
-    const authCheck = await verifyAdminIdToken(req.headers.authorization);
-    if (!authCheck.ok) {
-      res.status(403).json({ error: authCheck.error });
-      return;
-    }
+  app.post(
+    '/api/upload-image',
+    uploadRateLimiter,
+    async (req, res, next) => {
+      // Authenticate caller BEFORE parsing the larger 4MB image JSON payload
+      const authCheck = await verifyAdminOrSellerIdToken(req.headers.authorization);
+      if (!authCheck.ok) {
+        res.status(403).json({ error: authCheck.error });
+        return;
+      }
+      next();
+    },
+    uploadJsonParser,
+    async (req, res) => {
 
     const { dataUrl } = req.body as { dataUrl?: string };
     if (!dataUrl || typeof dataUrl !== 'string') {
@@ -822,15 +1040,16 @@ async function startServer() {
 
     await fs.promises.writeFile(resolvedPath, buffer);
     res.status(201).json({ url: `/uploads/${filename}` });
-  });
+    },
+  );
 
-  app.post('/api/style-advice', async (req, res) => {
+  app.post('/api/style-advice', aiRateLimiter, async (req, res) => {
     try {
       const { occasion, budget, preference, catalog, languageName } = req.body as {
-        occasion?: string;
-        budget?: string;
-        preference?: string;
-        languageName?: string;
+        occasion?: unknown;
+        budget?: unknown;
+        preference?: unknown;
+        languageName?: unknown;
         catalog?: {
           id: string;
           name: string;
@@ -843,12 +1062,19 @@ async function startServer() {
         }[];
       };
 
-      const targetLang =
-        typeof languageName === 'string' && languageName.trim()
-          ? languageName.trim().slice(0, 60)
-          : 'Bengali';
+      const safeOccasion =
+        typeof occasion === 'string' ? occasion.trim().slice(0, 240) : '';
+      const safeBudget =
+        typeof budget === 'string' ? budget.trim().slice(0, 100) : '';
+      const safePreference =
+        typeof preference === 'string' ? preference.trim().slice(0, 400) : '';
 
-      if (!occasion?.trim() && !preference?.trim()) {
+      const rawTargetLang =
+        typeof languageName === 'string' ? languageName.trim().slice(0, 60) : '';
+      const targetLang =
+        rawTargetLang.replace(/[^a-zA-Z0-9\s()\-.,]/g, '').trim() || 'Bengali';
+
+      if (!safeOccasion && !safePreference) {
         res.status(400).json({
           error: 'অনুগ্রহ করে অন্তত উপলক্ষ বা পছন্দের বিবরণ লিখুন।',
         });
@@ -891,19 +1117,18 @@ async function startServer() {
 
       const userQuery = `
 Customer request (Reply strictly in ${targetLang}):
-- Occasion: ${occasion?.trim() || 'Not specified'}
-- Budget: ${budget?.trim() || 'Flexible'}
-- Preferences: ${preference?.trim() || 'Not specified'}
+- Occasion: ${safeOccasion || 'Not specified'}
+- Budget: ${safeBudget || 'Flexible'}
+- Preferences: ${safePreference || 'Not specified'}
 
-Current "মল্লিকা ফ্যাশন হাউস" catalog:
+Current "Mallika Fashion House A to Z" (মল্লিকা ফ্যাশন হাউস A to Z) catalog:
 ${JSON.stringify(catalogSummary, null, 2)}
 `;
 
       const advisorModelsToTry = [
-        { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
-        { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-        { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
-        { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+        { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' as const },
+        { model: 'gemini-4-hydrogen', thinkingLevel: 'low' as const },
+        { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' as const },
       ] as const;
 
       let rawText = '{}';
@@ -912,53 +1137,55 @@ ${JSON.stringify(catalogSummary, null, 2)}
       for (let attempt = 0; attempt < advisorModelsToTry.length; attempt++) {
         const { model, thinkingLevel } = advisorModelsToTry[attempt];
         try {
-          const response = await ai.models.generateContent({
-            model,
-            contents: userQuery,
-            config: {
-              thinkingConfig: { thinkingLevel },
-              systemInstruction:
-                `You are a refined, experienced luxury fashion & wardrobe stylist for "মল্লিকা ফ্যাশন হাউস" (Mallika Fashion House). Select 2 to 3 best-matching products strictly from the provided catalog (productId must match an exact catalog id). Write your entire response naturally and fluently in ${targetLang}, including realistic color, fabric, and pairing tips.`,
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  summary: {
-                    type: Type.STRING,
-                    description:
-                      `2-3 sentence overall style advice tailored to the customer's occasion and budget in ${targetLang}.`,
-                  },
-                  stylingTips: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                    description:
-                      `3 concise, practical outfit and styling tips in ${targetLang}.`,
-                  },
-                  recommendations: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        productId: {
-                          type: Type.STRING,
-                          description: 'Exact catalog product id.',
-                        },
-                        reason: {
-                          type: Type.STRING,
-                          description:
-                            `1-2 sentence explanation of why this item fits the occasion and budget in ${targetLang}.`,
-                        },
-                      },
-                      required: ['productId', 'reason'],
+          const interaction = await withTimeout(
+            ai.interactions.create({
+              model,
+              input: userQuery,
+              system_instruction: `You are a refined, experienced fashion & marketplace stylist for "Mallika Fashion House A to Z" (মল্লিকা ফ্যাশন হাউস A to Z). Select 2 to 3 best-matching products strictly from the provided catalog (productId must match an exact catalog id). Write your entire response naturally and fluently in ${targetLang}, including realistic color, fabric, and pairing tips.`,
+              generation_config: { thinking_level: thinkingLevel },
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    summary: {
+                      type: 'string',
+                      description: `2-3 sentence overall style advice tailored to the customer's occasion and budget in ${targetLang}.`,
                     },
-                    description: '2 to 3 recommended products.',
+                    stylingTips: {
+                      type: 'array',
+                      items: { type: 'string' },
+                      description: `3 concise, practical outfit and styling tips in ${targetLang}.`,
+                    },
+                    recommendations: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          productId: {
+                            type: 'string',
+                            description: 'Exact catalog product id.',
+                          },
+                          reason: {
+                            type: 'string',
+                            description: `1-2 sentence explanation of why this item fits the occasion and budget in ${targetLang}.`,
+                          },
+                        },
+                        required: ['productId', 'reason'],
+                      },
+                      description: '2 to 3 recommended products.',
+                    },
                   },
+                  required: ['summary', 'stylingTips', 'recommendations'],
                 },
-                required: ['summary', 'stylingTips', 'recommendations'],
               },
-            },
-          });
-          rawText = (response.text ?? '{}').trim();
+              store: false,
+            }),
+            25_000,
+            `StyleAdvice(${model})`,
+          );
+          rawText = (interaction.output_text ?? '{}').trim();
           lastAdvisorError = null;
           break;
         } catch (err) {
@@ -966,7 +1193,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
           if (attempt === advisorModelsToTry.length - 1) {
             throw err;
           }
-          await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
         }
       }
 
@@ -974,7 +1201,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
         throw lastAdvisorError;
       }
 
-      const parsed = JSON.parse(rawText);
+      const parsed = JSON.parse(extractJsonObject(rawText));
 
       const validIds = new Set(catalogSummary.map((p) => p.id));
       const cleanRecommendations = Array.isArray(parsed.recommendations)
@@ -995,7 +1222,8 @@ ${JSON.stringify(catalogSummary, null, 2)}
       const isBusy =
         rawMessage.includes('503') ||
         rawMessage.includes('UNAVAILABLE') ||
-        rawMessage.includes('429');
+        rawMessage.includes('429') ||
+        rawMessage.includes('timed out');
       res.status(isBusy ? 503 : 500).json({
         error: isBusy
           ? 'এআই পরামর্শক সার্ভার এই মুহূর্তে অতিরিক্ত ব্যস্ত রয়েছে, অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।'
@@ -1004,7 +1232,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
     }
   });
 
-  app.post('/api/orders', (req, res) => {
+  app.post('/api/orders', orderRateLimiter, (req, res) => {
     const {
       customerName,
       phone,
@@ -1013,28 +1241,38 @@ ${JSON.stringify(catalogSummary, null, 2)}
       deliveryNote,
       items,
     } = req.body as {
-      customerName?: string;
-      phone?: string;
-      area?: 'dhaka' | 'outside';
-      address?: string;
-      deliveryNote?: string;
+      customerName?: unknown;
+      phone?: unknown;
+      area?: unknown;
+      address?: unknown;
+      deliveryNote?: unknown;
       items?: {
-        productId: string;
-        size: string;
-        colorName: string;
-        quantity: number;
+        productId?: unknown;
+        size?: unknown;
+        colorName?: unknown;
+        quantity?: unknown;
       }[];
     };
 
-    if (!customerName?.trim() || !phone?.trim() || !address?.trim()) {
+    const safeName =
+      typeof customerName === 'string' ? customerName.trim().slice(0, 100) : '';
+    const safePhone =
+      typeof phone === 'string' ? phone.trim().slice(0, 24) : '';
+    const safeAddress =
+      typeof address === 'string' ? address.trim().slice(0, 300) : '';
+    const safeNote =
+      typeof deliveryNote === 'string' ? deliveryNote.trim().slice(0, 240) : '';
+    const safeArea: 'dhaka' | 'outside' = area === 'outside' ? 'outside' : 'dhaka';
+
+    if (safeName.length < 2 || safePhone.length < 6 || safeAddress.length < 4) {
       res.status(400).json({
         error: 'ক্রেতার নাম, ফোন নম্বর এবং সম্পূর্ণ ঠিকানা আবশ্যক।',
       });
       return;
     }
 
-    if (!Array.isArray(items) || items.length === 0) {
-      res.status(400).json({ error: 'কার্টে কোনো পণ্য নেই।' });
+    if (!Array.isArray(items) || items.length === 0 || items.length > 25) {
+      res.status(400).json({ error: 'কার্টে সঠিক সংখ্যক পণ্য নেই (১ থেকে ২৫)।' });
       return;
     }
 
@@ -1043,19 +1281,31 @@ ${JSON.stringify(catalogSummary, null, 2)}
     let subtotal = 0;
 
     for (const item of items) {
+      if (!item || typeof item.productId !== 'string') {
+        res.status(400).json({ error: 'অকার্যকর পণ্য পাওয়া গেছে।' });
+        return;
+      }
       const product = productMap.get(item.productId);
       const qty = Math.max(1, Math.min(50, Math.floor(Number(item.quantity) || 1)));
       if (!product) {
         res.status(400).json({ error: 'অকার্যকর পণ্য পাওয়া গেছে।' });
         return;
       }
+      const safeSize =
+        typeof item.size === 'string' && item.size.trim()
+          ? item.size.trim().slice(0, 50)
+          : product.sizes[0];
+      const safeColor =
+        typeof item.colorName === 'string' && item.colorName.trim()
+          ? item.colorName.trim().slice(0, 40)
+          : product.colors[0].name;
       const lineTotal = product.price * qty;
       subtotal += lineTotal;
       verifiedItems.push({
         productId: product.id,
         name: product.name,
-        size: item.size || product.sizes[0],
-        colorName: item.colorName || product.colors[0].name,
+        size: safeSize,
+        colorName: safeColor,
         quantity: qty,
         unitPrice: product.price,
         lineTotal,
@@ -1063,22 +1313,22 @@ ${JSON.stringify(catalogSummary, null, 2)}
     }
 
     const freeDeliveryThreshold = 2500;
-    const baseDeliveryFee = area === 'outside' ? 130 : 70;
+    const baseDeliveryFee = safeArea === 'outside' ? 130 : 70;
     const deliveryFee = subtotal >= freeDeliveryThreshold ? 0 : baseDeliveryFee;
     const total = subtotal + deliveryFee;
 
-    const orderNum = Math.floor(1000 + Math.random() * 9000);
+    const orderNum = crypto.randomInt(1000, 10000);
     const confirmation = {
       orderId: `MFH-${orderNum}`,
       createdAt: new Date().toLocaleString('bn-BD', {
         dateStyle: 'medium',
         timeStyle: 'short',
       }),
-      customerName: customerName.trim(),
-      phone: phone.trim(),
-      areaLabel: area === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে',
-      address: address.trim(),
-      deliveryNote: deliveryNote?.trim() || '',
+      customerName: safeName,
+      phone: safePhone,
+      areaLabel: safeArea === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে',
+      address: safeAddress,
+      deliveryNote: safeNote,
       paymentMethod: 'ক্যাশ অন ডেলিভারি',
       subtotal,
       deliveryFee,
@@ -1141,7 +1391,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`মল্লিকা ফ্যাশন হাউস (Mallika Fashion House) server listening on http://0.0.0.0:${PORT}`);
+    console.log(`মল্লিকা ফ্যাশন হাউস A to Z (Mallika Fashion House A to Z) server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

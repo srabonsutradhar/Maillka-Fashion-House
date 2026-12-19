@@ -6,8 +6,14 @@ function compressImageToDataUrl(
   quality = 0.85,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) {
-      reject(new Error('অনুগ্রহ করে একটি ছবির ফাইল নির্বাচন করুন।'));
+    const ALLOWED_IMAGE_TYPES = new Set([
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+    ]);
+    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+      reject(new Error('শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।'));
       return;
     }
     if (file.size > 20 * 1024 * 1024) {

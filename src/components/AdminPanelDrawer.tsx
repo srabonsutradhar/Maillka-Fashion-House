@@ -22,6 +22,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  Store,
   X,
 } from 'lucide-react';
 import { DEFAULT_DESIGN_SETTINGS } from '../data/products';
@@ -34,6 +35,7 @@ import type {
   Product,
   PurchaseEntry,
   QuizAdminItem,
+  SellerProfile,
   StoreDesignSettings,
   StoredOrder,
 } from '../types/store';
@@ -50,6 +52,7 @@ import { AdminOrdersTab } from './admin/AdminOrdersTab';
 import { AdminProductsTab } from './admin/AdminProductsTab';
 import { AdminQuizzesTab } from './admin/AdminQuizzesTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import { AdminSellersTab } from './admin/AdminSellersTab';
 import { AdminSeoTab } from './admin/AdminSeoTab';
 import { AdminThemeTab } from './admin/AdminThemeTab';
 
@@ -66,6 +69,7 @@ interface AdminPanelDrawerProps {
   orders: StoredOrder[];
   purchaseEntries: PurchaseEntry[];
   reviews: CustomerReview[];
+  sellers: SellerProfile[];
   visitorCount: number;
   quizzes: QuizAdminItem[];
   onPreviewDesign: (preview: StoreDesignSettings | null) => void;
@@ -74,6 +78,7 @@ interface AdminPanelDrawerProps {
 
 type AdminSection =
   | 'products'
+  | 'sellers'
   | 'orders'
   | 'cash-memo'
   | 'monthly-report'
@@ -111,6 +116,7 @@ export function AdminPanelDrawer({
   orders,
   purchaseEntries,
   reviews,
+  sellers,
   visitorCount,
   quizzes,
   onPreviewDesign,
@@ -214,6 +220,12 @@ export function AdminPanelDrawer({
             badge: products.length.toLocaleString('bn-BD'),
           },
           {
+            key: 'sellers',
+            label: 'সেলার ও শপ অনুমোদন',
+            icon: Store,
+            badge: sellers.length.toLocaleString('bn-BD'),
+          },
+          {
             key: 'orders',
             label: 'অর্ডার ও পরিসংখ্যান',
             icon: Package,
@@ -256,7 +268,7 @@ export function AdminPanelDrawer({
         ],
       },
     ],
-    [products.length, orders.length, reviews.length, quizzes.length, adminEmails, mainOwnerEmail],
+    [products.length, sellers.length, orders.length, reviews.length, quizzes.length, adminEmails, mainOwnerEmail],
   );
 
   const flatItems = useMemo(
@@ -786,6 +798,15 @@ export function AdminPanelDrawer({
                           setUploadingTarget={setUploadingTarget}
                           editingProduct={editingProduct}
                           setEditingProduct={setEditingProduct}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'sellers' && (
+                        <AdminSellersTab
+                          sellers={sellers}
+                          products={products}
                           onSuccess={showSuccess}
                           onError={showError}
                         />

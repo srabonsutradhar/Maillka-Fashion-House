@@ -46,7 +46,7 @@ export function AdminContactTab({
               maxLength={80}
               value={designForm.storeName}
               onChange={(e) => onDesignChange({ storeName: e.target.value })}
-              placeholder="যেমন: Mallika Fashion House"
+              placeholder="যেমন: Mallika Fashion House A to Z"
               className="w-full px-4 py-3 text-base text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
@@ -129,7 +129,7 @@ export function AdminContactTab({
           <div>
             <p className="text-xs text-[#A89E91] mb-1">দোকানের নাম</p>
             <h4 className="text-2xl font-bold text-white leading-snug">
-              {designForm.storeName || 'Mallika Fashion House'}
+              {designForm.storeName || 'Mallika Fashion House A to Z'}
             </h4>
           </div>
 

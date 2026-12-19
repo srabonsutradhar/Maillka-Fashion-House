@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Shirt } from 'lucide-react';
+import { sanitizeSafeImageUrl } from '../lib/urlSafety';
 
 interface ResilientImageProps {
   src: string;
@@ -9,12 +10,13 @@ interface ResilientImageProps {
 
 export function ResilientImage({ src, alt, className = '' }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);
+  const safeSrc = sanitizeSafeImageUrl(src);
 
   useEffect(() => {
     setHasError(false);
-  }, [src]);
+  }, [safeSrc]);
 
-  if (hasError || !src) {
+  if (hasError || !safeSrc) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-[#F2F0EC] text-[#57534E] p-4 text-center ${className}`}
@@ -29,7 +31,7 @@ export function ResilientImage({ src, alt, className = '' }: ResilientImageProps
 
   return (
     <img
-      src={src}
+      src={safeSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}

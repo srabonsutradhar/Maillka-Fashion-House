@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-canvas: #F3ECE1;
-  --color-surface: #FAF5EC;
-  --color-surface-muted: #E7DCC8;
-  --color-ink: #1C1917;
-  --color-ink-muted: #57534E;
-  --color-border-hairline: #DED3C1;
-  --color-accent: #7A1C32;
-  --color-accent-hover: #5E1425;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-canvas: #F5F5F5;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EFF0F5;
+  --color-ink: #212121;
+  --color-ink-muted: #757575;
+  --color-border-hairline: #E5E7EB;
+  --color-accent: #F85606;
+  --color-accent-hover: #E04A00;
 }
 
 @layer base {

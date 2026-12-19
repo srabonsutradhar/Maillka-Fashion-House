@@ -193,7 +193,7 @@ export function AdminSeoTab({
               maxLength={90}
               value={seoTitle}
               onChange={(e) => onDesignChange({ seoTitle: e.target.value })}
-              placeholder="Mallika Fashion House – Couture & Heritage Apparel"
+              placeholder="Mallika Fashion House A to Z – Online Marketplace Bangladesh"
               className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
@@ -239,7 +239,7 @@ export function AdminSeoTab({
               maxLength={300}
               value={seoKeywords}
               onChange={(e) => onDesignChange({ seoKeywords: e.target.value })}
-              placeholder="Mallika Fashion House, মল্লিকা ফ্যাশন হাউস, Maillka Fashion House, Jamdani..."
+              placeholder="Mallika Fashion House A to Z, মল্লিকা ফ্যাশন হাউস A to Z, Jamdani..."
               className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
             />
           </div>

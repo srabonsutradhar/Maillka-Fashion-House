@@ -206,6 +206,8 @@ export function CartDrawer({
             quantity: item.quantity,
             unitPrice: resolved.product.price,
             unitCost: resolved.product.costPrice,
+            sellerId: resolved.product.sellerId,
+            sellerName: resolved.product.sellerName,
           };
         }),
         {
@@ -301,7 +303,7 @@ export function CartDrawer({
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                 )}
-                <BrandLogo size="xs" alt="Mallika Fashion House" />
+                <BrandLogo size="xs" alt="Mallika Fashion House A to Z" />
                 <h2 className="font-display text-lg font-bold">
                   {step === 'cart' && t.cartTitle}
                   {step === 'checkout' && t.checkoutTitle}
@@ -832,7 +834,7 @@ export function CartDrawer({
                         </p>
                       </div>
                     </div>
-                    <BrandLogo size="sm" alt="Mallika Fashion House" />
+                    <BrandLogo size="sm" alt="Mallika Fashion House A to Z" />
                   </div>
 
                   <div

@@ -7,7 +7,7 @@ import type {
 export const HERO_IMAGE = '/src/assets/images/hero_mallika_editorial_1795259357572.jpg';
 
 export const DEFAULT_DESIGN_SETTINGS: StoreDesignSettings = {
-  storeName: 'Mallika Fashion House',
+  storeName: 'Mallika Fashion House A to Z',
   storeAddress: 'House 24, Road 11, Banani, Dhaka-1213',
   storePhone: '+880 1711-004455 (10:00 AM – 9:00 PM)',
   storeEmail: 'concierge@mallikafashion.com',
@@ -17,33 +17,33 @@ export const DEFAULT_DESIGN_SETTINGS: StoreDesignSettings = {
   heroSubtitle:
     'Hand-loomed Dhakai Jamdani sarees, artisan-embroidered three-piece sets, breathable organic cotton tees, tailored Panjabis, muslin ornas, and combed cotton bedsheets—crafted with quiet precision.',
   heroImage: HERO_IMAGE,
-  accentColor: '#7A1C32',
-  canvasColor: '#F3ECE1',
-  surfaceColor: '#E7DCC8',
+  accentColor: '#F85606',
+  canvasColor: '#F5F5F5',
+  surfaceColor: '#FFFFFF',
   cardRadius: 'balanced',
-  gridColumns: 3,
-  cardImageRatio: '4:3',
+  gridColumns: 4,
+  cardImageRatio: '1:1',
   bannerEnabled: true,
   bannerMessages: [
-    'Mallika Fashion House · New Heritage Jamdani & Festive Couture Edit Live Now',
-    'Complimentary Nationwide Home Delivery on All Orders Over ৳ 2,500',
-    '100% Authentic Handloom, Muslin & Combed Cotton · 7-Day Easy Exchange',
+    'Mallika Marketplace · Mega Fashion, Kids & Electronics Edit Live Now',
+    'Free Nationwide Home Delivery on Orders Over ৳ 2,500',
+    '100% Authentic Verified Sellers · 7-Day Easy Return & Exchange',
   ],
   bannerSpeed: 'normal',
   runwayEnabled: true,
   runwayMessages: [
     'Dhakai Jamdani Loom',
     '84-Count Pure Muslin',
-    'Artisan Woodblock Indigo',
-    '300TC Combed Cotton',
-    'Hand-Embroidered Panjabi',
+    'Kids & Baby Zone',
+    'Official Verified Sellers',
+    'Cash on Delivery Nationwide',
   ],
   runwaySpeed: 'normal',
-  seoTitle: 'Mallika Fashion House – Couture & Heritage Apparel',
+  seoTitle: 'Mallika Fashion House A to Z – Online Marketplace Bangladesh',
   seoDescription:
-    'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, cotton tees, muslin ornas, and cotton bedsheets at Mallika Fashion House.',
+    'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, kids clothing & toys, electronics, beauty, bags, and bedsheets at Mallika Fashion House A to Z.',
   seoKeywords:
-    'Mallika Fashion House, মল্লিকা ফ্যাশন হাউস, Maillka Fashion House, Dhakai Jamdani saree, three piece Bangladesh, Panjabi, muslin orna, cotton bedsheet, boutique Dhaka',
+    'Mallika Fashion House A to Z, Mallika Fashion House, মল্লিকা ফ্যাশন হাউস A to Z, online shopping Bangladesh, Daraz style marketplace, Dhakai Jamdani saree, three piece Bangladesh, kids wear, electronics, Panjabi',
   googleSiteVerification: '',
   googleVerificationFile: '',
 };
@@ -55,7 +55,13 @@ export const THEME_PRESETS: {
   surfaceColor: string;
 }[] = [
   {
-    name: 'Royal Champagne & Burgundy (Default)',
+    name: 'Marketplace Orange & Crisp White (Default)',
+    accentColor: '#F85606',
+    canvasColor: '#F5F5F5',
+    surfaceColor: '#FFFFFF',
+  },
+  {
+    name: 'Royal Champagne & Burgundy',
     accentColor: '#7A1C32',
     canvasColor: '#F3ECE1',
     surfaceColor: '#E7DCC8',
@@ -126,14 +132,49 @@ export const AVAILABLE_STUDIO_IMAGES: { label: string; url: string }[] = [
     label: 'Terracotta Cotton Bedsheet',
     url: '/src/assets/images/product_cotton_bedsheet_1795259362827.jpg',
   },
+  {
+    label: 'Kids Embroidered Festive Panjabi',
+    url: '/src/assets/images/product_kids_panjabi_festive_1797649230198.jpg',
+  },
+  {
+    label: 'Kids Floral Cotton Frock',
+    url: '/src/assets/images/product_kids_frock_cotton_1797649232945.jpg',
+  },
+  {
+    label: 'Kids Wooden Learning Toys',
+    url: '/src/assets/images/product_kids_learning_toys_1797649232746.jpg',
+  },
+  {
+    label: 'Wireless Earbuds (Electronics)',
+    url: '/src/assets/images/product_wireless_earbuds_1797649230837.jpg',
+  },
+  {
+    label: 'Artisan Leather Tote Handbag',
+    url: '/src/assets/images/product_leather_handbag_1797649234011.jpg',
+  },
+  {
+    label: 'Botanical Skincare Serum Set',
+    url: '/src/assets/images/product_skincare_botanical_1797649234431.jpg',
+  },
 ];
 
+export const OFFICIAL_SELLER_ID = 'mallika-official';
+export const OFFICIAL_SELLER_NAME = 'Mallika Official';
+
+export const KIDS_AGE_GROUPS = ['0–2 Yrs', '3–6 Yrs', '7–12 Yrs'] as const;
+
 export const CATEGORIES: { key: CategoryKey; label: string }[] = [
-  { key: 'all', label: 'All Pieces' },
+  { key: 'all', label: 'All Products' },
   { key: 'saree-threepiece', label: 'Saree & 3-Piece' },
   { key: 'tshirt-pant', label: 'T-Shirts & Pants' },
   { key: 'apparel-orna', label: 'Apparel & Orna' },
+  { key: 'kids', label: 'Kids & Baby' },
   { key: 'bedsheet', label: 'Bedsheets' },
+  { key: 'electronics', label: 'Electronics' },
+  { key: 'accessories', label: 'Bags & Accessories' },
+  { key: 'beauty-care', label: 'Beauty & Care' },
+  { key: 'home-living', label: 'Home & Living' },
+  { key: 'other', label: 'Other Products' },
 ];
 
 export const PRODUCTS: Product[] = [
@@ -380,6 +421,178 @@ export const PRODUCTS: Product[] = [
     published: true,
     sortOrder: 10,
   },
+  {
+    id: 'mfh-kids-panjabi-01',
+    name: 'Kids Embroidered Festive Cotton Panjabi',
+    englishKeywords: 'kids panjabi boys kurta children eid festive cotton traditional',
+    category: 'kids',
+    categoryLabel: 'Kids & Baby',
+    subCategory: "Boys' Festive Wear",
+    price: 1180,
+    originalPrice: 1390,
+    image: '/src/assets/images/product_kids_panjabi_festive_1797649230198.jpg',
+    shortDescription:
+      'Breathable ivory cotton Panjabi with terracotta hand-inspired placket embroidery for boys.',
+    description:
+      'Crafted from ultra-soft 100% combed cotton to keep kids cool and comfortable through Eid mornings, family invitations, and celebrations. Finished with smooth wooden buttons and intricate terracotta thread embroidery.',
+    fabric: '100% Soft Combed Cotton',
+    careNote: 'Gentle cold wash with mild baby-safe detergent.',
+    sizes: ['2–3 Yrs', '4–5 Yrs', '6–7 Yrs', '8–10 Yrs'],
+    colors: [
+      { name: 'Ivory & Terracotta', hex: '#C66A4A' },
+      { name: 'Warm Cream', hex: '#F0E6D5' },
+    ],
+    stockStatus: 'In Stock',
+    featuredTag: 'Kids Festive',
+    published: true,
+    sortOrder: 11,
+    sellerId: OFFICIAL_SELLER_ID,
+    sellerName: OFFICIAL_SELLER_NAME,
+    sellerVerified: true,
+    isFlashDeal: true,
+    ageGroup: '3–6 Yrs',
+  },
+  {
+    id: 'mfh-kids-frock-01',
+    name: 'Smocked Floral Cotton Baby & Kids Frock',
+    englishKeywords: 'kids frock baby girl dress floral cotton summer comfortable',
+    category: 'kids',
+    categoryLabel: 'Kids & Baby',
+    subCategory: "Girls' Cotton Dress",
+    price: 920,
+    originalPrice: 1120,
+    image: '/src/assets/images/product_kids_frock_cotton_1797649232945.jpg',
+    shortDescription:
+      'Delicate pastel floral cotton dress with hand-smocked bodice and natural wood buttons.',
+    description:
+      'An airy everyday and party dress sewn from pure breathable cotton poplin. Features gentle elastic puff sleeves, fine smocked chest stitching, and irritation-free interior seams for sensitive young skin.',
+    fabric: '100% Pure Cotton Poplin',
+    careNote: 'Hand or gentle machine wash cold; line dry in shade.',
+    sizes: ['6–12 Mos', '1–2 Yrs', '3–4 Yrs', '5–6 Yrs'],
+    colors: [
+      { name: 'Pastel Floral Cream', hex: '#E8D6BE' },
+      { name: 'Blush Meadow', hex: '#E3B9B3' },
+    ],
+    stockStatus: 'In Stock',
+    featuredTag: 'Kids Favorite',
+    published: true,
+    sortOrder: 12,
+    sellerId: OFFICIAL_SELLER_ID,
+    sellerName: OFFICIAL_SELLER_NAME,
+    sellerVerified: true,
+    ageGroup: '0–2 Yrs',
+  },
+  {
+    id: 'mfh-kids-toys-01',
+    name: 'Montessori Wooden Animal & Stacking Toy Set',
+    englishKeywords: 'kids toys wooden montessori learning puzzle baby educational gift',
+    category: 'kids',
+    categoryLabel: 'Kids & Baby',
+    subCategory: 'Educational Toys',
+    price: 1290,
+    originalPrice: 1590,
+    image: '/src/assets/images/product_kids_learning_toys_1797649232746.jpg',
+    shortDescription:
+      'Smooth natural wood blocks and non-toxic pastel animal puzzle pieces for early learning.',
+    description:
+      'Designed to spark creativity, color recognition, and fine motor coordination without screens. Sanded to splinter-free rounded edges and finished with safe water-based botanical paints.',
+    fabric: 'Solid Beechwood & Water-Based Paint',
+    careNote: 'Wipe gently with a clean damp cloth; keep away from prolonged soaking.',
+    sizes: ['18-Piece Complete Set'],
+    colors: [{ name: 'Natural Pastel Wood', hex: '#CBB89D' }],
+    stockStatus: 'In Stock',
+    featuredTag: 'Learning Play',
+    published: true,
+    sortOrder: 13,
+    sellerId: OFFICIAL_SELLER_ID,
+    sellerName: OFFICIAL_SELLER_NAME,
+    sellerVerified: true,
+    isFlashDeal: true,
+    ageGroup: '3–6 Yrs',
+  },
+  {
+    id: 'mfh-electronics-earbuds-01',
+    name: 'Studio Lite ANC Wireless Earbuds — Sand Gold',
+    englishKeywords: 'electronics wireless earbuds bluetooth headphones audio gadget',
+    category: 'electronics',
+    categoryLabel: 'Electronics',
+    subCategory: 'Audio & Gadgets',
+    price: 2150,
+    originalPrice: 2890,
+    image: '/src/assets/images/product_wireless_earbuds_1797649230837.jpg',
+    shortDescription:
+      'Balanced acoustic drivers, 32-hour battery case, and crisp call noise reduction.',
+    description:
+      'Lightweight true wireless earbuds crafted with a refined matte finish. Supports fast USB-C charging, low-latency mode for video calls, and touch controls for effortless daily listening.',
+    fabric: 'Anodized Aluminum & Matte Polymer',
+    careNote: 'Store inside charging case; wipe ear tips gently with a dry soft cloth.',
+    sizes: ['Standard (S/M/L Ear Tips)'],
+    colors: [
+      { name: 'Warm Sand', hex: '#C3B299' },
+      { name: 'Champagne Slate', hex: '#8A8174' },
+    ],
+    stockStatus: 'In Stock',
+    featuredTag: 'Flash Deal',
+    published: true,
+    sortOrder: 14,
+    sellerId: OFFICIAL_SELLER_ID,
+    sellerName: OFFICIAL_SELLER_NAME,
+    sellerVerified: true,
+    isFlashDeal: true,
+  },
+  {
+    id: 'mfh-accessories-handbag-01',
+    name: 'Structured Artisan Leather Tote Handbag',
+    englishKeywords: 'bag handbag tote leather purse women accessories fashion',
+    category: 'accessories',
+    categoryLabel: 'Bags & Accessories',
+    subCategory: 'Handbags',
+    price: 2690,
+    originalPrice: 3250,
+    image: '/src/assets/images/product_leather_handbag_1797649234011.jpg',
+    shortDescription:
+      'Full-grain cognac tan carryall with brushed brass turn-lock clasp and organized lining.',
+    description:
+      'Tailored for office commutes and evening occasions alike, this structured handbag holds everyday essentials comfortably with dedicated interior zip pockets and reinforced top handles.',
+    fabric: 'Full-Grain Textured Leather & Cotton Twill Lining',
+    careNote: 'Store in included dust bag; condition occasionally with neutral balm.',
+    sizes: ['Medium Tote (12 × 9 × 5 in)'],
+    colors: [{ name: 'Cognac Tan', hex: '#9A5F36' }],
+    stockStatus: 'In Stock',
+    featuredTag: 'Signature Pick',
+    published: true,
+    sortOrder: 15,
+    sellerId: OFFICIAL_SELLER_ID,
+    sellerName: OFFICIAL_SELLER_NAME,
+    sellerVerified: true,
+  },
+  {
+    id: 'mfh-beauty-serum-01',
+    name: 'Botanical Hydrating Serum & Cream Duo',
+    englishKeywords: 'beauty skincare serum cream moisturizer botanical organic face care',
+    category: 'beauty-care',
+    categoryLabel: 'Beauty & Care',
+    subCategory: 'Skincare',
+    price: 1450,
+    originalPrice: 1850,
+    image: '/src/assets/images/product_skincare_botanical_1797649234431.jpg',
+    shortDescription:
+      'Gentle hydrating dropper serum paired with a soothing ceramic-jar barrier moisturizer.',
+    description:
+      'Formulated for humid South Asian weather with lightweight botanical humectants and soothing plant extracts. Absorbs cleanly without greasy residue for balanced daily radiance.',
+    fabric: 'Amber Glass Bottle (30 ml) + Cream Jar (50 g)',
+    careNote: 'Keep sealed in a cool, dry place away from direct sunlight.',
+    sizes: ['Duo Set (30 ml + 50 g)'],
+    colors: [{ name: 'Botanical Amber', hex: '#B47B34' }],
+    stockStatus: 'In Stock',
+    featuredTag: 'Flash Deal',
+    published: true,
+    sortOrder: 16,
+    sellerId: OFFICIAL_SELLER_ID,
+    sellerName: OFFICIAL_SELLER_NAME,
+    sellerVerified: true,
+    isFlashDeal: true,
+  },
 ];
 
 export interface QuizSeedInput {
@@ -433,7 +646,7 @@ export const DEFAULT_QUIZ_SEEDS: QuizSeedInput[] = [
   {
     id: 'quiz-free-delivery',
     question:
-      'What minimum order amount unlocks complimentary nationwide home delivery at Mallika Fashion House?',
+      'What minimum order amount unlocks complimentary nationwide home delivery at Mallika Fashion House A to Z?',
     options: ['৳ 1,000', '৳ 5,000', '৳ 2,500', '৳ 10,000'],
     correctOptionIndex: 2,
     rewardTitle: 'Atelier VIP Coupon: ৳ 200 Off',

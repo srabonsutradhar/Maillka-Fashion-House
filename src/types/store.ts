@@ -3,7 +3,33 @@ export type CategoryKey =
   | 'saree-threepiece'
   | 'tshirt-pant'
   | 'apparel-orna'
-  | 'bedsheet';
+  | 'kids'
+  | 'bedsheet'
+  | 'electronics'
+  | 'beauty-care'
+  | 'accessories'
+  | 'home-living'
+  | 'other';
+
+export type SellerStatus = 'pending' | 'approved' | 'suspended';
+
+export interface SellerProfile {
+  id: string;
+  ownerUid: string;
+  ownerEmail: string;
+  shopName: string;
+  shopSlug: string;
+  tagline?: string;
+  description?: string;
+  categoryFocus: CategoryKey;
+  phone: string;
+  address: string;
+  logoUrl?: string;
+  status: SellerStatus;
+  verified: boolean;
+  createdAtText?: string;
+  isOfficial?: boolean;
+}
 
 export interface ProductColor {
   name: string;
@@ -32,6 +58,11 @@ export interface Product {
   featuredTag?: string;
   published?: boolean;
   sortOrder?: number;
+  sellerId?: string;
+  sellerName?: string;
+  sellerVerified?: boolean;
+  isFlashDeal?: boolean;
+  ageGroup?: string;
 }
 
 export type CardRadiusOption = 'sharp' | 'balanced' | 'soft';
@@ -93,6 +124,8 @@ export interface OrderItemSummary {
   unitPrice: number;
   unitCost?: number;
   lineTotal: number;
+  sellerId?: string;
+  sellerName?: string;
 }
 
 export type OrderStatus =
@@ -161,6 +194,7 @@ export interface OrderConfirmation {
   deliveryFee: number;
   total: number;
   items: OrderItemSummary[];
+  sellerIds?: string[];
 }
 
 export interface StoredOrder extends OrderConfirmation {

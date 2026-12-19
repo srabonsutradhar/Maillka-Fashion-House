@@ -4,6 +4,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -21,6 +23,7 @@ import {
 } from '../data/products';
 import type {
   AdminEmailAccess,
+  CategoryKey,
   CheckoutFormData,
   CustomerReview,
   OrderConfirmation,
@@ -30,6 +33,8 @@ import type {
   PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
+  SellerProfile,
+  SellerStatus,
   StoreDesignSettings,
   StoredOrder,
   UserCoupon,
@@ -37,6 +42,16 @@ import type {
 } from '../types/store';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { computeQuizOptionDigest, generateQuizSalt } from './quizCrypto';
+import { sanitizeSafeImageUrl } from './urlSafety';
+
+const FALLBACK_SAFE_IMAGE = '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg';
+
+function randomIntInclusive(min: number, max: number): number {
+  const range = max - min + 1;
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return min + (buf[0] % range);
+}
 
 function sanitizeId(raw: string): string {
   const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -89,6 +104,11 @@ function mapDocToProduct(data: Record<string, unknown>, docId: string): Product 
     featuredTag: data.featuredTag ? String(data.featuredTag) : undefined,
     published: data.published !== false,
     sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : 100,
+    sellerId: data.sellerId ? String(data.sellerId) : undefined,
+    sellerName: data.sellerName ? String(data.sellerName) : undefined,
+    sellerVerified: Boolean(data.sellerVerified),
+    isFlashDeal: Boolean(data.isFlashDeal),
+    ageGroup: data.ageGroup ? String(data.ageGroup) : undefined,
   };
 }
 
@@ -183,19 +203,27 @@ function buildProductPayload(
   publishNow: boolean,
 ) {
   const safeId = sanitizeId(product.id);
+  const ensureMinLen = (raw: string, fallback: string, maxLen: number) => {
+    const cleaned = (raw || '').trim().slice(0, maxLen);
+    return cleaned.length >= 2 ? cleaned : fallback;
+  };
+  const cleanName = ensureMinLen(product.name, 'মল্লিকা পণ্য', 120);
+  const cleanShortDesc = ensureMinLen(product.shortDescription, cleanName, 240);
+  const cleanDesc = ensureMinLen(product.description, cleanShortDesc, 1500);
+
   const payload: Record<string, unknown> = {
     id: safeId,
-    name: product.name.trim().slice(0, 120),
+    name: cleanName,
     englishKeywords: (product.englishKeywords || '').trim().slice(0, 200),
     category: product.category,
-    categoryLabel: product.categoryLabel.trim().slice(0, 60),
-    subCategory: product.subCategory.trim().slice(0, 60),
+    categoryLabel: ensureMinLen(product.categoryLabel, 'পোশাক', 60),
+    subCategory: ensureMinLen(product.subCategory, 'বিশেষ সংগ্রহ', 60),
     price: Math.max(1, Math.min(1000000, Math.round(Number(product.price) || 1))),
-    image: product.image.trim().slice(0, 500),
-    shortDescription: product.shortDescription.trim().slice(0, 240),
-    description: product.description.trim().slice(0, 1500),
-    fabric: product.fabric.trim().slice(0, 120),
-    careNote: product.careNote.trim().slice(0, 240),
+    image: sanitizeSafeImageUrl(product.image).slice(0, 500) || FALLBACK_SAFE_IMAGE,
+    shortDescription: cleanShortDesc,
+    description: cleanDesc,
+    fabric: ensureMinLen(product.fabric, 'খাঁটি সুতি ও তাঁত', 120),
+    careNote: ensureMinLen(product.careNote, 'হালকা ডিটারজেন্টে আলাদাভাবে ধুয়ে নিন।', 240),
     sizes: (product.sizes.length > 0 ? product.sizes : ['স্ট্যান্ডার্ড'])
       .slice(0, 10)
       .map((s) => s.trim().slice(0, 50))
@@ -209,7 +237,7 @@ function buildProductPayload(
         name: c.name.trim().slice(0, 40) || 'রঙ',
         hex: sanitizeHex(c.hex, '#1C1917'),
       })),
-    stockStatus: (product.stockStatus || 'স্টকে আছে').trim().slice(0, 40),
+    stockStatus: ensureMinLen(product.stockStatus || 'স্টকে আছে', 'স্টকে আছে', 40),
     published: publishNow,
     sortOrder: Math.max(0, Math.min(10000, Number(product.sortOrder ?? 100))),
     updatedAt: serverTimestamp(),
@@ -236,12 +264,27 @@ function buildProductPayload(
   }
   if (Array.isArray(product.galleryImages)) {
     const cleanGallery = product.galleryImages
-      .map((u) => u.trim().slice(0, 500))
+      .map((u) => sanitizeSafeImageUrl(u).slice(0, 500))
       .filter(Boolean)
       .slice(0, 5);
     if (cleanGallery.length > 0) {
       payload.galleryImages = cleanGallery;
     }
+  }
+  if (product.sellerId && product.sellerId.trim()) {
+    payload.sellerId = sanitizeId(product.sellerId);
+  }
+  if (product.sellerName && product.sellerName.trim()) {
+    payload.sellerName = ensureMinLen(product.sellerName, 'Mallika Official', 80);
+  }
+  if (typeof product.sellerVerified === 'boolean') {
+    payload.sellerVerified = product.sellerVerified;
+  }
+  if (typeof product.isFlashDeal === 'boolean') {
+    payload.isFlashDeal = product.isFlashDeal;
+  }
+  if (product.ageGroup && product.ageGroup.trim()) {
+    payload.ageGroup = product.ageGroup.trim().slice(0, 40);
   }
 
   return { safeId, payload };
@@ -295,7 +338,7 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
     heroEyebrow: settings.heroEyebrow.trim().slice(0, 80) || DEFAULT_DESIGN_SETTINGS.heroEyebrow,
     heroTitle: settings.heroTitle.trim().slice(0, 140) || DEFAULT_DESIGN_SETTINGS.heroTitle,
     heroSubtitle: settings.heroSubtitle.trim().slice(0, 360) || DEFAULT_DESIGN_SETTINGS.heroSubtitle,
-    heroImage: settings.heroImage.trim().slice(0, 500) || DEFAULT_DESIGN_SETTINGS.heroImage,
+    heroImage: sanitizeSafeImageUrl(settings.heroImage).slice(0, 500) || DEFAULT_DESIGN_SETTINGS.heroImage,
     accentColor: sanitizeHex(settings.accentColor, DEFAULT_DESIGN_SETTINGS.accentColor),
     canvasColor: sanitizeHex(settings.canvasColor, DEFAULT_DESIGN_SETTINGS.canvasColor),
     surfaceColor: sanitizeHex(settings.surfaceColor, DEFAULT_DESIGN_SETTINGS.surfaceColor),
@@ -329,7 +372,7 @@ export function subscribePublishedProducts(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'products';
-  const q = query(collection(db, path), where('published', '==', true));
+  const q = query(collection(db, path), where('published', '==', true), limit(200));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -461,6 +504,9 @@ export function subscribeOrdersAdmin(
           monthKey: `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}`,
           items: Array.isArray(data.items)
             ? (data.items as OrderItemSummary[])
+            : [],
+          sellerIds: Array.isArray(data.sellerIds)
+            ? data.sellerIds.map(String).filter(Boolean)
             : [],
         };
       });
@@ -597,13 +643,15 @@ export async function createOrderInFirestore(
     quantity: number;
     unitPrice: number;
     unitCost?: number;
+    sellerId?: string;
+    sellerName?: string;
   }[],
   options?: {
     userId?: string;
     coupon?: UserCoupon | null;
   },
 ): Promise<OrderConfirmation> {
-  const orderNum = Math.floor(1000 + Math.random() * 9000);
+  const orderNum = randomIntInclusive(1000, 9999);
   const orderId = `MFH-${orderNum}`;
   const docId = `${Date.now()}-${orderId}`;
   const path = `orders/${docId}`;
@@ -623,9 +671,19 @@ export async function createOrderInFirestore(
       quantity: qty,
       unitPrice,
       ...(unitCost !== undefined ? { unitCost } : {}),
+      ...(item.sellerId ? { sellerId: sanitizeId(item.sellerId) } : {}),
+      ...(item.sellerName ? { sellerName: item.sellerName.trim().slice(0, 80) } : {}),
       lineTotal: unitPrice * qty,
     };
   });
+
+  const sellerIds = Array.from(
+    new Set(
+      verifiedItems
+        .map((i) => i.sellerId)
+        .filter((s): s is string => Boolean(s && s.length >= 2)),
+    ),
+  ).slice(0, 25);
 
   const subtotal = verifiedItems.reduce((sum, i) => sum + i.lineTotal, 0);
   const coupon = options?.coupon || null;
@@ -664,6 +722,9 @@ export async function createOrderInFirestore(
     createdAt: serverTimestamp(),
   };
 
+  if (sellerIds.length > 0) {
+    payload.sellerIds = sellerIds;
+  }
   if (options?.userId) {
     payload.userId = options.userId;
   }
@@ -856,7 +917,7 @@ export function subscribeUserOrders(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'orders';
-  const q = query(collection(db, path), where('userId', '==', uid));
+  const q = query(collection(db, path), where('userId', '==', uid), limit(100));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -1389,11 +1450,8 @@ export async function recordStoreVisitOncePerSession(): Promise<void> {
         updatedAt: serverTimestamp(),
       });
     } else {
-      const current = Number(
-        (snap.data() as Record<string, unknown>).totalVisits || 0,
-      );
       await updateDoc(ref, {
-        totalVisits: Math.max(0, Math.floor(current)) + 1,
+        totalVisits: increment(1),
         updatedAt: serverTimestamp(),
       });
     }
@@ -1437,7 +1495,7 @@ export function subscribePublishedReviews(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const path = 'reviews';
-  const q = query(collection(db, path), where('published', '==', true));
+  const q = query(collection(db, path), where('published', '==', true), limit(100));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -1488,7 +1546,7 @@ export async function submitCustomerReviewToFirestore(input: {
   userId?: string;
   verifiedMember?: boolean;
 }): Promise<void> {
-  const id = `rev-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+  const id = `rev-${Date.now()}-${randomIntInclusive(100, 999)}`;
   const path = `reviews/${id}`;
 
   const payload: Record<string, unknown> = {
@@ -1539,4 +1597,287 @@ export async function deleteReviewFromFirestore(reviewId: string): Promise<void>
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+// =========================================================
+// Multi-Vendor Marketplace Sellers & Shops
+// =========================================================
+
+export function slugifyShopName(raw: string): string {
+  const ascii = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (ascii.length >= 2) return ascii.slice(0, 72);
+  return `shop-${Date.now().toString(36)}`;
+}
+
+function mapDocToSellerProfile(
+  data: Record<string, unknown>,
+  docId: string,
+): SellerProfile {
+  const ts = data.createdAt as { toDate?: () => Date } | undefined;
+  const statusRaw = String(data.status || 'pending');
+  const status: SellerStatus =
+    statusRaw === 'approved' || statusRaw === 'suspended' ? statusRaw : 'pending';
+  return {
+    id: String(data.id || docId),
+    ownerUid: String(data.ownerUid || docId),
+    ownerEmail: String(data.ownerEmail || ''),
+    shopName: String(data.shopName || ''),
+    shopSlug: String(data.shopSlug || docId),
+    tagline: data.tagline ? String(data.tagline) : undefined,
+    description: data.description ? String(data.description) : undefined,
+    categoryFocus: (data.categoryFocus as CategoryKey) || 'all',
+    phone: String(data.phone || ''),
+    address: String(data.address || ''),
+    logoUrl: data.logoUrl ? String(data.logoUrl) : undefined,
+    status,
+    verified: Boolean(data.verified),
+    createdAtText: ts?.toDate
+      ? ts.toDate().toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        })
+      : undefined,
+  };
+}
+
+export function subscribeApprovedSellers(
+  onData: (sellers: SellerProfile[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'sellers';
+  const q = query(collection(db, path), where('status', '==', 'approved'), limit(100));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => mapDocToSellerProfile(d.data() as Record<string, unknown>, d.id))
+        .sort((a, b) => Number(b.verified) - Number(a.verified) || a.shopName.localeCompare(b.shopName));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export function subscribeAllSellersAdmin(
+  onData: (sellers: SellerProfile[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'sellers';
+  return onSnapshot(
+    collection(db, path),
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => mapDocToSellerProfile(d.data() as Record<string, unknown>, d.id))
+        .sort((a, b) => {
+          const rank = (s: SellerStatus) => (s === 'pending' ? 0 : s === 'approved' ? 1 : 2);
+          return rank(a.status) - rank(b.status) || a.shopName.localeCompare(b.shopName);
+        });
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export function subscribeMySellerProfile(
+  uid: string,
+  onData: (seller: SellerProfile | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = `sellers/${uid}`;
+  return onSnapshot(
+    doc(db, 'sellers', uid),
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      onData(mapDocToSellerProfile(snap.data() as Record<string, unknown>, snap.id));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export async function saveSellerProfileToFirestore(
+  uid: string,
+  email: string,
+  input: {
+    shopName: string;
+    tagline?: string;
+    description?: string;
+    categoryFocus: CategoryKey;
+    phone: string;
+    address: string;
+    logoUrl?: string;
+  },
+  isUpdate: boolean,
+): Promise<void> {
+  const safeId = sanitizeId(uid);
+  const path = `sellers/${safeId}`;
+  const cleanShopName = input.shopName.trim().slice(0, 80);
+  const cleanSlug = slugifyShopName(cleanShopName);
+
+  try {
+    if (isUpdate) {
+      const updatePayload: Record<string, unknown> = {
+        shopName: cleanShopName,
+        shopSlug: cleanSlug,
+        tagline: (input.tagline || '').trim().slice(0, 140),
+        description: (input.description || '').trim().slice(0, 600),
+        categoryFocus: input.categoryFocus,
+        phone: input.phone.trim().slice(0, 24),
+        address: input.address.trim().slice(0, 240),
+        logoUrl: sanitizeSafeImageUrl(input.logoUrl).slice(0, 500),
+        updatedAt: serverTimestamp(),
+      };
+      await updateDoc(doc(db, 'sellers', safeId), updatePayload);
+    } else {
+      const createPayload: Record<string, unknown> = {
+        id: safeId,
+        ownerUid: safeId,
+        ownerEmail: email.trim().toLowerCase().slice(0, 150),
+        shopName: cleanShopName,
+        shopSlug: cleanSlug,
+        tagline: (input.tagline || '').trim().slice(0, 140),
+        description: (input.description || '').trim().slice(0, 600),
+        categoryFocus: input.categoryFocus,
+        phone: input.phone.trim().slice(0, 24),
+        address: input.address.trim().slice(0, 240),
+        logoUrl: sanitizeSafeImageUrl(input.logoUrl).slice(0, 500),
+        status: 'pending',
+        verified: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, 'sellers', safeId), createPayload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateSellerStatusAdmin(
+  sellerId: string,
+  updates: { status: SellerStatus; verified: boolean },
+): Promise<void> {
+  const safeId = sanitizeId(sellerId);
+  const path = `sellers/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'sellers', safeId), {
+      status: updates.status,
+      verified: updates.verified,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export function subscribeSellerProducts(
+  sellerUid: string,
+  onData: (products: Product[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'products';
+  const q = query(collection(db, path), where('sellerId', '==', sellerUid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs
+        .map((d) => mapDocToProduct(d.data() as Record<string, unknown>, d.id))
+        .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
+}
+
+export function subscribeSellerOrders(
+  sellerUid: string,
+  onData: (orders: StoredOrder[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'orders';
+  const q = query(
+    collection(db, path),
+    where('sellerIds', 'array-contains', sellerUid),
+    limit(150),
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const orders: StoredOrder[] = snapshot.docs.map((d) => {
+        const data = d.data() as Record<string, unknown>;
+        const ts = data.createdAt as { toDate?: () => Date } | undefined;
+        const createdDate = ts?.toDate ? ts.toDate() : new Date();
+        return {
+          docId: d.id,
+          userId: data.userId ? String(data.userId) : undefined,
+          orderId: String(data.orderId || d.id),
+          createdAt: createdDate.toLocaleString('bn-BD', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          }),
+          customerName: String(data.customerName || ''),
+          phone: String(data.phone || ''),
+          area: data.area === 'outside' ? 'outside' : 'dhaka',
+          areaLabel: String(data.areaLabel || ''),
+          address: String(data.address || ''),
+          deliveryNote: String(data.deliveryNote || ''),
+          paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+          subtotal: Number(data.subtotal || 0),
+          discountAmount:
+            typeof data.discountAmount === 'number' ? data.discountAmount : 0,
+          couponCode: data.couponCode ? String(data.couponCode) : undefined,
+          deliveryFee: Number(data.deliveryFee || 0),
+          total: Number(data.total || 0),
+          status: (data.status as OrderStatus) || 'নতুন অর্ডার',
+          createdAtMs: createdDate.getTime(),
+          items: Array.isArray(data.items)
+            ? (data.items as OrderItemSummary[])
+            : [],
+          sellerIds: Array.isArray(data.sellerIds)
+            ? data.sellerIds.map(String)
+            : [],
+        };
+      });
+      orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      onData(orders);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    },
+  );
 }

@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Store,
   Tag,
   User as UserIcon,
   X,
@@ -51,6 +52,7 @@ interface CustomerProfileDrawerProps {
   initialTab?: ProfileTab;
   onOpenCart: () => void;
   onOpenAdminStudio: () => void;
+  onOpenSellerCenter?: () => void;
 }
 
 export type ProfileTab = 'profile' | 'quizzes' | 'orders';
@@ -69,6 +71,7 @@ export function CustomerProfileDrawer({
   initialTab = 'profile',
   onOpenCart,
   onOpenAdminStudio,
+  onOpenSellerCenter,
 }: CustomerProfileDrawerProps) {
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   const [authLoading, setAuthLoading] = useState(false);
@@ -302,7 +305,7 @@ export function CustomerProfileDrawer({
             {/* Header */}
             <div className="px-6 py-4 bg-white border-b border-[#E4E0D8] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <BrandLogo size="sm" alt="Mallika Fashion House" />
+                <BrandLogo size="sm" alt="Mallika Fashion House A to Z" />
                 <div className="min-w-0">
                   <h2 className="font-display text-lg sm:text-xl font-bold text-[#1C1917] truncate">
                     {user ? profile?.fullName || user.displayName || t.tabProfile : t.drawerTitleGuest}
@@ -340,7 +343,7 @@ export function CustomerProfileDrawer({
               <div className="flex-1 overflow-y-auto p-6 flex items-center justify-center">
                 <div className="max-w-md w-full bg-white border border-[#E4E0D8] rounded-xl p-6 sm:p-7 space-y-5">
                   <div className="flex justify-center">
-                    <BrandLogo size="xl" alt="Mallika Fashion House" />
+                    <BrandLogo size="xl" alt="Mallika Fashion House A to Z" />
                   </div>
 
                   <div className="text-center space-y-2">
@@ -494,6 +497,31 @@ export function CustomerProfileDrawer({
                     <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs sm:text-sm text-[#991B1B] flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{errorMsg}</span>
+                    </div>
+                  )}
+
+                  {/* Seller Center Card for any verified member to open a business shop */}
+                  {onOpenSellerCenter && activeTab === 'profile' && (
+                    <div className="bg-[#FAF6EE] border border-[#D9CDB8] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7A1C32]">
+                          <Store className="w-4 h-4 shrink-0" />
+                          <span>{t.openSellerCenterCta}</span>
+                        </div>
+                        <p className="text-xs text-[#57534E]">
+                          {t.sellerCenterDesc}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenSellerCenter();
+                        }}
+                        className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#7A1C32] text-white hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {t.navSell}
+                      </button>
                     </div>
                   )}
 

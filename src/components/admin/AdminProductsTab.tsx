@@ -18,6 +18,7 @@ import {
 import {
   AVAILABLE_STUDIO_IMAGES,
   CATEGORIES,
+  KIDS_AGE_GROUPS,
   formatBDT,
 } from '../../data/products';
 import { uploadProductImageFromDevice } from '../../lib/imageUpload';
@@ -67,7 +68,13 @@ const ADMIN_CATEGORIES: { key: CategoryKey; label: string }[] = [
   { key: 'saree-threepiece', label: 'শাড়ি ও থ্রি-পিস' },
   { key: 'tshirt-pant', label: 'টি-শার্ট ও প্যান্ট' },
   { key: 'apparel-orna', label: 'পাঞ্জাবি, কুর্তি ও ওড়না' },
+  { key: 'kids', label: 'বাচ্চাদের জোন' },
   { key: 'bedsheet', label: 'খাটের চাদর' },
+  { key: 'electronics', label: 'ইলেকট্রনিক্স' },
+  { key: 'accessories', label: 'ব্যাগ ও অ্যাক্সেসরিজ' },
+  { key: 'beauty-care', label: 'বিউটি ও কেয়ার' },
+  { key: 'home-living', label: 'হোম ও লিভিং' },
+  { key: 'other', label: 'অন্যান্য' },
 ];
 
 export function AdminProductsTab({
@@ -451,6 +458,7 @@ export function AdminProductsTab({
                     ...editingProduct,
                     category: cat,
                     categoryLabel: label,
+                    ageGroup: cat === 'kids' ? editingProduct.ageGroup || KIDS_AGE_GROUPS[0] : undefined,
                   });
                 }}
                 className="w-full px-3.5 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
@@ -578,6 +586,47 @@ export function AdminProductsTab({
                 placeholder="যেমন: Handwoven / New Arrival"
                 className="w-full px-4 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
               />
+            </div>
+
+            {editingProduct.category === 'kids' && (
+              <div>
+                <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                  বয়সের গ্রুপ (Kids)
+                </label>
+                <select
+                  value={editingProduct.ageGroup || KIDS_AGE_GROUPS[0]}
+                  onChange={(e) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      ageGroup: e.target.value,
+                    })
+                  }
+                  className="w-full px-3.5 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
+                >
+                  {KIDS_AGE_GROUPS.map((group) => (
+                    <option key={group} value={group}>
+                      {group}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="sm:col-span-2 flex items-center gap-3 pt-1">
+              <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#1C1917] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingProduct.isFlashDeal)}
+                  onChange={(e) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      isFlashDeal: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 accent-[#7A1C32] cursor-pointer"
+                />
+                <span>ফ্ল্যাশ ডিল সেকশনে দেখান</span>
+              </label>
             </div>
           </div>
         </div>
@@ -1044,6 +1093,21 @@ export function AdminProductsTab({
                     {typeof product.costPrice === 'number' && (
                       <span className="px-2 py-0.5 rounded-md bg-[#F0FDF4] text-[#166534] font-semibold border border-[#BBF7D0] tabular-nums">
                         কেনা: {formatBDT(product.costPrice, 'bn')}
+                      </span>
+                    )}
+                    {product.isFlashDeal && (
+                      <span className="px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#991B1B] font-semibold border border-[#FECACA]">
+                        ফ্ল্যাশ ডিল
+                      </span>
+                    )}
+                    {product.ageGroup && (
+                      <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#1E3A5F] font-semibold border border-[#BFDBFE]">
+                        {product.ageGroup}
+                      </span>
+                    )}
+                    {product.sellerName && (
+                      <span className="text-[#57534E] font-medium">
+                        শপ: {product.sellerName}
                       </span>
                     )}
                   </div>

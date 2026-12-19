@@ -258,11 +258,31 @@ export function ProductDetailModal({
                 </div>
 
                 <p
-                  className="text-sm sm:text-[15px] leading-relaxed mb-6"
+                  className="text-sm sm:text-[15px] leading-relaxed mb-4"
                   style={{ color: 'var(--brand-muted, #57534E)' }}
                 >
                   {product.description}
                 </p>
+
+                {(product.sellerName || product.ageGroup) && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 text-xs pb-4 mb-5 border-b"
+                    style={{
+                      color: 'var(--brand-muted, #57534E)',
+                      borderColor: 'var(--brand-border, #D9CDB8)',
+                    }}
+                  >
+                    {product.sellerName && (
+                      <span className="font-medium">
+                        {t.soldByPrefix} {product.sellerName}
+                      </span>
+                    )}
+                    {product.sellerName && product.ageGroup && (
+                      <span aria-hidden="true">·</span>
+                    )}
+                    {product.ageGroup && <span>{product.ageGroup}</span>}
+                  </div>
+                )}
 
                 {/* Color Selection */}
                 <div className="mb-5">
