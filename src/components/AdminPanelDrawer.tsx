@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { signOut, type User } from 'firebase/auth';
+import { signInWithGoogleSafe } from '../lib/authHelpers';
 import {
   AlertCircle,
   ArrowLeft,
   Award,
   Check,
   FileSpreadsheet,
+  Flame,
   Globe,
   Image as ImageIcon,
   Layers,
@@ -32,6 +34,7 @@ import { saveDesignSettings } from '../lib/storeSync';
 import type {
   AdminEmailAccess,
   CustomerReview,
+  DiscountCampaign,
   Product,
   PurchaseEntry,
   QuizAdminItem,
@@ -43,6 +46,7 @@ import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { AdminAccessTab } from './admin/AdminAccessTab';
 import { AdminBannerTab } from './admin/AdminBannerTab';
+import { AdminCampaignsTab } from './admin/AdminCampaignsTab';
 import { AdminCashMemoTab } from './admin/AdminCashMemoTab';
 import { AdminContactTab } from './admin/AdminContactTab';
 import { AdminHeroTab } from './admin/AdminHeroTab';
@@ -72,6 +76,7 @@ interface AdminPanelDrawerProps {
   sellers: SellerProfile[];
   visitorCount: number;
   quizzes: QuizAdminItem[];
+  campaigns: DiscountCampaign[];
   onPreviewDesign: (preview: StoreDesignSettings | null) => void;
   onBackToProfile?: () => void;
 }
@@ -83,6 +88,7 @@ type AdminSection =
   | 'cash-memo'
   | 'monthly-report'
   | 'reviews'
+  | 'campaigns'
   | 'quizzes'
   | 'contact'
   | 'banner'
@@ -119,6 +125,7 @@ export function AdminPanelDrawer({
   sellers,
   visitorCount,
   quizzes,
+  campaigns,
   onPreviewDesign,
   onBackToProfile,
 }: AdminPanelDrawerProps) {
@@ -248,6 +255,12 @@ export function AdminPanelDrawer({
             badge: reviews.length.toLocaleString('bn-BD'),
           },
           {
+            key: 'campaigns',
+            label: 'বিশেষ ডিসকাউন্ট ও অফার',
+            icon: Flame,
+            badge: campaigns.length.toLocaleString('bn-BD'),
+          },
+          {
             key: 'quizzes',
             label: 'কুইজ ও কুপন পুরস্কার',
             icon: Award,
@@ -268,7 +281,7 @@ export function AdminPanelDrawer({
         ],
       },
     ],
-    [products.length, sellers.length, orders.length, reviews.length, quizzes.length, adminEmails, mainOwnerEmail],
+    [products.length, sellers.length, orders.length, reviews.length, campaigns.length, quizzes.length, adminEmails, mainOwnerEmail],
   );
 
   const flatItems = useMemo(
@@ -295,22 +308,9 @@ export function AdminPanelDrawer({
     setAuthLoading(true);
     setErrorMessage('');
     try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      if (code === 'auth/unauthorized-domain') {
-        setErrorMessage(
-          `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
-        );
-      } else {
-        setErrorMessage(
-          err instanceof Error
-            ? `লগইন করা যায়নি: ${err.message}`
-            : 'লগইন করতে সমস্যা হয়েছে।',
-        );
+      const result = await signInWithGoogleSafe(auth, googleProvider);
+      if (!result.ok && !result.silent) {
+        setErrorMessage(result.message || 'লগইন করতে সমস্যা হয়েছে।');
       }
     } finally {
       setAuthLoading(false);
@@ -869,6 +869,16 @@ export function AdminPanelDrawer({
                         <AdminReviewsTab
                           reviews={reviews}
                           visitorCount={visitorCount}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'campaigns' && (
+                        <AdminCampaignsTab
+                          user={user}
+                          campaigns={campaigns}
+                          sellers={sellers}
                           onSuccess={showSuccess}
                           onError={showError}
                         />

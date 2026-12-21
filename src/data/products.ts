@@ -607,6 +607,8 @@ export interface QuizSeedInput {
   minOrderAmount: number;
   active: boolean;
   sortOrder: number;
+  startAtMs?: number;
+  endAtMs?: number;
 }
 
 export const DEFAULT_QUIZ_SEEDS: QuizSeedInput[] = [

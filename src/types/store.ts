@@ -29,6 +29,7 @@ export interface SellerProfile {
   verified: boolean;
   createdAtText?: string;
   isOfficial?: boolean;
+  optedInCampaignIds?: string[];
 }
 
 export interface ProductColor {
@@ -160,6 +161,20 @@ export interface QuizPublic {
   minOrderAmount: number;
   active: boolean;
   sortOrder: number;
+  startAtMs?: number;
+  endAtMs?: number;
+}
+
+export interface DiscountCampaign {
+  id: string;
+  title: string;
+  description?: string;
+  badgeText?: string;
+  discountPercent: number;
+  startAtMs: number;
+  endAtMs: number;
+  active: boolean;
+  includeOfficialStore: boolean;
 }
 
 export interface QuizAdminItem extends QuizPublic {
@@ -177,6 +192,30 @@ export interface UserCoupon {
   used: boolean;
   usedInOrderId?: string;
   claimedAtText?: string;
+  source?: 'quiz' | 'coin';
+  coinsSpent?: number;
+}
+
+export interface UserCoinsWallet {
+  uid: string;
+  coinsBalance: number;
+  totalEarned: number;
+  streak: number;
+  lastClaimDayKey: string;
+  lastClaimAtMs?: number;
+}
+
+export interface SellerPromoCode {
+  code: string;
+  sellerId: string;
+  sellerName: string;
+  title?: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderAmount: number;
+  active: boolean;
+  startAtMs?: number;
+  endAtMs?: number;
 }
 
 export interface OrderConfirmation {
@@ -191,6 +230,7 @@ export interface OrderConfirmation {
   subtotal: number;
   discountAmount?: number;
   couponCode?: string;
+  promoSellerId?: string;
   deliveryFee: number;
   total: number;
   items: OrderItemSummary[];

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { signOut, type User } from 'firebase/auth';
+import { copyTextSafe, signInWithGoogleSafe } from '../lib/authHelpers';
 import {
   AlertCircle,
   BadgeCheck,
   BarChart3,
+  CalendarClock,
   Check,
   CheckCircle2,
   Clock,
@@ -15,9 +17,11 @@ import {
   Flame,
   ImagePlus,
   Loader2,
+  Lock,
   LogOut,
   Package,
   Pencil,
+  Percent,
   Phone,
   Plus,
   Search,
@@ -35,6 +39,11 @@ import {
   KIDS_AGE_GROUPS,
   formatBDT,
 } from '../data/products';
+import {
+  formatScheduleWindow,
+  getCampaignPhase,
+  getQuizPhase,
+} from '../lib/campaigns';
 import { auth, googleProvider } from '../lib/firebase';
 import { uploadProductImageFromDevice } from '../lib/imageUpload';
 import {
@@ -44,10 +53,13 @@ import {
   subscribeMySellerProfile,
   subscribeSellerOrders,
   subscribeSellerProducts,
+  toggleSellerCampaignOptIn,
 } from '../lib/storeSync';
 import type {
   CategoryKey,
+  DiscountCampaign,
   Product,
+  QuizPublic,
   SellerProfile,
   StoredOrder,
 } from '../types/store';
@@ -55,6 +67,7 @@ import { sanitizeSafeTel } from '../lib/urlSafety';
 import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
 import { ResilientImage } from './ResilientImage';
+import { SellerPromoCodesCard } from './seller/SellerPromoCodesCard';
 
 interface SellerCenterDrawerProps {
   isOpen: boolean;
@@ -62,10 +75,12 @@ interface SellerCenterDrawerProps {
   user: User | null;
   langCode: string;
   storeName?: string;
+  campaigns?: DiscountCampaign[];
+  quizzes?: QuizPublic[];
   onSelectSeller?: (sellerId: string) => void;
 }
 
-type SellerTab = 'overview' | 'products' | 'orders' | 'shop';
+type SellerTab = 'overview' | 'products' | 'orders' | 'offers' | 'shop';
 type ProductFilterStatus = 'all' | 'live' | 'draft' | 'out';
 
 const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c.key !== 'all') as {
@@ -179,6 +194,8 @@ export function SellerCenterDrawer({
   user,
   langCode,
   storeName = 'Mallika Fashion House A to Z',
+  campaigns = [],
+  quizzes = [],
   onSelectSeller,
 }: SellerCenterDrawerProps) {
   const [seller, setSeller] = useState<SellerProfile | null>(null);
@@ -192,6 +209,7 @@ export function SellerCenterDrawer({
   const [savingShop, setSavingShop] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [togglingCampaignId, setTogglingCampaignId] = useState<string | null>(null);
 
   // Inventory filter & inline controls
   const [productSearch, setProductSearch] = useState('');
@@ -203,6 +221,37 @@ export function SellerCenterDrawer({
   // Orders filter controls
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('all');
+
+  const handleToggleCampaignOptIn = async (campaign: DiscountCampaign) => {
+    if (!user?.uid || !seller) return;
+    const currentIds = Array.isArray(seller.optedInCampaignIds)
+      ? seller.optedInCampaignIds
+      : [];
+    const currentlyOptedIn = currentIds.includes(campaign.id);
+    const nextOptIn = !currentlyOptedIn;
+
+    setTogglingCampaignId(campaign.id);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const nextIds = await toggleSellerCampaignOptIn(
+        user.uid,
+        currentIds,
+        campaign.id,
+        nextOptIn,
+      );
+      setSeller((prev) => (prev ? { ...prev, optedInCampaignIds: nextIds } : prev));
+      setStatusMsg(
+        nextOptIn
+          ? `"${campaign.title}" অফারে আপনার শপ যুক্ত হয়েছে! আপনার প্রকাশিত পণ্যে ${campaign.discountPercent}% ছাড় দেখা যাবে।`
+          : `"${campaign.title}" অফার থেকে আপনার শপ সরানো হয়েছে।`,
+      );
+    } catch {
+      setErrorMsg('অফারের সেটিংস আপডেট করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+    } finally {
+      setTogglingCampaignId(null);
+    }
+  };
 
   // Shop registration / profile form
   const [shopName, setShopName] = useState('');
@@ -313,12 +362,12 @@ export function SellerCenterDrawer({
   };
 
   const handleCopyText = async (value: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyTextSafe(value);
+    if (ok) {
       setCopiedId(value);
       showToast(`${label} কপি হয়েছে: ${value}`);
       window.setTimeout(() => setCopiedId((prev) => (prev === value ? null : prev)), 2000);
-    } catch {
+    } else {
       setErrorMsg('কপি করা যায়নি।');
     }
   };
@@ -327,18 +376,9 @@ export function SellerCenterDrawer({
     setAuthLoading(true);
     setErrorMsg('');
     try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      if (code === 'auth/unauthorized-domain') {
-        setErrorMsg(
-          `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
-        );
-      } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Google লগইন করা যায়নি।');
+      const result = await signInWithGoogleSafe(auth, googleProvider);
+      if (!result.ok && !result.silent) {
+        setErrorMsg(result.message || 'Google লগইন করা যায়নি।');
       }
     } finally {
       setAuthLoading(false);
@@ -1106,9 +1146,9 @@ export function SellerCenterDrawer({
                     </div>
                   </div>
 
-                  {/* 4-Tab Bar */}
+                  {/* 5-Tab Bar */}
                   <nav
-                    className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
                     aria-label="সেলার নেভিগেশন"
                   >
                     {[
@@ -1126,6 +1166,11 @@ export function SellerCenterDrawer({
                         key: 'orders' as const,
                         label: `অর্ডারসমূহ (${myOrders.length})`,
                         icon: ShoppingBag,
+                      },
+                      {
+                        key: 'offers' as const,
+                        label: `অফার ও ভাউচার`,
+                        icon: Percent,
                       },
                       {
                         key: 'shop' as const,
@@ -2088,7 +2133,224 @@ export function SellerCenterDrawer({
                     </div>
                   )}
 
-                  {/* TAB 4: SHOP SETTINGS + LIVE PREVIEW */}
+                  {/* TAB 4: SPECIAL DISCOUNT CAMPAIGNS (OPT-IN) & QUESTION VOUCHERS (LOCKED) */}
+                  {activeTab === 'offers' && (() => {
+                    const nowMs = Date.now();
+                    const visibleCampaigns = campaigns.filter((c) => {
+                      const phase = getCampaignPhase(c, nowMs);
+                      return c.active && (phase === 'live' || phase === 'upcoming');
+                    });
+                    const optedIds = new Set(
+                      Array.isArray(seller.optedInCampaignIds)
+                        ? seller.optedInCampaignIds
+                        : [],
+                    );
+                    const liveSellerProductsCount = myProducts.filter(
+                      (p) => p.published !== false && !isOutOfStock(p.stockStatus),
+                    ).length;
+
+                    return (
+                      <div className="space-y-5">
+                        {/* Section A: Optional Special Discount Campaigns */}
+                        <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden">
+                          <div className="px-5 py-4 border-b border-[#F0F0F0] flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h4 className="text-sm font-bold text-[#212121] flex items-center gap-2">
+                                <Flame className="w-4 h-4 text-[#F85606]" />
+                                <span>বিশেষ ডিসকাউন্ট ক্যাম্পেইন (আপনার ঐচ্ছিক)</span>
+                              </h4>
+                              <p className="text-xs text-[#6B7280] mt-1">
+                                অ্যাডমিন নির্ধারিত সময়ের জন্য বিশেষ ছাড়ের ক্যাম্পেইন চালু করলে আপনি চাইলে আপনার শপ যুক্ত করতে পারেন অথবা বন্ধ রাখতে পারেন।
+                              </p>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-[#FFF2EB] text-[#C2410C] border border-[#FED7AA] text-[11px] font-semibold">
+                              সেলার ঐচ্ছিক
+                            </span>
+                          </div>
+
+                          <div className="p-4 sm:p-5 space-y-3">
+                            {visibleCampaigns.length === 0 ? (
+                              <div className="py-8 text-center text-sm text-[#757575]">
+                                <Flame className="w-8 h-8 mx-auto mb-2 text-[#D1D5DB]" />
+                                বর্তমানে কোনো চলমান বা আসন্ন বিশেষ ডিসকাউন্ট ক্যাম্পেইন নেই।
+                              </div>
+                            ) : (
+                              visibleCampaigns.map((camp) => {
+                                const phase = getCampaignPhase(camp, nowMs);
+                                const isOptedIn = optedIds.has(camp.id);
+                                const isBusy = togglingCampaignId === camp.id;
+                                return (
+                                  <div
+                                    key={camp.id}
+                                    className={`rounded-xl border p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                                      isOptedIn
+                                        ? 'bg-[#F0FDF4] border-[#86EFAC]'
+                                        : 'bg-[#FAFAFA] border-[#E5E7EB]'
+                                    }`}
+                                  >
+                                    <div className="space-y-1.5 min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="px-2 py-0.5 rounded bg-[#F85606] text-white text-xs font-extrabold tabular-nums">
+                                          -{camp.discountPercent}%
+                                        </span>
+                                        <h5 className="text-sm font-bold text-[#1F2937]">
+                                          {camp.title}
+                                        </h5>
+                                        <span
+                                          className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                            phase === 'live'
+                                              ? 'bg-[#DCFCE7] text-[#15803D]'
+                                              : 'bg-[#FEF3C7] text-[#92400E]'
+                                          }`}
+                                        >
+                                          {phase === 'live' ? 'এখন চলছে' : 'আসন্ন'}
+                                        </span>
+                                      </div>
+                                      {camp.description && (
+                                        <p className="text-xs text-[#525252]">
+                                          {camp.description}
+                                        </p>
+                                      )}
+                                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6B7280]">
+                                        <span className="inline-flex items-center gap-1">
+                                          <CalendarClock className="w-3.5 h-3.5 text-[#F85606]" />
+                                          {formatScheduleWindow(camp.startAtMs, camp.endAtMs, langCode)}
+                                        </span>
+                                        <span>
+                                          {isOptedIn
+                                            ? `আপনার ${liveSellerProductsCount}টি পণ্যে এই ছাড় প্রযোজ্য হবে`
+                                            : 'যোগ দিলে আপনার প্রকাশিত পণ্যে এই ছাড় দেখা যাবে'}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleToggleCampaignOptIn(camp)}
+                                      className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+                                        isOptedIn
+                                          ? 'bg-white text-[#B91C1C] border border-[#FCA5A5] hover:bg-[#FEF2F2]'
+                                          : 'bg-[#F85606] text-white hover:bg-[#E04D05]'
+                                      }`}
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : isOptedIn ? (
+                                        <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                                      ) : (
+                                        <Plus className="w-3.5 h-3.5" />
+                                      )}
+                                      <span>
+                                        {isOptedIn ? 'চালু আছে — বন্ধ করুন' : 'অফারে যোগ দিন'}
+                                      </span>
+                                    </button>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Section B: Seller's Own Store Promo Codes */}
+                        {user?.uid && (
+                          <SellerPromoCodesCard
+                            sellerUid={user.uid}
+                            sellerName={seller.shopName}
+                            langCode={langCode}
+                            onStatus={setStatusMsg}
+                            onError={setErrorMsg}
+                          />
+                        )}
+
+                        {/* Section C: Platform-Mandatory Question Vouchers / Quiz Coupons (Locked) */}
+                        <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden">
+                          <div className="px-5 py-4 border-b border-[#F0F0F0] flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h4 className="text-sm font-bold text-[#212121] flex items-center gap-2">
+                                <Lock className="w-4 h-4 text-[#7A1C32]" />
+                                <span>কোশ্চেন ভাউচার / কুইজ কুপন (প্ল্যাটফর্ম বাধ্যতামূলক)</span>
+                              </h4>
+                              <p className="text-xs text-[#6B7280] mt-1">
+                                কোশ্চেন ভাউচারগুলো সম্পূর্ণ প্ল্যাটফর্ম অ্যাডমিন দ্বারা পরিচালিত হয়। এটি সকল শপের জন্য বাধ্যতামূলক এবং সেলার এখান থেকে বন্ধ করতে পারবে না।
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDF2F8] text-[#7A1C32] border border-[#FBCFE8] text-[11px] font-semibold">
+                              <Lock className="w-3 h-3" />
+                              বন্ধ করা যাবে না
+                            </span>
+                          </div>
+
+                          <div className="p-4 sm:p-5 space-y-2.5">
+                            {quizzes.length === 0 ? (
+                              <div className="py-6 text-center text-sm text-[#757575]">
+                                বর্তমানে কোনো সক্রিয় কোশ্চেন ভাউচার চালু নেই।
+                              </div>
+                            ) : (
+                              quizzes.map((qz) => {
+                                const phase = getQuizPhase(qz, nowMs);
+                                return (
+                                  <div
+                                    key={qz.id}
+                                    className="rounded-xl border border-[#E5E7EB] bg-[#FAF8F5] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                  >
+                                    <div className="space-y-1 min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="px-2 py-0.5 rounded bg-[#7A1C32] text-white font-mono text-[11px] font-bold">
+                                          {qz.couponCode}
+                                        </span>
+                                        <span className="text-xs font-bold text-[#1F2937]">
+                                          {qz.rewardTitle}
+                                        </span>
+                                        <span
+                                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                            phase === 'live'
+                                              ? 'bg-[#DCFCE7] text-[#15803D]'
+                                              : 'bg-[#FEF3C7] text-[#92400E]'
+                                          }`}
+                                        >
+                                          {phase === 'live' ? 'সক্রিয়' : phase === 'upcoming' ? 'আসন্ন' : 'মেয়াদোত্তীর্ণ'}
+                                        </span>
+                                      </div>
+                                      <p className="text-xs text-[#525252] line-clamp-2">
+                                        {qz.question}
+                                      </p>
+                                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6B7280]">
+                                        <span>
+                                          ছাড়:{' '}
+                                          <strong className="text-[#1F2937]">
+                                            {qz.discountType === 'percent'
+                                              ? `${qz.discountValue}%`
+                                              : formatBDT(qz.discountValue, langCode)}
+                                          </strong>
+                                        </span>
+                                        <span>
+                                          ন্যূনতম অর্ডার: {formatBDT(qz.minOrderAmount, langCode)}
+                                        </span>
+                                        {(qz.startAtMs || qz.endAtMs) && (
+                                          <span className="inline-flex items-center gap-1">
+                                            <CalendarClock className="w-3 h-3 text-[#7A1C32]" />
+                                            {formatScheduleWindow(qz.startAtMs, qz.endAtMs, langCode)}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFE6D8] border border-[#D9CDB8] text-[11px] font-semibold text-[#5C1A29]">
+                                      <Lock className="w-3.5 h-3.5" />
+                                      <span>প্ল্যাটফর্ম বাধ্যতামূলক</span>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* TAB 5: SHOP SETTINGS + LIVE PREVIEW */}
                   {activeTab === 'shop' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                       <form

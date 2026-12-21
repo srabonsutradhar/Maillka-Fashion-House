@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { signOut, type User } from 'firebase/auth';
+import { copyTextSafe, signInWithGoogleSafe } from '../lib/authHelpers';
 import {
   AlertCircle,
   Award,
   Check,
   CheckCircle2,
+  Coins,
   Copy,
   Gift,
   HelpCircle,
@@ -32,11 +34,13 @@ import {
 import type {
   QuizPublic,
   StoredOrder,
+  UserCoinsWallet,
   UserCoupon,
   UserProfile,
 } from '../types/store';
 import { BrandLogo } from './BrandLogo';
 import { LUXURY_EASE } from './MotionPrimitives';
+import { DailyCoinsCard } from './profile/DailyCoinsCard';
 
 interface CustomerProfileDrawerProps {
   isOpen: boolean;
@@ -44,6 +48,7 @@ interface CustomerProfileDrawerProps {
   user: User | null;
   isAdmin: boolean;
   profile: UserProfile | null;
+  coinsWallet?: UserCoinsWallet | null;
   quizzes: QuizPublic[];
   coupons: UserCoupon[];
   orders: StoredOrder[];
@@ -63,6 +68,7 @@ export function CustomerProfileDrawer({
   user,
   isAdmin,
   profile,
+  coinsWallet = null,
   quizzes,
   coupons,
   orders,
@@ -128,20 +134,9 @@ export function CustomerProfileDrawer({
     setAuthLoading(true);
     setErrorMsg('');
     try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      if (code === 'auth/unauthorized-domain') {
-        setErrorMsg(
-          `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
-        );
-      } else {
-        setErrorMsg(
-          err instanceof Error ? err.message : t.googleSignInError,
-        );
+      const result = await signInWithGoogleSafe(auth, googleProvider);
+      if (!result.ok && !result.silent) {
+        setErrorMsg(result.message || t.googleSignInError);
       }
     } finally {
       setAuthLoading(false);
@@ -260,11 +255,13 @@ export function CustomerProfileDrawer({
   };
 
   const handleCopyCoupon = (code: string) => {
-    void navigator.clipboard?.writeText(code);
-    setCopiedCode(code);
-    window.setTimeout(() => {
-      setCopiedCode((prev) => (prev === code ? null : prev));
-    }, 2000);
+    void copyTextSafe(code).then((ok) => {
+      if (!ok) return;
+      setCopiedCode(code);
+      window.setTimeout(() => {
+        setCopiedCode((prev) => (prev === code ? null : prev));
+      }, 2000);
+    });
   };
 
   const formatCouponValue = (coupon: {
@@ -500,6 +497,36 @@ export function CustomerProfileDrawer({
                     </div>
                   )}
 
+                  {/* Daily Login Coins Quick Banner inside Profile */}
+                  {activeTab === 'profile' && (
+                    <div className="bg-gradient-to-r from-[#FFFBEB] to-[#FFF7ED] border border-[#FCD34D] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span className="w-10 h-10 rounded-full bg-[#F59E0B] text-white flex items-center justify-center shrink-0">
+                          <Coins className="w-5 h-5" />
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-[#78350F]">
+                            {langCode === 'bn'
+                              ? `আপনার কয়েন ব্যালেন্স: ${formatCount(coinsWallet?.coinsBalance ?? 0, langCode)} কয়েন`
+                              : `Your Coin Balance: ${coinsWallet?.coinsBalance ?? 0} coins`}
+                          </p>
+                          <p className="text-[11px] text-[#92400E]">
+                            {langCode === 'bn'
+                              ? 'প্রতিদিন লগইন করে কয়েন নিন ও ডিসকাউন্ট ভাউচারে রূপান্তর করুন'
+                              : 'Check in daily for coins and redeem them into vouchers'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('quizzes')}
+                        className="px-3.5 py-2 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        {langCode === 'bn' ? 'কয়েন সংগ্রহ ও ভাউচার' : 'Collect Coins'}
+                      </button>
+                    </div>
+                  )}
+
                   {/* Seller Center Card for any verified member to open a business shop */}
                   {onOpenSellerCenter && activeTab === 'profile' && (
                     <div className="bg-[#FAF6EE] border border-[#D9CDB8] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -672,9 +699,18 @@ export function CustomerProfileDrawer({
                     </form>
                   )}
 
-                  {/* Tab 2: Quizzes & Earned Coupons */}
+                  {/* Tab 2: Daily Login Coins, Quizzes & Earned Coupons */}
                   {activeTab === 'quizzes' && (
                     <div className="space-y-6">
+                      {/* Daily Login Coins Wallet & Redemption */}
+                      <DailyCoinsCard
+                        uid={user.uid}
+                        wallet={coinsWallet}
+                        langCode={langCode}
+                        onStatus={setStatusMsg}
+                        onError={setErrorMsg}
+                      />
+
                       {/* Earned Coupons Wallet */}
                       <div className="bg-white border border-[#E4E0D8] rounded-xl p-5 space-y-3">
                         <div className="flex items-center justify-between gap-2">
@@ -698,6 +734,11 @@ export function CustomerProfileDrawer({
                             </button>
                           )}
                         </div>
+                        <p className="text-[11px] text-[#57534E]">
+                          {langCode === 'bn'
+                            ? 'প্রতিটি কোশ্চেন ভাউচার এবং কয়েন ভাউচার একজন গ্রাহক শুধুমাত্র একবারই ব্যবহার করতে পারবেন।'
+                            : 'Each Question Voucher and Coin Voucher can only be used once per customer.'}
+                        </p>
 
                         {coupons.length === 0 ? (
                           <p className="text-xs text-[#57534E] bg-[#FAF9F6] border border-[#E4E0D8] rounded-lg p-3.5">
@@ -721,6 +762,15 @@ export function CustomerProfileDrawer({
                                     </span>
                                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#7A1C32] text-white">
                                       {formatCouponValue(coupon)}
+                                    </span>
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F3ECE1] text-[#57534E]">
+                                      {coupon.source === 'coin'
+                                        ? langCode === 'bn'
+                                          ? 'কয়েন ভাউচার'
+                                          : 'Coin Voucher'
+                                        : langCode === 'bn'
+                                          ? 'কোশ্চেন ভাউচার'
+                                          : 'Question Voucher'}
                                     </span>
                                     {coupon.used ? (
                                       <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#E4E0D8] text-[#57534E]">

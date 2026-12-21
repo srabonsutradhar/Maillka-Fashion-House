@@ -146,12 +146,12 @@ async function getPublishedSeoSnapshot(): Promise<SeoSnapshot> {
   try {
     const [designRes, productsRes] = await Promise.all([
       fetch(`${baseFirestore}/storeSettings/published`, {
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(3500),
       }),
       fetch(`${baseFirestore}:runQuery`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(3500),
         body: JSON.stringify({
           structuredQuery: {
             from: [{ collectionId: 'products' }],
@@ -410,6 +410,8 @@ function injectSeoIntoHtml(
     `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
     `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
     `<meta property="og:image" content="${escapeHtmlAttr(imageUrl)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtmlAttr(`${snapshot.storeName} Logo`)}" />`,
+    `<meta property="og:locale" content="bn_BD" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`,
@@ -423,7 +425,7 @@ function injectSeoIntoHtml(
   const cleaned = rawHtml
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta\s+[^>]*name=["'](?:description|keywords|robots|google-site-verification|twitter:[^"']+)["'][^>]*>/gi, '')
-    .replace(/<meta\s+[^>]*property=["']og:(?:type|url|site_name|title|description|image)["'][^>]*>/gi, '')
+    .replace(/<meta\s+[^>]*property=["']og:(?:type|url|site_name|title|description|image|image:alt|locale)["'][^>]*>/gi, '')
     .replace(/<link\s+[^>]*rel=["']canonical["'][^>]*>/gi, '');
 
   return cleaned.replace(/<\/head>/i, () => `    ${headTags}\n  </head>`);
@@ -722,14 +724,19 @@ async function startServer() {
   });
 
   app.post('/api/seo/refresh-cache', adminCheckRateLimiter, async (req, res) => {
-    const authCheck = await verifyAdminIdToken(req.headers.authorization);
-    if (!authCheck.ok) {
-      res.status(403).json({ error: authCheck.error });
-      return;
+    try {
+      const authCheck = await verifyAdminIdToken(req.headers.authorization);
+      if (!authCheck.ok) {
+        res.status(403).json({ error: authCheck.error });
+        return;
+      }
+      seoCache = null;
+      await getPublishedSeoSnapshot();
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('SEO cache refresh error:', err);
+      res.status(500).json({ error: 'SEO ক্যাশ রিফ্রেশ করা যায়নি।' });
     }
-    seoCache = null;
-    await getPublishedSeoSnapshot();
-    res.json({ ok: true });
   });
 
   app.get('/robots.txt', (req, res) => {
@@ -750,72 +757,86 @@ async function startServer() {
   });
 
   app.get('/sitemap.xml', async (req, res) => {
-    const baseUrl = resolveBaseUrl(req);
-    const snapshot = await getPublishedSeoSnapshot();
-    const todayIso = new Date().toISOString().split('T')[0];
+    try {
+      const baseUrl = resolveBaseUrl(req);
+      const snapshot = await getPublishedSeoSnapshot();
+      const todayIso = new Date().toISOString().split('T')[0];
 
-    const urlEntries: string[] = [
-      `  <url>\n    <loc>${escapeXml(`${baseUrl}/`)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
-      ...CATEGORY_SLUGS.map(
-        (slug) =>
-          `  <url>\n    <loc>${escapeXml(`${baseUrl}/?category=${slug}`)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-      ),
-      ...snapshot.products.map((product) => {
-        const loc = `${baseUrl}/?product=${encodeURIComponent(product.id)}`;
-        const imgLoc = toAbsoluteUrl(baseUrl, product.image);
-        return [
-          '  <url>',
-          `    <loc>${escapeXml(loc)}</loc>`,
-          `    <lastmod>${todayIso}</lastmod>`,
-          '    <changefreq>weekly</changefreq>',
-          '    <priority>0.8</priority>',
-          '    <image:image>',
-          `      <image:loc>${escapeXml(imgLoc)}</image:loc>`,
-          `      <image:title>${escapeXml(product.name)}</image:title>`,
-          '    </image:image>',
-          '  </url>',
-        ].join('\n');
-      }),
-    ];
+      const urlEntries: string[] = [
+        `  <url>\n    <loc>${escapeXml(`${baseUrl}/`)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+        ...CATEGORY_SLUGS.map(
+          (slug) =>
+            `  <url>\n    <loc>${escapeXml(`${baseUrl}/?category=${slug}`)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+        ),
+        ...snapshot.products.map((product) => {
+          const loc = `${baseUrl}/?product=${encodeURIComponent(product.id)}`;
+          const imgLoc = toAbsoluteUrl(baseUrl, product.image);
+          return [
+            '  <url>',
+            `    <loc>${escapeXml(loc)}</loc>`,
+            `    <lastmod>${todayIso}</lastmod>`,
+            '    <changefreq>weekly</changefreq>',
+            '    <priority>0.8</priority>',
+            '    <image:image>',
+            `      <image:loc>${escapeXml(imgLoc)}</image:loc>`,
+            `      <image:title>${escapeXml(product.name)}</image:title>`,
+            '    </image:image>',
+            '  </url>',
+          ].join('\n');
+        }),
+      ];
 
-    const xml = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
-      ...urlEntries,
-      '</urlset>',
-      '',
-    ].join('\n');
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+        ...urlEntries,
+        '</urlset>',
+        '',
+      ].join('\n');
 
-    res
-      .type('application/xml; charset=utf-8')
-      .setHeader('Cache-Control', 'public, max-age=1800')
-      .send(xml);
+      res
+        .type('application/xml; charset=utf-8')
+        .setHeader('Cache-Control', 'public, max-age=1800')
+        .send(xml);
+    } catch (err) {
+      console.error('Sitemap generation error:', err);
+      res.status(500).type('text/plain; charset=utf-8').send('Sitemap unavailable');
+    }
   });
 
   // Google Search Console HTML File Verification support
   app.get(/^\/(google[a-zA-Z0-9_-]{4,64}\.html)$/, async (req, res, next) => {
-    const requestedFile = req.params[0];
-    const snapshot = await getPublishedSeoSnapshot();
-    if (snapshot.googleVerificationFile && requestedFile === snapshot.googleVerificationFile) {
-      res
-        .type('text/html; charset=utf-8')
-        .send(`google-site-verification: ${requestedFile}`);
-      return;
+    try {
+      const requestedFile = req.params[0];
+      const snapshot = await getPublishedSeoSnapshot();
+      if (snapshot.googleVerificationFile && requestedFile === snapshot.googleVerificationFile) {
+        res
+          .type('text/html; charset=utf-8')
+          .send(`google-site-verification: ${requestedFile}`);
+        return;
+      }
+      next();
+    } catch (err) {
+      next(err);
     }
-    next();
   });
 
   app.post('/api/admin/verify', adminCheckRateLimiter, async (req, res) => {
-    const authCheck = await verifyAdminIdToken(req.headers.authorization);
-    if (!authCheck.ok) {
+    try {
+      const authCheck = await verifyAdminIdToken(req.headers.authorization);
+      if (!authCheck.ok) {
+        res.json({ isAdmin: false });
+        return;
+      }
+      res.json({
+        isAdmin: true,
+        isMainOwner: authCheck.isMainOwner,
+        mainOwnerEmail: BOOTSTRAP_ADMIN_EMAIL.toLowerCase(),
+      });
+    } catch (err) {
+      console.error('Admin verify API error:', err);
       res.json({ isAdmin: false });
-      return;
     }
-    res.json({
-      isAdmin: true,
-      isMainOwner: authCheck.isMainOwner,
-      mainOwnerEmail: BOOTSTRAP_ADMIN_EMAIL.toLowerCase(),
-    });
   });
 
   app.post('/api/translate', aiRateLimiter, async (req, res) => {
@@ -1001,46 +1022,50 @@ async function startServer() {
     },
     uploadJsonParser,
     async (req, res) => {
+      try {
+        const { dataUrl } = (req.body || {}) as { dataUrl?: string };
+        if (!dataUrl || typeof dataUrl !== 'string') {
+          res.status(400).json({ error: 'ছবির ডাটা পাওয়া যায়নি।' });
+          return;
+        }
 
-    const { dataUrl } = req.body as { dataUrl?: string };
-    if (!dataUrl || typeof dataUrl !== 'string') {
-      res.status(400).json({ error: 'ছবির ডাটা পাওয়া যায়নি।' });
-      return;
-    }
+        const match = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(
+          dataUrl.trim(),
+        );
+        if (!match) {
+          res.status(400).json({
+            error: 'শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।',
+          });
+          return;
+        }
 
-    const match = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(
-      dataUrl.trim(),
-    );
-    if (!match) {
-      res.status(400).json({
-        error: 'শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।',
-      });
-      return;
-    }
+        const buffer = Buffer.from(match[2], 'base64');
+        if (buffer.length === 0 || buffer.length > 2.5 * 1024 * 1024) {
+          res.status(400).json({
+            error: 'ছবির আকার ২.৫ মেগাবাইটের মধ্যে হতে হবে।',
+          });
+          return;
+        }
 
-    const buffer = Buffer.from(match[2], 'base64');
-    if (buffer.length === 0 || buffer.length > 2.5 * 1024 * 1024) {
-      res.status(400).json({
-        error: 'ছবির আকার ২.৫ মেগাবাইটের মধ্যে হতে হবে।',
-      });
-      return;
-    }
+        const ext = detectImageExtension(buffer);
+        if (!ext) {
+          res.status(400).json({ error: 'অকার্যকর ছবির ফরম্যাট।' });
+          return;
+        }
 
-    const ext = detectImageExtension(buffer);
-    if (!ext) {
-      res.status(400).json({ error: 'অকার্যকর ছবির ফরম্যাট।' });
-      return;
-    }
+        const filename = `mfh-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+        const resolvedPath = path.resolve(UPLOADS_DIR, filename);
+        if (!resolvedPath.startsWith(UPLOADS_DIR + path.sep)) {
+          res.status(400).json({ error: 'অকার্যকর ফাইল পাথ।' });
+          return;
+        }
 
-    const filename = `mfh-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-    const resolvedPath = path.resolve(UPLOADS_DIR, filename);
-    if (!resolvedPath.startsWith(UPLOADS_DIR + path.sep)) {
-      res.status(400).json({ error: 'অকার্যকর ফাইল পাথ।' });
-      return;
-    }
-
-    await fs.promises.writeFile(resolvedPath, buffer);
-    res.status(201).json({ url: `/uploads/${filename}` });
+        await fs.promises.writeFile(resolvedPath, buffer);
+        res.status(201).json({ url: `/uploads/${filename}` });
+      } catch (err) {
+        console.error('Upload image API error:', err);
+        res.status(500).json({ error: 'ছবি সংরক্ষণ করতে সমস্যা হয়েছে।' });
+      }
     },
   );
 
@@ -1340,7 +1365,32 @@ ${JSON.stringify(catalogSummary, null, 2)}
     res.status(201).json(confirmation);
   });
 
+  // Return clean 404 JSON for unknown /api/* endpoints in both dev and production
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Serve Web App Manifest with the standard MIME type on all browsers/phones
+  app.get('/manifest.webmanifest', (_req, res, next) => {
+    const publicManifest = path.resolve(__dirname, 'public', 'manifest.webmanifest');
+    const distManifest = path.resolve(__dirname, 'dist', 'manifest.webmanifest');
+    const manifestPath = fs.existsSync(distManifest) ? distManifest : publicManifest;
+    if (!fs.existsSync(manifestPath)) {
+      next();
+      return;
+    }
+    res
+      .status(200)
+      .setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+      .setHeader('Cache-Control', 'public, max-age=3600')
+      .sendFile(manifestPath);
+  });
+
   const httpServer = http.createServer(app);
+  // Prevent reverse-proxy 502 Bad Gateway drops caused by Node's 5s default keepAliveTimeout
+  httpServer.keepAliveTimeout = 65_000;
+  httpServer.headersTimeout = 66_000;
+  httpServer.requestTimeout = 60_000;
 
   if (process.env.NODE_ENV !== 'production') {
     const isHmrDisabled =
@@ -1357,10 +1407,15 @@ ${JSON.stringify(catalogSummary, null, 2)}
     });
 
     app.use(async (req, res, next) => {
+      const accept = String(req.headers.accept || '');
+      const wantsNonHtml =
+        accept.length > 0 &&
+        !accept.includes('text/html') &&
+        !accept.includes('*/*');
       if (
         req.method === 'GET' &&
         (req.path === '/' || req.path === '/index.html') &&
-        req.headers.accept?.includes('text/html')
+        !wantsNonHtml
       ) {
         try {
           const indexPath = path.resolve(__dirname, 'index.html');
@@ -1368,7 +1423,13 @@ ${JSON.stringify(catalogSummary, null, 2)}
           const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
           const snapshot = await getPublishedSeoSnapshot();
           const finalHtml = injectSeoIntoHtml(transformed, req, snapshot);
-          res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+          res
+            .status(200)
+            .set({
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-cache',
+            })
+            .send(finalHtml);
           return;
         } catch (err) {
           vite.ssrFixStacktrace(err as Error);
@@ -1387,10 +1448,15 @@ ${JSON.stringify(catalogSummary, null, 2)}
             next();
             return;
           }
-          const patched = mod.code.replace(
-            'transport.connect(createHMRHandler(handleMessage));',
-            '/* HMR WebSocket disabled in this environment */',
-          );
+          const patched = mod.code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket disabled in this environment */',
+            )
+            .replace(
+              /async connect\(handlers\)\s*\{\s*try\s*\{\s*await wsTransport\.connect\(handlers\);/,
+              'async connect(handlers) { return; try { await wsTransport.connect(handlers);',
+            );
           res
             .status(200)
             .set({
@@ -1407,7 +1473,19 @@ ${JSON.stringify(catalogSummary, null, 2)}
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir, { index: false }));
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '7d',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
     app.get('*', async (req, res) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ error: 'Not found' });
@@ -1418,16 +1496,77 @@ ${JSON.stringify(catalogSummary, null, 2)}
         const rawHtml = await fs.promises.readFile(indexPath, 'utf8');
         const snapshot = await getPublishedSeoSnapshot();
         const finalHtml = injectSeoIntoHtml(rawHtml, req, snapshot);
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(finalHtml);
+        res
+          .status(200)
+          .set({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          })
+          .send(finalHtml);
       } catch {
         res.sendFile(path.join(distDir, 'index.html'));
       }
     });
   }
 
+  // Global Express error handler — prevents hung connections and gateway timeouts
+  app.use(
+    (
+      err: { status?: number; statusCode?: number; type?: string; message?: string },
+      req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      if (res.headersSent) return;
+      const status =
+        typeof err.status === 'number'
+          ? err.status
+          : typeof err.statusCode === 'number'
+            ? err.statusCode
+            : err.type === 'entity.parse.failed'
+              ? 400
+              : 500;
+      if (status >= 500) {
+        console.error('Server error:', err.message || err);
+      }
+      if (req.path.startsWith('/api/')) {
+        res.status(status).json({
+          error:
+            err.type === 'entity.too.large'
+              ? 'অনুরোধের আকার নির্ধারিত সীমার চেয়ে বেশি।'
+              : err.type === 'entity.parse.failed'
+                ? 'অবৈধ JSON অনুরোধ পাঠানো হয়েছে।'
+                : 'সার্ভারে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+        });
+        return;
+      }
+      res.status(status).type('text/plain; charset=utf-8').send('Temporary server error');
+    },
+  );
+
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    console.error('HTTP server error:', err.message);
+    if (err.code === 'EADDRINUSE') {
+      process.exit(1);
+    }
+  });
+
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`মল্লিকা ফ্যাশন হাউস A to Z (Mallika Fashion House A to Z) server listening on http://0.0.0.0:${PORT}`);
+    console.log(
+      `মল্লিকা ফ্যাশন হাউস A to Z (Mallika Fashion House A to Z) server listening on http://0.0.0.0:${PORT}`,
+    );
   });
 }
 
-startServer();
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection on server:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception on server:', err);
+});
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

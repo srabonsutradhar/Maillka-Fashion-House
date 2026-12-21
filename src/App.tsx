@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, type User } from 'firebase/auth';
 import { AlertCircle, Award, Check, User as UserIcon } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 const AdminPanelDrawer = lazy(() =>
@@ -30,6 +30,7 @@ import {
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import {
+  CampaignOfferBanner,
   CategoryDirectorySection,
   FlashDealsSection,
   KidsCornerSection,
@@ -48,6 +49,11 @@ import {
   containsBengaliScript,
   formatCount,
 } from './data/products';
+import {
+  applyCampaignsToProduct,
+  isCampaignLiveNow,
+  isQuizLiveNow,
+} from './lib/campaigns';
 import { auth, db } from './lib/firebase';
 import {
   PRESET_LANGUAGES,
@@ -61,9 +67,12 @@ import {
 import {
   recordStoreVisitOncePerSession,
   seedInitialCatalogIfEmpty,
+  subscribeActiveCampaigns,
   subscribeActiveQuizzes,
+  subscribeActiveSellerPromos,
   subscribeAdminEmails,
   subscribeAdminQuizzes,
+  subscribeAllCampaignsAdmin,
   subscribeAllProductsAdmin,
   subscribeAllReviewsAdmin,
   subscribeAllSellersAdmin,
@@ -74,6 +83,7 @@ import {
   subscribePublishedProducts,
   subscribePublishedReviews,
   subscribePurchaseEntriesAdmin,
+  subscribeUserCoinsWallet,
   subscribeUserCoupons,
   subscribeUserOrders,
   subscribeUserProfile,
@@ -85,14 +95,17 @@ import type {
   CartItem,
   CategoryKey,
   CustomerReview,
+  DiscountCampaign,
   Product,
   ProductColor,
   PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
   SellerProfile,
+  SellerPromoCode,
   StoreDesignSettings,
   StoredOrder,
+  UserCoinsWallet,
   UserCoupon,
   UserProfile,
 } from './types/store';
@@ -208,6 +221,14 @@ export default function App() {
   const [adminSellers, setAdminSellers] = useState<SellerProfile[]>([]);
   const [activeQuizzes, setActiveQuizzes] = useState<QuizPublic[]>([]);
   const [adminQuizzes, setAdminQuizzes] = useState<QuizAdminItem[]>([]);
+  const [publicCampaigns, setPublicCampaigns] = useState<DiscountCampaign[]>([]);
+  const [adminCampaigns, setAdminCampaigns] = useState<DiscountCampaign[]>([]);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Auth, Customer Profile & Admin status (never exposes admin email in public UI)
   const [authReady, setAuthReady] = useState<boolean>(false);
@@ -216,8 +237,10 @@ export default function App() {
   const [mainOwnerEmail, setMainOwnerEmail] = useState<string>('');
   const [adminEmails, setAdminEmails] = useState<AdminEmailAccess[]>([]);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [userCoinsWallet, setUserCoinsWallet] = useState<UserCoinsWallet | null>(null);
   const [userCoupons, setUserCoupons] = useState<UserCoupon[]>([]);
   const [userOrders, setUserOrders] = useState<StoredOrder[]>([]);
+  const [activeSellerPromos, setActiveSellerPromos] = useState<SellerPromoCode[]>([]);
 
   const userUid = user?.uid ?? null;
   const userEmailVerified = Boolean(user?.emailVerified);
@@ -279,6 +302,16 @@ export default function App() {
       (err) => console.warn('Approved sellers subscription issue:', err.message),
     );
 
+    const unsubCampaigns = subscribeActiveCampaigns(
+      (campList) => setPublicCampaigns(campList),
+      (err) => console.warn('Active campaigns subscription issue:', err.message),
+    );
+
+    const unsubSellerPromos = subscribeActiveSellerPromos(
+      (promoList) => setActiveSellerPromos(promoList),
+      (err) => console.warn('Active seller promos subscription issue:', err.message),
+    );
+
     return () => {
       unsubProducts();
       unsubDesign();
@@ -286,6 +319,8 @@ export default function App() {
       unsubVisitors();
       unsubReviews();
       unsubSellers();
+      unsubCampaigns();
+      unsubSellerPromos();
     };
   }, []);
 
@@ -293,6 +328,11 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
     let verifySeq = 0;
+
+    // Complete redirect-based Google Sign-In smoothly on iPhone Safari / mobile browsers
+    void getRedirectResult(auth).catch((err) => {
+      console.warn('Redirect sign-in completion issue:', err instanceof Error ? err.message : err);
+    });
 
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
       const reqId = ++verifySeq;
@@ -366,6 +406,7 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !userUid || !userEmailVerified) {
       setUserProfile(null);
+      setUserCoinsWallet(null);
       setUserCoupons([]);
       setUserOrders([]);
       return;
@@ -375,6 +416,11 @@ export default function App() {
       userUid,
       (prof) => setUserProfile(prof),
       (err) => console.warn('User profile subscription issue:', err.message),
+    );
+    const unsubCoins = subscribeUserCoinsWallet(
+      userUid,
+      (wallet) => setUserCoinsWallet(wallet),
+      (err) => console.warn('User coins subscription issue:', err.message),
     );
     const unsubCoupons = subscribeUserCoupons(
       userUid,
@@ -389,6 +435,7 @@ export default function App() {
 
     return () => {
       unsubProfile();
+      unsubCoins();
       unsubCoupons();
       unsubMyOrders();
     };
@@ -400,6 +447,7 @@ export default function App() {
       setOrders([]);
       setAdminSellers([]);
       setAdminQuizzes([]);
+      setAdminCampaigns([]);
       setAdminEmails([]);
       setPurchaseEntries([]);
       setAdminReviews([]);
@@ -452,6 +500,13 @@ export default function App() {
       (err) => console.warn('Admin quizzes subscription issue:', err.message),
     );
 
+    const unsubAdminCampaigns = subscribeAllCampaignsAdmin(
+      (campList) => {
+        setAdminCampaigns(campList);
+      },
+      (err) => console.warn('Admin campaigns subscription issue:', err.message),
+    );
+
     const unsubAdminEmails = subscribeAdminEmails(
       (emailList) => {
         setAdminEmails(emailList);
@@ -471,6 +526,7 @@ export default function App() {
       unsubPurchases();
       unsubAdminReviews();
       unsubAdminQuizzes();
+      unsubAdminCampaigns();
       unsubAdminEmails();
       unsubAdminSellers();
     };
@@ -951,12 +1007,34 @@ export default function App() {
     [t],
   );
 
+  const liveCampaigns = useMemo(
+    () => publicCampaigns.filter((c) => isCampaignLiveNow(c, nowMs)),
+    [publicCampaigns, nowMs],
+  );
+
+  const sellerById = useMemo(
+    () => new Map(approvedSellers.map((s) => [s.id, s])),
+    [approvedSellers],
+  );
+
+  const effectiveProducts: Product[] = useMemo(() => {
+    if (liveCampaigns.length === 0) return localizedProducts;
+    return localizedProducts.map(
+      (p) => applyCampaignsToProduct(p, liveCampaigns, sellerById).product,
+    );
+  }, [localizedProducts, liveCampaigns, sellerById]);
+
+  const liveQuizzes: QuizPublic[] = useMemo(
+    () => localizedQuizzes.filter((qz) => isQuizLiveNow(qz, nowMs)),
+    [localizedQuizzes, nowMs],
+  );
+
   const detailProduct = useMemo(
     () =>
       detailProductId
-        ? localizedProducts.find((p) => p.id === detailProductId) || null
+        ? effectiveProducts.find((p) => p.id === detailProductId) || null
         : null,
-    [detailProductId, localizedProducts],
+    [detailProductId, effectiveProducts],
   );
 
   // Sync URL query params & SEO head tags for deep-linking and search indexing
@@ -1064,7 +1142,7 @@ export default function App() {
   const filteredProducts = useMemo(() => {
     const queryText = searchQuery.trim().toLowerCase();
 
-    const list = localizedProducts.filter((product) => {
+    const list = effectiveProducts.filter((product) => {
       const matchesCategory =
         selectedCategory === 'all' || product.category === selectedCategory;
 
@@ -1099,7 +1177,7 @@ export default function App() {
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [localizedProducts, selectedCategory, selectedSellerId, searchQuery, sortOrder]);
+  }, [effectiveProducts, selectedCategory, selectedSellerId, searchQuery, sortOrder]);
 
   const activeSellerLabel = useMemo(() => {
     if (!selectedSellerId) return '';
@@ -1268,7 +1346,7 @@ export default function App() {
         <main className="flex-1 pb-8">
           {/* 1. Daraz Hero: Left Category Sidebar + Hover Mega-Menu | Campaign Slider | Right Seller Hub | Quick Channels */}
           <DarazHeroSection
-            products={localizedProducts}
+            products={effectiveProducts}
             langCode={selectedLang.code}
             t={t}
             onSelectCategory={(cat) => {
@@ -1284,9 +1362,21 @@ export default function App() {
             }}
           />
 
+          {/* 1.5 Time-Limited Special Discount Campaigns Banner */}
+          <CampaignOfferBanner
+            campaigns={liveCampaigns}
+            sellers={approvedSellers}
+            langCode={selectedLang.code}
+            onShopCampaign={() => {
+              setSelectedCategory('all');
+              setSelectedSellerId('');
+              scrollToSection('catalog');
+            }}
+          />
+
           {/* 2. Flash Sale Block (On Sale Now + Live Countdown + 6-Column Grid) */}
           <FlashDealsSection
-            products={localizedProducts}
+            products={effectiveProducts}
             langCode={selectedLang.code}
             t={t}
             onAddToCart={handleAddToCart}
@@ -1299,7 +1389,7 @@ export default function App() {
 
           {/* 3. Categories Flat Square Grid */}
           <CategoryDirectorySection
-            products={localizedProducts}
+            products={effectiveProducts}
             selectedCategory={selectedCategory}
             langCode={selectedLang.code}
             t={t}
@@ -1311,7 +1401,7 @@ export default function App() {
 
           {/* 4. Dedicated Step: Kids & Baby Zone (Age-group filtered) */}
           <KidsCornerSection
-            products={localizedProducts}
+            products={effectiveProducts}
             langCode={selectedLang.code}
             t={t}
             onAddToCart={handleAddToCart}
@@ -1325,7 +1415,7 @@ export default function App() {
           {/* 5. MallikaMall — Official & Verified Partner Shops */}
           <SellerShopsDirectory
             storeName={localizedDesign.storeName}
-            products={localizedProducts}
+            products={effectiveProducts}
             approvedSellers={approvedSellers}
             selectedSellerId={selectedSellerId}
             langCode={selectedLang.code}
@@ -1617,12 +1707,13 @@ export default function App() {
         <CartDrawer
           isOpen={isCartOpen}
           items={cartItems}
-          localizedProducts={localizedProducts}
+          localizedProducts={effectiveProducts}
           langCode={selectedLang.code}
           t={t}
           user={user}
           userProfile={userProfile}
           userCoupons={userCoupons}
+          sellerPromos={activeSellerPromos}
           onOpenProfile={(tab) => {
             setProfileInitialTab(tab || 'profile');
             setIsCartOpen(false);
@@ -1641,7 +1732,8 @@ export default function App() {
           user={user}
           isAdmin={isAdmin}
           profile={userProfile}
-          quizzes={localizedQuizzes}
+          coinsWallet={userCoinsWallet}
+          quizzes={liveQuizzes}
           coupons={userCoupons}
           orders={userOrders}
           langCode={selectedLang.code}
@@ -1661,6 +1753,8 @@ export default function App() {
               user={user}
               langCode={selectedLang.code}
               storeName={localizedDesign.storeName}
+              campaigns={publicCampaigns}
+              quizzes={liveQuizzes}
               onSelectSeller={(sid) => {
                 setSelectedSellerId(sid);
                 setIsSellerCenterOpen(false);
@@ -1689,6 +1783,7 @@ export default function App() {
               sellers={adminSellers}
               visitorCount={visitorCount}
               quizzes={adminQuizzes}
+              campaigns={adminCampaigns}
               onPreviewDesign={setPreviewDesign}
               onBackToProfile={() => {
                 setIsAdminOpen(false);

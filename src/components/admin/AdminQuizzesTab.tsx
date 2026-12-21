@@ -1,7 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { type User } from 'firebase/auth';
-import { Award, Edit3, Globe, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Award, CalendarClock, Edit3, Globe, Lock, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { formatBDT, type QuizSeedInput } from '../../data/products';
+import {
+  formatDateTimeLocalValue,
+  formatScheduleWindow,
+  getQuizPhase,
+  parseDateTimeLocalValue,
+} from '../../lib/campaigns';
 import {
   deleteQuizAdmin,
   saveQuizAdmin,
@@ -23,6 +29,8 @@ export function AdminQuizzesTab({
   onError,
 }: AdminQuizzesTabProps) {
   const [editingQuiz, setEditingQuiz] = useState<QuizSeedInput | null>(null);
+  const [startInput, setStartInput] = useState('');
+  const [endInput, setEndInput] = useState('');
   const [savingQuiz, setSavingQuiz] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -39,11 +47,28 @@ export function AdminQuizzesTab({
       return;
     }
 
+    const startAtMs = parseDateTimeLocalValue(startInput);
+    const endAtMs = parseDateTimeLocalValue(endInput);
+    if (startAtMs && endAtMs && endAtMs <= startAtMs) {
+      onError('কুইজ শেষ হওয়ার সময় শুরুর সময়ের পরে হতে হবে।');
+      return;
+    }
+
     setSavingQuiz(true);
     onError('');
     try {
-      await saveQuizAdmin({ ...editingQuiz, options: cleanOpts }, user.uid);
+      await saveQuizAdmin(
+        {
+          ...editingQuiz,
+          options: cleanOpts,
+          startAtMs,
+          endAtMs,
+        },
+        user.uid,
+      );
       setEditingQuiz(null);
+      setStartInput('');
+      setEndInput('');
       onSuccess('কুইজ ও কুপন পুরস্কার লাইভ সেভ হয়েছে!');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'কুইজ সেভ করা যায়নি।');
@@ -63,6 +88,10 @@ export function AdminQuizzesTab({
           <p className="text-sm text-[#57534E]">
             এখানে তৈরি করা কুইজ ক্রেতার প্রোফাইলে দেখা যাবে। সঠিক উত্তর দিলে তারা স্বয়ংক্রিয়ভাবে ভেরিফাইড ডিসকাউন্ট কুপন পাবেন।
           </p>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#FAF4EC] text-[#7A1C32] border border-[#D4AF37]/40 mt-1">
+            <Lock className="w-3 h-3" />
+            <span>প্ল্যাটফর্ম-চালিত — কোনো সেলার এই কুইজ ভাউচার বন্ধ করতে পারবে না</span>
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -89,7 +118,7 @@ export function AdminQuizzesTab({
           )}
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
               setEditingQuiz({
                 id: `quiz-${Date.now().toString().slice(-6)}`,
                 question: '',
@@ -102,8 +131,10 @@ export function AdminQuizzesTab({
                 minOrderAmount: 1000,
                 active: true,
                 sortOrder: quizzes.length + 1,
-              })
-            }
+              });
+              setStartInput('');
+              setEndInput('');
+            }}
             className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -298,6 +329,31 @@ export function AdminQuizzesTab({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                শুরুর তারিখ ও সময় (ঐচ্ছিক)
+              </label>
+              <input
+                type="datetime-local"
+                value={startInput}
+                onChange={(e) => setStartInput(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#7A1C32]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                শেষ হওয়ার তারিখ ও সময় (ঐচ্ছিক)
+              </label>
+              <input
+                type="datetime-local"
+                value={endInput}
+                onChange={(e) => setEndInput(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#7A1C32]"
+              />
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#EFE9DF]">
             <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#1C1917] cursor-pointer">
               <input
@@ -349,12 +405,22 @@ export function AdminQuizzesTab({
                   </div>
                   <span
                     className={`text-xs px-2.5 py-0.5 rounded-lg font-semibold ${
-                      q.active
+                      getQuizPhase(q) === 'live'
                         ? 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0]'
-                        : 'bg-[#F2F0EC] text-[#57534E]'
+                        : getQuizPhase(q) === 'upcoming'
+                          ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                          : getQuizPhase(q) === 'ended'
+                            ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
+                            : 'bg-[#F2F0EC] text-[#57534E]'
                     }`}
                   >
-                    {q.active ? 'সক্রিয়' : 'বন্ধ'}
+                    {getQuizPhase(q) === 'live'
+                      ? 'সক্রিয়'
+                      : getQuizPhase(q) === 'upcoming'
+                        ? 'আসন্ন'
+                        : getQuizPhase(q) === 'ended'
+                          ? 'মেয়াদোত্তীর্ণ'
+                          : 'বন্ধ'}
                   </span>
                 </div>
 
@@ -368,15 +434,21 @@ export function AdminQuizzesTab({
                     {q.options[q.correctOptionIndex] || '—'}
                   </strong>
                 </p>
-                <p className="text-xs text-[#78716C] tabular-nums">
-                  সর্বনিম্ন অর্ডার: {formatBDT(q.minOrderAmount, 'bn')}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#78716C] tabular-nums">
+                  <span>সর্বনিম্ন অর্ডার: {formatBDT(q.minOrderAmount, 'bn')}</span>
+                  {(q.startAtMs || q.endAtMs) && (
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarClock className="w-3.5 h-3.5 text-[#7A1C32]" />
+                      {formatScheduleWindow(q.startAtMs, q.endAtMs, 'bn')}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EFE9DF]">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     setEditingQuiz({
                       ...q,
                       options: [
@@ -385,8 +457,10 @@ export function AdminQuizzesTab({
                         q.options[2] || '',
                         q.options[3] || '',
                       ],
-                    })
-                  }
+                    });
+                    setStartInput(formatDateTimeLocalValue(q.startAtMs));
+                    setEndInput(formatDateTimeLocalValue(q.endAtMs));
+                  }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DFD7CA] rounded-xl cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />

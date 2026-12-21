@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
+import { isSellerPromoLiveNow } from '../lib/campaigns';
 import type { UITranslationKeys } from '../lib/i18n';
 import {
   createOrderInFirestore,
@@ -24,6 +25,7 @@ import type {
   CheckoutFormData,
   OrderConfirmation,
   Product,
+  SellerPromoCode,
   UserCoupon,
   UserProfile,
 } from '../types/store';
@@ -40,6 +42,7 @@ interface CartDrawerProps {
   user: User | null;
   userProfile: UserProfile | null;
   userCoupons: UserCoupon[];
+  sellerPromos?: SellerPromoCode[];
   onOpenProfile: (tab?: 'profile' | 'quizzes' | 'orders') => void;
   onClose: () => void;
   onUpdateQuantity: (key: string, delta: number) => void;
@@ -60,6 +63,7 @@ export function CartDrawer({
   user,
   userProfile,
   userCoupons,
+  sellerPromos = [],
   onOpenProfile,
   onClose,
   onUpdateQuantity,
@@ -95,6 +99,7 @@ export function CartDrawer({
   });
   const [saveToProfile, setSaveToProfile] = useState<boolean>(true);
   const [selectedCouponId, setSelectedCouponId] = useState<string>('');
+  const [selectedSellerPromoCode, setSelectedSellerPromoCode] = useState<string>('');
   const [couponInput, setCouponInput] = useState<string>('');
   const [couponFeedback, setCouponFeedback] = useState<string>('');
   const [formError, setFormError] = useState<string>('');
@@ -130,7 +135,6 @@ export function CartDrawer({
   useEffect(() => {
     if (!user) {
       setSelectedCouponId('');
-      setCouponInput('');
       setCouponFeedback('');
     }
   }, [user]);
@@ -139,16 +143,57 @@ export function CartDrawer({
     (sum, item) => sum + resolveCartItem(item).product.price * item.quantity,
     0,
   );
+  const sellerSubtotals = new Map<string, number>();
+  items.forEach((item) => {
+    const resolved = resolveCartItem(item);
+    const sid = resolved.product.sellerId || '';
+    if (sid) {
+      sellerSubtotals.set(
+        sid,
+        (sellerSubtotals.get(sid) || 0) + resolved.product.price * item.quantity,
+      );
+    }
+  });
+
+  const applicableSellerPromos = sellerPromos.filter(
+    (p) => isSellerPromoLiveNow(p) && sellerSubtotals.has(p.sellerId),
+  );
+
   const unusedCoupons = userCoupons.filter((c) => !c.used);
   const activeCoupon =
     unusedCoupons.find(
       (c) => c.quizId === selectedCouponId && subtotal >= c.minOrderAmount,
     ) || null;
+  const activeSellerPromo = !activeCoupon
+    ? applicableSellerPromos.find(
+        (p) =>
+          p.code === selectedSellerPromoCode &&
+          (sellerSubtotals.get(p.sellerId) || 0) >= p.minOrderAmount,
+      ) || null
+    : null;
+
+  const activeSellerPromoSubtotal = activeSellerPromo
+    ? sellerSubtotals.get(activeSellerPromo.sellerId) || 0
+    : 0;
+
   const discountAmount = activeCoupon
     ? activeCoupon.discountType === 'fixed'
       ? Math.min(subtotal, Math.round(activeCoupon.discountValue))
       : Math.min(subtotal, Math.round((subtotal * activeCoupon.discountValue) / 100))
-    : 0;
+    : activeSellerPromo
+      ? activeSellerPromo.discountType === 'fixed'
+        ? Math.min(activeSellerPromoSubtotal, Math.round(activeSellerPromo.discountValue))
+        : Math.min(
+            activeSellerPromoSubtotal,
+            Math.round((activeSellerPromoSubtotal * activeSellerPromo.discountValue) / 100),
+          )
+      : 0;
+
+  const appliedCodeLabel = activeCoupon
+    ? activeCoupon.couponCode
+    : activeSellerPromo
+      ? activeSellerPromo.code
+      : '';
 
   const baseDeliveryFee = form.area === 'outside' ? 130 : 70;
   const deliveryFee =
@@ -160,19 +205,64 @@ export function CartDrawer({
     setCouponFeedback('');
     const code = couponInput.trim().toUpperCase();
     if (!code) return;
-    const match = unusedCoupons.find((c) => c.couponCode.toUpperCase() === code);
-    if (!match) {
-      setCouponFeedback(t.couponNotFoundError);
-      return;
-    }
-    if (subtotal < match.minOrderAmount) {
+
+    // 1. Check user's already-used single-use Question/Coin vouchers first
+    const alreadyUsed = userCoupons.find(
+      (c) => c.used && c.couponCode.toUpperCase() === code,
+    );
+    if (alreadyUsed) {
       setCouponFeedback(
-        `${t.couponMinOrderError} ${formatBDT(match.minOrderAmount, langCode)}`,
+        langCode === 'bn'
+          ? 'এই ভাউচারটি আপনি ইতিমধ্যে ব্যবহার করেছেন (একজন গ্রাহক একবারই ব্যবহার করতে পারবেন)।'
+          : 'You have already used this voucher (single use per customer).',
       );
       return;
     }
-    setSelectedCouponId(match.quizId);
-    setCouponFeedback('');
+
+    // 2. Check unused Question/Coin vouchers
+    const match = unusedCoupons.find((c) => c.couponCode.toUpperCase() === code);
+    if (match) {
+      if (subtotal < match.minOrderAmount) {
+        setCouponFeedback(
+          `${t.couponMinOrderError} ${formatBDT(match.minOrderAmount, langCode)}`,
+        );
+        return;
+      }
+      setSelectedSellerPromoCode('');
+      setSelectedCouponId(match.quizId);
+      setCouponFeedback('');
+      return;
+    }
+
+    // 3. Check Seller Promo Codes (scoped strictly to that seller's items in cart)
+    const sellerMatch = sellerPromos.find(
+      (p) => isSellerPromoLiveNow(p) && p.code.toUpperCase() === code,
+    );
+    if (sellerMatch) {
+      const sellerCartTotal = sellerSubtotals.get(sellerMatch.sellerId) || 0;
+      if (sellerCartTotal <= 0) {
+        setCouponFeedback(
+          langCode === 'bn'
+            ? `এই প্রমো কোডটি শুধুমাত্র "${sellerMatch.sellerName}" শপের পণ্যের জন্য প্রযোজ্য।`
+            : `This promo code applies only to items from ${sellerMatch.sellerName}.`,
+        );
+        return;
+      }
+      if (sellerCartTotal < sellerMatch.minOrderAmount) {
+        setCouponFeedback(
+          langCode === 'bn'
+            ? `${sellerMatch.sellerName} শপের পণ্যে ন্যূনতম ${formatBDT(sellerMatch.minOrderAmount, langCode)} অর্ডার করতে হবে।`
+            : `Minimum ${formatBDT(sellerMatch.minOrderAmount, langCode)} from ${sellerMatch.sellerName} required.`,
+        );
+        return;
+      }
+      setSelectedCouponId('');
+      setSelectedSellerPromoCode(sellerMatch.code);
+      setCouponFeedback('');
+      return;
+    }
+
+    setCouponFeedback(t.couponNotFoundError);
   };
 
   const handleCheckoutSubmit = async (e: FormEvent) => {
@@ -213,6 +303,7 @@ export function CartDrawer({
         {
           userId: user?.emailVerified ? user.uid : undefined,
           coupon: activeCoupon,
+          sellerPromo: activeSellerPromo,
         },
       );
 
@@ -236,6 +327,7 @@ export function CartDrawer({
 
       setConfirmation(orderReceipt);
       setSelectedCouponId('');
+      setSelectedSellerPromoCode('');
       setCouponInput('');
       setStep('confirmation');
       onClearCart();
@@ -680,8 +772,8 @@ export function CartDrawer({
                     />
                   </div>
 
-                  {/* Earned Quiz Coupons Section */}
-                  {user && (
+                  {/* Earned Quiz/Coin Vouchers & Seller Promo Codes Section */}
+                  {(user || applicableSellerPromos.length > 0) && (
                     <div
                       style={{
                         backgroundColor: 'var(--brand-card-alt, #EFE6D8)',
@@ -696,20 +788,24 @@ export function CartDrawer({
                             style={{ color: 'var(--brand-accent, #7A1C32)' }}
                           />
                           <span>
-                            {t.quizCouponSectionTitle} ({formatCount(unusedCoupons.length, langCode)})
+                            {langCode === 'bn'
+                              ? `ভাউচার ও শপ প্রমো কোড (${formatCount(unusedCoupons.length + applicableSellerPromos.length, langCode)})`
+                              : `Vouchers & Shop Promos (${unusedCoupons.length + applicableSellerPromos.length})`}
                           </span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenProfile('quizzes');
-                          }}
-                          style={{ color: 'var(--brand-accent, #7A1C32)' }}
-                          className="text-[11px] font-semibold underline cursor-pointer"
-                        >
-                          {t.playNewQuizzesLink}
-                        </button>
+                        {user && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenProfile('quizzes');
+                            }}
+                            style={{ color: 'var(--brand-accent, #7A1C32)' }}
+                            className="text-[11px] font-semibold underline cursor-pointer"
+                          >
+                            {langCode === 'bn' ? 'কয়েন ও কুইজ' : t.playNewQuizzesLink}
+                          </button>
+                        )}
                       </div>
 
                       {unusedCoupons.length > 0 && (
@@ -770,6 +866,56 @@ export function CartDrawer({
                         </div>
                       )}
 
+                      {applicableSellerPromos.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          <p className="text-[10px] font-semibold text-[#0F766E]">
+                            {langCode === 'bn'
+                              ? 'কার্টে থাকা শপের প্রমো কোড:'
+                              : 'Shop promo codes for items in your cart:'}
+                          </p>
+                          {applicableSellerPromos.map((sp) => {
+                            const sTotal = sellerSubtotals.get(sp.sellerId) || 0;
+                            const eligible = sTotal >= sp.minOrderAmount;
+                            const isPicked = activeSellerPromo?.code === sp.code;
+                            return (
+                              <button
+                                key={sp.code}
+                                type="button"
+                                disabled={!eligible}
+                                onClick={() => {
+                                  setSelectedCouponId('');
+                                  setSelectedSellerPromoCode(isPicked ? '' : sp.code);
+                                }}
+                                style={{
+                                  borderColor: isPicked ? '#0F766E' : 'var(--brand-border, #D9CDB8)',
+                                  backgroundColor: isPicked ? '#F0FDFA' : 'var(--brand-card, #FAF6EE)',
+                                }}
+                                className={`w-full px-3 py-2 rounded-lg border text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                                  eligible ? 'cursor-pointer' : 'opacity-55 cursor-not-allowed'
+                                }`}
+                              >
+                                <div>
+                                  <span className="font-mono font-bold text-[#0F766E] mr-2">
+                                    {sp.code}
+                                  </span>
+                                  <span>
+                                    ({sp.discountType === 'percent' ? `${sp.discountValue}%` : formatBDT(sp.discountValue, langCode)} {t.offWord} · {sp.sellerName})
+                                  </span>
+                                  {!eligible && (
+                                    <p className="text-[10px] text-[#991B1B] mt-0.5">
+                                      {t.minOrderPrefix} {formatBDT(sp.minOrderAmount, langCode)} ({sp.sellerName})
+                                    </p>
+                                  )}
+                                </div>
+                                <span className="text-[11px] font-semibold text-[#0F766E]">
+                                  {isPicked ? t.selectedLabel : eligible ? t.useCouponLabel : t.ineligibleLabel}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       <div className="flex items-center gap-2 pt-1">
                         <input
                           type="text"
@@ -798,6 +944,14 @@ export function CartDrawer({
                       {couponFeedback && (
                         <p className="text-[11px] text-[#991B1B]">{couponFeedback}</p>
                       )}
+                      <p
+                        className="text-[10px]"
+                        style={{ color: 'var(--brand-muted, #57534E)' }}
+                      >
+                        {langCode === 'bn'
+                          ? 'কোশ্চেন ও কয়েন ভাউচার সকল শপে ১ বার ব্যবহারযোগ্য। সেলার প্রমো কোড শুধু ওই শপের পণ্যে প্রযোজ্য।'
+                          : 'Question & coin vouchers apply once across all stores; seller promos apply to that shop only.'}
+                      </p>
                     </div>
                   )}
 
@@ -980,13 +1134,13 @@ export function CartDrawer({
                       {formatBDT(subtotal, langCode)}
                     </span>
                   </div>
-                  {discountAmount > 0 && activeCoupon && (
+                  {discountAmount > 0 && appliedCodeLabel && (
                     <div
                       className="flex justify-between font-medium"
                       style={{ color: 'var(--brand-success, #166534)' }}
                     >
                       <span>
-                        {t.couponDiscountLabel} ({activeCoupon.couponCode})
+                        {t.couponDiscountLabel} ({appliedCodeLabel})
                       </span>
                       <span className="tabular-nums">
                         - {formatBDT(discountAmount, langCode)}

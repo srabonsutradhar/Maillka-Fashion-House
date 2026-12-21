@@ -26,6 +26,7 @@ import type {
   CategoryKey,
   CheckoutFormData,
   CustomerReview,
+  DiscountCampaign,
   OrderConfirmation,
   OrderItemSummary,
   OrderStatus,
@@ -34,9 +35,11 @@ import type {
   QuizAdminItem,
   QuizPublic,
   SellerProfile,
+  SellerPromoCode,
   SellerStatus,
   StoreDesignSettings,
   StoredOrder,
+  UserCoinsWallet,
   UserCoupon,
   UserProfile,
 } from '../types/store';
@@ -46,6 +49,12 @@ import {
   isTransientFirestoreError,
   OperationType,
 } from './firebase';
+import {
+  COIN_DAILY_REWARD,
+  COIN_STREAK7_BONUS,
+  getTodayUtcDayKey,
+  type CoinVoucherTier,
+} from './campaigns';
 import { computeQuizOptionDigest, generateQuizSalt } from './quizCrypto';
 import { sanitizeSafeImageUrl } from './urlSafety';
 
@@ -763,6 +772,7 @@ export async function createOrderInFirestore(
   options?: {
     userId?: string;
     coupon?: UserCoupon | null;
+    sellerPromo?: SellerPromoCode | null;
   },
 ): Promise<OrderConfirmation> {
   const orderNum = randomIntInclusive(1000, 9999);
@@ -801,8 +811,12 @@ export async function createOrderInFirestore(
 
   const subtotal = verifiedItems.reduce((sum, i) => sum + i.lineTotal, 0);
   const coupon = options?.coupon || null;
+  const sellerPromo = !coupon ? options?.sellerPromo || null : null;
 
   let discountAmount = 0;
+  let usedCouponQuiz = false;
+  let usedSellerPromo = false;
+
   if (
     coupon &&
     !coupon.used &&
@@ -813,6 +827,21 @@ export async function createOrderInFirestore(
       coupon.discountType === 'fixed'
         ? Math.min(subtotal, Math.round(coupon.discountValue))
         : Math.min(subtotal, Math.round((subtotal * coupon.discountValue) / 100));
+    usedCouponQuiz = discountAmount > 0;
+  } else if (sellerPromo && sellerPromo.active) {
+    const promoSellerSubtotal = verifiedItems
+      .filter((i) => i.sellerId === sellerPromo.sellerId)
+      .reduce((sum, i) => sum + i.lineTotal, 0);
+    if (promoSellerSubtotal > 0 && promoSellerSubtotal >= sellerPromo.minOrderAmount) {
+      discountAmount =
+        sellerPromo.discountType === 'fixed'
+          ? Math.min(promoSellerSubtotal, Math.round(sellerPromo.discountValue))
+          : Math.min(
+              promoSellerSubtotal,
+              Math.round((promoSellerSubtotal * sellerPromo.discountValue) / 100),
+            );
+      usedSellerPromo = discountAmount > 0;
+    }
   }
 
   const baseDeliveryFee = form.area === 'outside' ? 130 : 70;
@@ -842,17 +871,21 @@ export async function createOrderInFirestore(
   if (options?.userId) {
     payload.userId = options.userId;
   }
-  if (coupon && discountAmount > 0 && options?.userId) {
+  if (usedCouponQuiz && coupon && options?.userId) {
     payload.discountAmount = discountAmount;
     payload.couponCode = coupon.couponCode.slice(0, 40);
     payload.couponQuizId = sanitizeId(coupon.quizId);
+  } else if (usedSellerPromo && sellerPromo) {
+    payload.discountAmount = discountAmount;
+    payload.couponCode = sellerPromo.code.toUpperCase().slice(0, 24);
+    payload.promoSellerId = sanitizeId(sellerPromo.sellerId);
   }
   if (form.deliveryNote.trim()) {
     payload.deliveryNote = form.deliveryNote.trim().slice(0, 240);
   }
 
   try {
-    if (coupon && discountAmount > 0 && options?.userId) {
+    if (usedCouponQuiz && coupon && options?.userId) {
       const batch = writeBatch(db);
       batch.set(doc(db, 'orders', docId), payload);
       batch.update(
@@ -882,10 +915,16 @@ export async function createOrderInFirestore(
       paymentMethod: 'ক্যাশ অন ডেলিভারি',
       subtotal,
       discountAmount: discountAmount > 0 ? discountAmount : undefined,
-      couponCode: coupon && discountAmount > 0 ? coupon.couponCode : undefined,
+      couponCode: usedCouponQuiz && coupon
+        ? coupon.couponCode
+        : usedSellerPromo && sellerPromo
+          ? sellerPromo.code
+          : undefined,
+      promoSellerId: usedSellerPromo && sellerPromo ? sellerPromo.sellerId : undefined,
       deliveryFee,
       total,
       items: verifiedItems,
+      sellerIds,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -1017,6 +1056,9 @@ export function subscribeUserCoupons(
               usedInOrderId: data.usedInOrderId
                 ? String(data.usedInOrderId)
                 : undefined,
+              source: data.source === 'coin' ? 'coin' : 'quiz',
+              coinsSpent:
+                typeof data.coinsSpent === 'number' ? data.coinsSpent : undefined,
               claimedAtText: ts?.toDate
                 ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
                 : undefined,
@@ -1105,6 +1147,14 @@ function mapDocToQuizPublic(
     minOrderAmount: Number(data.minOrderAmount || 0),
     active: data.active !== false,
     sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : 10,
+    startAtMs:
+      typeof data.startAtMs === 'number' && data.startAtMs > 0
+        ? data.startAtMs
+        : undefined,
+    endAtMs:
+      typeof data.endAtMs === 'number' && data.endAtMs > 0
+        ? data.endAtMs
+        : undefined,
   };
 }
 
@@ -1224,7 +1274,7 @@ export async function saveQuizAdmin(
     optionSalt,
   );
 
-  const publicPayload = {
+  const publicPayload: Record<string, unknown> = {
     id: safeId,
     question: quiz.question.trim().slice(0, 300),
     options: cleanOptions,
@@ -1241,7 +1291,7 @@ export async function saveQuizAdmin(
     updatedBy: uid,
   };
 
-  const secretPayload = {
+  const secretPayload: Record<string, unknown> = {
     quizId: safeId,
     correctOptionIndex: safeCorrectIdx,
     couponCode: cleanCode,
@@ -1252,6 +1302,15 @@ export async function saveQuizAdmin(
     updatedAt: serverTimestamp(),
     updatedBy: uid,
   };
+
+  if (typeof quiz.startAtMs === 'number' && quiz.startAtMs > 0) {
+    publicPayload.startAtMs = Math.round(quiz.startAtMs);
+    secretPayload.startAtMs = Math.round(quiz.startAtMs);
+  }
+  if (typeof quiz.endAtMs === 'number' && quiz.endAtMs > 0) {
+    publicPayload.endAtMs = Math.round(quiz.endAtMs);
+    secretPayload.endAtMs = Math.round(quiz.endAtMs);
+  }
 
   try {
     const batch = writeBatch(db);
@@ -1780,6 +1839,9 @@ function mapDocToSellerProfile(
     logoUrl: data.logoUrl ? String(data.logoUrl) : undefined,
     status,
     verified: Boolean(data.verified),
+    optedInCampaignIds: Array.isArray(data.optedInCampaignIds)
+      ? data.optedInCampaignIds.map(String).filter(Boolean).slice(0, 50)
+      : [],
     createdAtText: ts?.toDate
       ? ts.toDate().toLocaleDateString('en-US', {
           year: 'numeric',
@@ -2037,3 +2099,429 @@ export function subscribeSellerOrders(
     onError,
   );
 }
+
+// =========================================================
+// Time-Limited Special Discount Campaigns (Seller Opt-In/Out)
+// =========================================================
+
+function mapDocToDiscountCampaign(
+  data: Record<string, unknown>,
+  docId: string,
+): DiscountCampaign {
+  return {
+    id: String(data.id || docId),
+    title: String(data.title || ''),
+    description: data.description ? String(data.description) : undefined,
+    badgeText: data.badgeText ? String(data.badgeText) : undefined,
+    discountPercent: Math.max(1, Math.min(80, Math.round(Number(data.discountPercent || 10)))),
+    startAtMs: Number(data.startAtMs || 0),
+    endAtMs: Number(data.endAtMs || 0),
+    active: data.active !== false,
+    includeOfficialStore: data.includeOfficialStore !== false,
+  };
+}
+
+export function subscribeActiveCampaigns(
+  onData: (campaigns: DiscountCampaign[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'campaigns';
+  const q = query(collection(db, path), where('active', '==', true), limit(50));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToDiscountCampaign(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => a.endAtMs - b.endAtMs);
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export function subscribeAllCampaignsAdmin(
+  onData: (campaigns: DiscountCampaign[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'campaigns';
+  const q = query(collection(db, path), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snapshot.docs
+            .map((d) => mapDocToDiscountCampaign(d.data() as Record<string, unknown>, d.id))
+            .sort((a, b) => b.endAtMs - a.endAtMs);
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveCampaignAdmin(
+  campaign: DiscountCampaign,
+  uid: string,
+): Promise<void> {
+  const safeId = sanitizeId(campaign.id);
+  const path = `campaigns/${safeId}`;
+  const startAtMs = Math.round(Number(campaign.startAtMs) || Date.now());
+  const rawEndAtMs = Math.round(Number(campaign.endAtMs) || startAtMs + 86400000);
+  const endAtMs = rawEndAtMs > startAtMs ? rawEndAtMs : startAtMs + 3600000;
+
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    title: campaign.title.trim().slice(0, 100),
+    discountPercent: Math.max(1, Math.min(80, Math.round(Number(campaign.discountPercent) || 10))),
+    startAtMs,
+    endAtMs,
+    active: Boolean(campaign.active),
+    includeOfficialStore: Boolean(campaign.includeOfficialStore),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+  };
+
+  if (campaign.description && campaign.description.trim()) {
+    payload.description = campaign.description.trim().slice(0, 240);
+  }
+  if (campaign.badgeText && campaign.badgeText.trim()) {
+    payload.badgeText = campaign.badgeText.trim().slice(0, 40);
+  }
+
+  try {
+    await setDoc(doc(db, 'campaigns', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCampaignAdmin(campaignId: string): Promise<void> {
+  const safeId = sanitizeId(campaignId);
+  const path = `campaigns/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'campaigns', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function toggleSellerCampaignOptIn(
+  sellerUid: string,
+  currentIds: string[] | undefined,
+  campaignId: string,
+  optIn: boolean,
+): Promise<string[]> {
+  const safeSellerId = sanitizeId(sellerUid);
+  const safeCampaignId = sanitizeId(campaignId);
+  const base = Array.isArray(currentIds)
+    ? currentIds.map(sanitizeId).filter(Boolean)
+    : [];
+  const nextSet = new Set(base);
+  if (optIn) {
+    nextSet.add(safeCampaignId);
+  } else {
+    nextSet.delete(safeCampaignId);
+  }
+  const nextIds = Array.from(nextSet).slice(0, 50);
+  const path = `sellers/${safeSellerId}`;
+  try {
+    await updateDoc(doc(db, 'sellers', safeSellerId), {
+      optedInCampaignIds: nextIds,
+      updatedAt: serverTimestamp(),
+    });
+    return nextIds;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// =========================================================
+// Daily Login Coins Wallet & Atomic Coin-to-Voucher Redemption
+// =========================================================
+
+export function subscribeUserCoinsWallet(
+  uid: string,
+  onData: (wallet: UserCoinsWallet | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = `users/${uid}/rewards/coins`;
+  const ref = doc(db, 'users', uid, 'rewards', 'coins');
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        ref,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(null);
+            return;
+          }
+          const data = snap.data() as Record<string, unknown>;
+          const ts = data.lastClaimAt as { toMillis?: () => number } | undefined;
+          onData({
+            uid: String(data.uid || uid),
+            coinsBalance: Math.max(0, Number(data.coinsBalance || 0)),
+            totalEarned: Math.max(0, Number(data.totalEarned || 0)),
+            streak: Math.max(1, Number(data.streak || 1)),
+            lastClaimDayKey: String(data.lastClaimDayKey || ''),
+            lastClaimAtMs: ts?.toMillis ? ts.toMillis() : undefined,
+          });
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function claimDailyLoginCoins(
+  uid: string,
+  current: UserCoinsWallet | null,
+): Promise<{ earned: number; newStreak: number; newBalance: number }> {
+  const safeUid = sanitizeId(uid);
+  const path = `users/${safeUid}/rewards/coins`;
+  const ref = doc(db, 'users', safeUid, 'rewards', 'coins');
+  const todayKey = getTodayUtcDayKey();
+
+  try {
+    if (!current) {
+      await setDoc(ref, {
+        uid: safeUid,
+        coinsBalance: COIN_DAILY_REWARD,
+        totalEarned: COIN_DAILY_REWARD,
+        streak: 1,
+        lastClaimDayKey: todayKey,
+        lastClaimAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        earned: COIN_DAILY_REWARD,
+        newStreak: 1,
+        newBalance: COIN_DAILY_REWARD,
+      };
+    }
+
+    const elapsedMs = current.lastClaimAtMs ? Date.now() - current.lastClaimAtMs : 999999999;
+    const isConsecutive = elapsedMs <= 48 * 60 * 60 * 1000;
+    const nextStreak = isConsecutive ? Math.min(3650, current.streak + 1) : 1;
+    const earned =
+      nextStreak % 7 === 0 ? COIN_STREAK7_BONUS : COIN_DAILY_REWARD;
+    const nextBalance = current.coinsBalance + earned;
+    const nextTotal = current.totalEarned + earned;
+
+    await updateDoc(ref, {
+      coinsBalance: nextBalance,
+      totalEarned: nextTotal,
+      streak: nextStreak,
+      lastClaimDayKey: todayKey,
+      lastClaimAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return { earned, newStreak: nextStreak, newBalance: nextBalance };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function redeemCoinsForVoucher(
+  uid: string,
+  current: UserCoinsWallet,
+  tier: CoinVoucherTier,
+): Promise<{ couponId: string; couponCode: string }> {
+  const safeUid = sanitizeId(uid);
+  const suffix = `${Date.now().toString(36)}-${randomIntInclusive(100, 999)}`;
+  const couponId = `coin-${suffix}`;
+  const couponCode = `COIN${tier.discountValue}-${randomIntInclusive(1000, 9999)}`;
+  const path = `users/${safeUid}/coupons/${couponId}`;
+
+  const walletRef = doc(db, 'users', safeUid, 'rewards', 'coins');
+  const couponRef = doc(db, 'users', safeUid, 'coupons', couponId);
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(walletRef, {
+      coinsBalance: current.coinsBalance - tier.coinsCost,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(couponRef, {
+      quizId: couponId,
+      couponCode,
+      rewardTitle: tier.labelBn,
+      discountType: 'fixed',
+      discountValue: tier.discountValue,
+      minOrderAmount: tier.minOrderAmount,
+      selectedOption: 0,
+      used: false,
+      source: 'coin',
+      coinsSpent: tier.coinsCost,
+      claimedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return { couponId, couponCode };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// =========================================================
+// Seller-Owned Store Promo Codes (/sellerPromos/{promoCode})
+// =========================================================
+
+function sanitizePromoCode(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 24);
+}
+
+function mapDocToSellerPromo(
+  data: Record<string, unknown>,
+  docId: string,
+): SellerPromoCode {
+  return {
+    code: String(data.code || docId).toUpperCase(),
+    sellerId: String(data.sellerId || ''),
+    sellerName: String(data.sellerName || ''),
+    title: data.title ? String(data.title) : undefined,
+    discountType: data.discountType === 'percent' ? 'percent' : 'fixed',
+    discountValue: Math.max(1, Number(data.discountValue || 10)),
+    minOrderAmount: Math.max(0, Number(data.minOrderAmount || 0)),
+    active: data.active !== false,
+    startAtMs: typeof data.startAtMs === 'number' ? data.startAtMs : undefined,
+    endAtMs: typeof data.endAtMs === 'number' ? data.endAtMs : undefined,
+  };
+}
+
+export function subscribeActiveSellerPromos(
+  onData: (promos: SellerPromoCode[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'sellerPromos';
+  const q = query(collection(db, path), where('active', '==', true), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          onData(
+            snapshot.docs.map((d) =>
+              mapDocToSellerPromo(d.data() as Record<string, unknown>, d.id),
+            ),
+          );
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export function subscribeMySellerPromos(
+  sellerUid: string,
+  onData: (promos: SellerPromoCode[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const safeUid = sanitizeId(sellerUid);
+  const path = 'sellerPromos';
+  const q = query(
+    collection(db, path),
+    where('sellerId', '==', safeUid),
+    limit(50),
+  );
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snapshot) => {
+          if (isDisposed()) return;
+          resetRetry();
+          onData(
+            snapshot.docs.map((d) =>
+              mapDocToSellerPromo(d.data() as Record<string, unknown>, d.id),
+            ),
+          );
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveSellerPromo(
+  promo: SellerPromoCode,
+  actorUid: string,
+): Promise<string> {
+  const cleanCode = sanitizePromoCode(promo.code);
+  if (cleanCode.length < 3) {
+    throw new Error('প্রমো কোড কমপক্ষে ৩ অক্ষরের (A-Z, 0-9) হতে হবে।');
+  }
+  const path = `sellerPromos/${cleanCode}`;
+  const discountType = promo.discountType === 'percent' ? 'percent' : 'fixed';
+  const maxVal = discountType === 'percent' ? 60 : 100000;
+  const payload: Record<string, unknown> = {
+    code: cleanCode,
+    sellerId: sanitizeId(promo.sellerId),
+    sellerName: promo.sellerName.trim().slice(0, 80),
+    discountType,
+    discountValue: Math.max(1, Math.min(maxVal, Math.round(Number(promo.discountValue) || 10))),
+    minOrderAmount: Math.max(0, Math.min(1000000, Math.round(Number(promo.minOrderAmount) || 0))),
+    active: Boolean(promo.active),
+    updatedAt: serverTimestamp(),
+    updatedBy: actorUid,
+  };
+  if (promo.title && promo.title.trim()) {
+    payload.title = promo.title.trim().slice(0, 80);
+  }
+  if (typeof promo.startAtMs === 'number' && promo.startAtMs > 0) {
+    payload.startAtMs = Math.round(promo.startAtMs);
+  }
+  if (
+    typeof promo.endAtMs === 'number' &&
+    promo.endAtMs > 0 &&
+    (!payload.startAtMs || promo.endAtMs > (payload.startAtMs as number))
+  ) {
+    payload.endAtMs = Math.round(promo.endAtMs);
+  }
+
+  try {
+    await setDoc(doc(db, 'sellerPromos', cleanCode), payload);
+    return cleanCode;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteSellerPromo(promoCode: string): Promise<void> {
+  const cleanCode = sanitizePromoCode(promoCode);
+  const path = `sellerPromos/${cleanCode}`;
+  try {
+    await deleteDoc(doc(db, 'sellerPromos', cleanCode));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+

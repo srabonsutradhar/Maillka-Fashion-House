@@ -45,6 +45,7 @@ export default defineConfig(() => {
       allowedHosts: true as const,
     },
     build: {
+      target: ['es2020', 'safari14'],
       rolldownOptions: {
         output: {
           manualChunks(id) {

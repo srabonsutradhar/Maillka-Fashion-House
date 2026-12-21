@@ -97,7 +97,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerUid', 'ownerEmail', 'shopName', 'shopSlug',
           'tagline', 'description', 'categoryFocus', 'phone', 'address',
-          'logoUrl', 'status', 'verified', 'createdAt', 'updatedAt'
+          'logoUrl', 'status', 'verified', 'optedInCampaignIds', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id) && data.id == sellerId
         && isValidId(data.ownerUid) && data.ownerUid == sellerId
@@ -115,6 +115,7 @@ service cloud.firestore {
         && (!('logoUrl' in data) || data.logoUrl == '' || isSafeMediaUrl(data.logoUrl))
         && data.status in ['pending', 'approved', 'suspended']
         && data.verified is bool
+        && (!('optedInCampaignIds' in data) || (data.optedInCampaignIds is list && data.optedInCampaignIds.size() <= 50 && (data.optedInCampaignIds.size() == 0 || data.optedInCampaignIds[0] is string)))
         && data.createdAt is timestamp
         && data.updatedAt == request.time;
     }
@@ -290,7 +291,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'question', 'options', 'optionSalt', 'optionDigest', 'rewardTitle',
           'couponCode', 'discountType', 'discountValue', 'minOrderAmount',
-          'active', 'sortOrder', 'updatedAt', 'updatedBy'
+          'active', 'sortOrder', 'startAtMs', 'endAtMs', 'updatedAt', 'updatedBy'
         ])
         && isValidId(data.id) && data.id == quizId
         && data.question is string && data.question.size() >= 4 && data.question.size() <= 300
@@ -307,6 +308,9 @@ service cloud.firestore {
         && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000
         && data.active is bool
         && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && (!('startAtMs' in data) || (data.startAtMs is number && data.startAtMs >= 0))
+        && (!('endAtMs' in data) || (data.endAtMs is number && data.endAtMs >= 0))
+        && (!('startAtMs' in data) || !('endAtMs' in data) || data.endAtMs > data.startAtMs)
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy == request.auth.uid;
     }
@@ -318,7 +322,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'quizId', 'correctOptionIndex', 'couponCode', 'discountType',
-          'discountValue', 'minOrderAmount', 'active', 'updatedAt', 'updatedBy'
+          'discountValue', 'minOrderAmount', 'active', 'startAtMs', 'endAtMs', 'updatedAt', 'updatedBy'
         ])
         && isValidId(data.quizId) && data.quizId == quizId
         && data.correctOptionIndex is number && data.correctOptionIndex >= 0 && data.correctOptionIndex <= 3
@@ -328,6 +332,32 @@ service cloud.firestore {
         && (data.discountType != 'percent' || data.discountValue <= 80)
         && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000
         && data.active is bool
+        && (!('startAtMs' in data) || (data.startAtMs is number && data.startAtMs >= 0))
+        && (!('endAtMs' in data) || (data.endAtMs is number && data.endAtMs >= 0))
+        && (!('startAtMs' in data) || !('endAtMs' in data) || data.endAtMs > data.startAtMs)
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidDiscountCampaign(data, campaignId) {
+      return data.keys().hasAll([
+          'id', 'title', 'discountPercent', 'startAtMs', 'endAtMs',
+          'active', 'includeOfficialStore', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'badgeText', 'discountPercent',
+          'startAtMs', 'endAtMs', 'active', 'includeOfficialStore',
+          'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id) && data.id == campaignId
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 240))
+        && (!('badgeText' in data) || (data.badgeText is string && data.badgeText.size() <= 40))
+        && data.discountPercent is number && data.discountPercent >= 1 && data.discountPercent <= 80
+        && data.startAtMs is number && data.startAtMs > 0
+        && data.endAtMs is number && data.endAtMs > data.startAtMs
+        && data.active is bool
+        && data.includeOfficialStore is bool
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy == request.auth.uid;
     }
@@ -340,7 +370,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'quizId', 'couponCode', 'rewardTitle', 'discountType',
           'discountValue', 'minOrderAmount', 'selectedOption', 'used',
-          'usedInOrderId', 'claimedAt', 'usedAt'
+          'usedInOrderId', 'claimedAt', 'usedAt', 'source', 'coinsSpent'
         ])
         && isValidId(data.quizId) && data.quizId == quizId
         && data.couponCode is string && data.couponCode.size() >= 3 && data.couponCode.size() <= 40 && data.couponCode.matches('^[A-Z0-9_\\-]+$')
@@ -350,6 +380,8 @@ service cloud.firestore {
         && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000
         && data.selectedOption is number && data.selectedOption >= 0 && data.selectedOption <= 3
         && data.used is bool
+        && (!('source' in data) || data.source in ['quiz', 'coin'])
+        && (!('coinsSpent' in data) || (data.coinsSpent is number && data.coinsSpent in [50, 100, 200]))
         && (!('usedInOrderId' in data) || (data.usedInOrderId is string && data.usedInOrderId.size() >= 4 && data.usedInOrderId.size() <= 32))
         && data.claimedAt is timestamp
         && (!('usedAt' in data) || data.usedAt is timestamp);
@@ -365,6 +397,64 @@ service cloud.firestore {
         && data.minOrderAmount == get(/databases/$(database)/documents/quizAnswers/$(quizId)).data.minOrderAmount;
     }
 
+    function isValidCoinVoucherRedemption(data, uid, couponId) {
+      return couponId.matches('^coin-[a-zA-Z0-9_\\-]+$')
+        && ('source' in data) && data.source == 'coin'
+        && ('coinsSpent' in data) && data.coinsSpent in [50, 100, 200]
+        && data.discountType == 'fixed'
+        && (
+          (data.coinsSpent == 50 && data.discountValue == 50 && data.minOrderAmount == 300)
+          || (data.coinsSpent == 100 && data.discountValue == 110 && data.minOrderAmount == 600)
+          || (data.coinsSpent == 200 && data.discountValue == 240 && data.minOrderAmount == 1200)
+        )
+        && exists(/databases/$(database)/documents/users/$(uid)/rewards/coins)
+        && get(/databases/$(database)/documents/users/$(uid)/rewards/coins).data.coinsBalance >= data.coinsSpent
+        && getAfter(/databases/$(database)/documents/users/$(uid)/rewards/coins).data.coinsBalance == get(/databases/$(database)/documents/users/$(uid)/rewards/coins).data.coinsBalance - data.coinsSpent;
+    }
+
+    function isValidUserCoinsWallet(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'coinsBalance', 'totalEarned', 'streak', 'lastClaimDayKey', 'lastClaimAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'coinsBalance', 'totalEarned', 'streak', 'lastClaimDayKey', 'lastClaimAt', 'updatedAt'
+        ])
+        && isValidId(data.uid) && data.uid == uid
+        && data.coinsBalance is number && data.coinsBalance >= 0 && data.coinsBalance <= 1000000
+        && data.totalEarned is number && data.totalEarned >= 0 && data.totalEarned <= 1000000
+        && data.coinsBalance <= data.totalEarned
+        && data.streak is number && data.streak >= 1 && data.streak <= 3650
+        && data.lastClaimDayKey is string && data.lastClaimDayKey.size() == 10 && data.lastClaimDayKey.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && data.lastClaimAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSellerPromo(data, promoCode) {
+      return data.keys().hasAll([
+          'code', 'sellerId', 'sellerName', 'discountType', 'discountValue',
+          'minOrderAmount', 'active', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'code', 'sellerId', 'sellerName', 'title', 'discountType', 'discountValue',
+          'minOrderAmount', 'active', 'startAtMs', 'endAtMs', 'updatedAt', 'updatedBy'
+        ])
+        && promoCode.matches('^[A-Z0-9_\\-]{3,24}$')
+        && data.code == promoCode
+        && isValidId(data.sellerId)
+        && data.sellerName is string && data.sellerName.size() >= 2 && data.sellerName.size() <= 80
+        && (!('title' in data) || (data.title is string && data.title.size() <= 80))
+        && data.discountType in ['fixed', 'percent']
+        && data.discountValue is number && data.discountValue >= 1 && data.discountValue <= 100000
+        && (data.discountType != 'percent' || data.discountValue <= 60)
+        && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000
+        && data.active is bool
+        && (!('startAtMs' in data) || (data.startAtMs is number && data.startAtMs >= 0))
+        && (!('endAtMs' in data) || (data.endAtMs is number && data.endAtMs >= 0))
+        && (!('startAtMs' in data) || !('endAtMs' in data) || data.endAtMs > data.startAtMs)
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
     function isValidCustomerOrder(data) {
       return data.keys().hasAll([
           'orderId', 'customerName', 'phone', 'area', 'areaLabel',
@@ -374,7 +464,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'orderId', 'userId', 'customerName', 'phone', 'area', 'areaLabel',
           'address', 'deliveryNote', 'paymentMethod', 'subtotal', 'discountAmount',
-          'couponCode', 'couponQuizId', 'deliveryFee', 'total',
+          'couponCode', 'couponQuizId', 'promoSellerId', 'deliveryFee', 'total',
           'status', 'items', 'sellerIds', 'createdAt'
         ])
         && data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 32 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
@@ -390,6 +480,7 @@ service cloud.firestore {
         && (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= data.subtotal))
         && (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 40))
         && (!('couponQuizId' in data) || isValidId(data.couponQuizId))
+        && (!('promoSellerId' in data) || isValidId(data.promoSellerId))
         && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000
         && data.total is number && data.total >= 0 && data.total <= 10005000
         && data.total >= (data.subtotal - (('discountAmount' in data) ? data.discountAmount : 0) + data.deliveryFee - 1)
@@ -403,10 +494,12 @@ service cloud.firestore {
       return (
         (!('discountAmount' in data) || data.discountAmount == 0)
         && !('couponQuizId' in data)
+        && !('promoSellerId' in data)
       ) || (
         ('discountAmount' in data)
         && data.discountAmount > 0
         && ('couponQuizId' in data)
+        && !('promoSellerId' in data)
         && isVerifiedUser()
         && ('userId' in data)
         && data.userId == request.auth.uid
@@ -419,6 +512,23 @@ service cloud.firestore {
           get(/databases/$(database)/documents/users/$(request.auth.uid)/coupons/$(data.couponQuizId)).data.discountType == 'fixed'
             ? data.discountAmount <= get(/databases/$(database)/documents/users/$(request.auth.uid)/coupons/$(data.couponQuizId)).data.discountValue
             : data.discountAmount <= ((data.subtotal * get(/databases/$(database)/documents/users/$(request.auth.uid)/coupons/$(data.couponQuizId)).data.discountValue) / 100) + 1
+        )
+      ) || (
+        ('discountAmount' in data)
+        && data.discountAmount > 0
+        && ('promoSellerId' in data)
+        && ('couponCode' in data)
+        && !('couponQuizId' in data)
+        && data.couponCode.matches('^[A-Z0-9_\\-]{3,24}$')
+        && exists(/databases/$(database)/documents/sellerPromos/$(data.couponCode))
+        && get(/databases/$(database)/documents/sellerPromos/$(data.couponCode)).data.active == true
+        && get(/databases/$(database)/documents/sellerPromos/$(data.couponCode)).data.sellerId == data.promoSellerId
+        && ('sellerIds' in data) && data.promoSellerId in data.sellerIds
+        && data.subtotal >= get(/databases/$(database)/documents/sellerPromos/$(data.couponCode)).data.minOrderAmount
+        && (
+          get(/databases/$(database)/documents/sellerPromos/$(data.couponCode)).data.discountType == 'fixed'
+            ? data.discountAmount <= get(/databases/$(database)/documents/sellerPromos/$(data.couponCode)).data.discountValue
+            : data.discountAmount <= ((data.subtotal * get(/databases/$(database)/documents/sellerPromos/$(data.couponCode)).data.discountValue) / 100) + 1
         )
       );
     }
@@ -516,11 +626,52 @@ service cloud.firestore {
             && incoming().verified == existing().verified
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'shopName', 'shopSlug', 'tagline', 'description',
-              'categoryFocus', 'phone', 'address', 'logoUrl', 'updatedAt'
+              'categoryFocus', 'phone', 'address', 'logoUrl',
+              'optedInCampaignIds', 'updatedAt'
             ])
           )
         );
       allow delete: if isValidId(sellerId) && isAdmin();
+    }
+
+    // Time-limited special discount campaigns: admin creates/schedules/deletes; sellers opt in/out on their own seller doc
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(campaignId) && isAdmin() && isValidDiscountCampaign(incoming(), campaignId);
+      allow update: if isValidId(campaignId) && isAdmin() && isValidDiscountCampaign(incoming(), campaignId) && incoming().id == existing().id;
+      allow delete: if isValidId(campaignId) && isAdmin();
+    }
+
+    // Seller-owned store promo codes (globally unique by uppercase promo code doc ID)
+    match /sellerPromos/{promoCode} {
+      allow get: if promoCode.matches('^[A-Z0-9_\\-]{3,24}$') && (
+        resource == null
+        || existing().active == true
+        || isAdmin()
+        || isVerifiedOwner(existing().sellerId)
+      );
+      allow list: if resource.data.active == true
+        || isAdmin()
+        || (isVerifiedUser() && resource.data.sellerId == request.auth.uid);
+      allow create: if promoCode.matches('^[A-Z0-9_\\-]{3,24}$')
+        && isValidSellerPromo(incoming(), promoCode)
+        && (
+          isAdmin()
+          || (isApprovedSeller() && incoming().sellerId == request.auth.uid)
+        );
+      allow update: if promoCode.matches('^[A-Z0-9_\\-]{3,24}$')
+        && isValidSellerPromo(incoming(), promoCode)
+        && incoming().code == existing().code
+        && incoming().sellerId == existing().sellerId
+        && (
+          isAdmin()
+          || (isApprovedSeller() && existing().sellerId == request.auth.uid)
+        );
+      allow delete: if promoCode.matches('^[A-Z0-9_\\-]{3,24}$') && (
+        isAdmin()
+        || (isApprovedSeller() && existing().sellerId == request.auth.uid)
+      );
     }
 
     // Store design settings: 'published' doc is readable by all shoppers; 'draft' is admin-only
@@ -603,7 +754,49 @@ service cloud.firestore {
         ]);
       allow delete: if false;
 
-      // Earned quiz discount coupons per user
+      // Daily login coins wallet (server-time cooldown & atomic redemption guard)
+      match /rewards/{rewardId} {
+        allow get: if isValidId(uid) && rewardId == 'coins' && (isVerifiedOwner(uid) || isAdmin());
+        allow list: if isVerifiedOwner(uid) || isAdmin();
+        allow create: if isValidId(uid)
+          && rewardId == 'coins'
+          && isVerifiedOwner(uid)
+          && isValidUserCoinsWallet(incoming(), uid)
+          && incoming().coinsBalance == 10
+          && incoming().totalEarned == 10
+          && incoming().streak == 1
+          && incoming().lastClaimAt == request.time;
+        allow update: if isValidId(uid)
+          && rewardId == 'coins'
+          && isVerifiedOwner(uid)
+          && isValidUserCoinsWallet(incoming(), uid)
+          && incoming().uid == existing().uid
+          && (
+            (
+              // Daily check-in coin claim (20h server-time cooldown prevents clock-spoof double claims)
+              request.time >= existing().lastClaimAt + duration.value(20, 'h')
+              && incoming().lastClaimAt == request.time
+              && (incoming().streak == 1 || incoming().streak == existing().streak + 1)
+              && (
+                ((incoming().streak % 7 == 0) && incoming().coinsBalance == existing().coinsBalance + 30 && incoming().totalEarned == existing().totalEarned + 30)
+                || ((incoming().streak % 7 != 0) && incoming().coinsBalance == existing().coinsBalance + 10 && incoming().totalEarned == existing().totalEarned + 10)
+              )
+            )
+            || (
+              // Atomic coin spend when redeeming into a voucher coupon
+              incoming().coinsBalance < existing().coinsBalance
+              && (existing().coinsBalance - incoming().coinsBalance) in [50, 100, 200]
+              && incoming().totalEarned == existing().totalEarned
+              && incoming().streak == existing().streak
+              && incoming().lastClaimDayKey == existing().lastClaimDayKey
+              && incoming().lastClaimAt == existing().lastClaimAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['coinsBalance', 'updatedAt'])
+            )
+          );
+        allow delete: if false;
+      }
+
+      // Earned quiz discount coupons & coin-redeemed vouchers per user (strictly single-use)
       match /coupons/{quizId} {
         allow get: if isValidId(uid) && isValidId(quizId) && (isVerifiedOwner(uid) || isAdmin());
         allow list: if isVerifiedOwner(uid) || isAdmin();
@@ -614,7 +807,10 @@ service cloud.firestore {
           && incoming().used == false
           && incoming().claimedAt == request.time
           && !exists(/databases/$(database)/documents/users/$(uid)/coupons/$(quizId))
-          && matchesVerifiedQuizAnswer(incoming(), quizId);
+          && (
+            matchesVerifiedQuizAnswer(incoming(), quizId)
+            || isValidCoinVoucherRedemption(incoming(), uid, quizId)
+          );
         allow update: if isValidId(uid)
           && isValidId(quizId)
           && isVerifiedOwner(uid)

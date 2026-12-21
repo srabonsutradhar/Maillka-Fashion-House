@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { DEFAULT_DESIGN_SETTINGS } from '../../data/products';
+import { copyTextSafe } from '../../lib/authHelpers';
 import type { StoreDesignSettings } from '../../types/store';
 
 interface AdminSeoTabProps {
@@ -50,15 +51,12 @@ export function AdminSeoTab({
   const googleFile = (designForm.googleVerificationFile || '').trim();
 
   const handleCopy = async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedKey(key);
-      window.setTimeout(() => {
-        setCopiedKey((prev) => (prev === key ? null : prev));
-      }, 2000);
-    } catch {
-      // Clipboard API unavailable
-    }
+    const ok = await copyTextSafe(value);
+    if (!ok) return;
+    setCopiedKey(key);
+    window.setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev));
+    }, 2000);
   };
 
   return (
