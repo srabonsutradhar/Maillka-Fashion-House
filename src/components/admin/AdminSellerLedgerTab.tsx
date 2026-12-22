@@ -13,6 +13,7 @@ import {
   Unlock,
   Wallet,
 } from 'lucide-react';
+import { OFFICIAL_SELLER_ID, OFFICIAL_SELLER_NAME } from '../../data/products';
 import {
   computeEffectiveLedgerStatus,
   createLedgerFromOrderAdmin,
@@ -120,16 +121,25 @@ export function AdminSellerLedgerTab({
     return { gross, commission, holding, disputed, ready, paid };
   }, [ledgers, nowMs]);
 
-  // যেসব মাল্টি-ভেন্ডর অর্ডারের লেজার এখনো তৈরি হয়নি সেগুলো শনাক্ত করা
+  // পুরোনো ও অফিশিয়াল স্টোরসহ সব অর্ডারের কোনগুলো এখনো লেজারে যুক্ত হয়নি তা শনাক্ত করা
   const unlinkedOrderSellerCount = useMemo(() => {
     const existingIds = new Set(ledgers.map((l) => l.id));
     let count = 0;
     for (const order of orders) {
       if (order.deletedAtMs) continue;
-      const sellerIds = new Set(
-        order.items.map((i) => i.sellerId).filter((sid): sid is string => Boolean(sid)),
-      );
-      for (const sid of sellerIds) {
+      const sellerSet = new Set<string>();
+      if (order.items.length > 0) {
+        for (const item of order.items) {
+          sellerSet.add(item.sellerId ? item.sellerId.trim() : OFFICIAL_SELLER_ID);
+        }
+      } else if (Array.isArray(order.sellerIds) && order.sellerIds.length > 0) {
+        for (const sid of order.sellerIds) {
+          if (sid) sellerSet.add(sid);
+        }
+      } else {
+        sellerSet.add(OFFICIAL_SELLER_ID);
+      }
+      for (const sid of sellerSet) {
         if (!existingIds.has(makeSellerLedgerId(order.docId, sid))) count += 1;
       }
     }
@@ -261,15 +271,26 @@ export function AdminSellerLedgerTab({
 
       for (const order of orders) {
         if (order.deletedAtMs) continue;
-        const sellerIds = Array.from(
-          new Set(order.items.map((i) => i.sellerId).filter((sid): sid is string => Boolean(sid))),
-        );
-        for (const sid of sellerIds) {
+        const sellerSet = new Set<string>();
+        if (order.items.length > 0) {
+          for (const item of order.items) {
+            sellerSet.add(item.sellerId ? item.sellerId.trim() : OFFICIAL_SELLER_ID);
+          }
+        } else if (Array.isArray(order.sellerIds) && order.sellerIds.length > 0) {
+          for (const sid of order.sellerIds) {
+            if (sid) sellerSet.add(sid);
+          }
+        } else {
+          sellerSet.add(OFFICIAL_SELLER_ID);
+        }
+        for (const sid of sellerSet) {
           if (existingIds.has(makeSellerLedgerId(order.docId, sid))) continue;
           const fallbackName =
-            sellerMap.get(sid) ||
-            order.items.find((i) => i.sellerId === sid)?.sellerName ||
-            'Seller Shop';
+            sid === OFFICIAL_SELLER_ID
+              ? OFFICIAL_SELLER_NAME
+              : sellerMap.get(sid) ||
+                order.items.find((i) => i.sellerId === sid)?.sellerName ||
+                'Seller Shop';
           await createLedgerFromOrderAdmin({
             order,
             sellerId: sid,
@@ -395,6 +416,56 @@ export function AdminSellerLedgerTab({
 
   return (
     <div className="space-y-5">
+      {/* ডাটাবেসের আগের সব তথ্য যুক্ত আছে কিনা তা এক নজরে দেখানোর স্ট্রিপ */}
+      <div className="bg-white border border-[#E5DEC9] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[#44403C]">
+          <span>
+            {isBn ? 'সংযুক্ত অর্ডার:' : 'Connected Orders:'}{' '}
+            <strong className="text-[#1C1917] tabular-nums">
+              {fmtAdminNum(orders.filter((o) => !o.deletedAtMs).length, adminLang)}
+            </strong>
+          </span>
+          <span>
+            {isBn ? 'সেলার শপ:' : 'Seller Shops:'}{' '}
+            <strong className="text-[#1C1917] tabular-nums">
+              {fmtAdminNum(sellers.length, adminLang)}
+            </strong>
+          </span>
+          <span>
+            {isBn ? 'লেজার এন্ট্রি:' : 'Ledger Entries:'}{' '}
+            <strong className="text-[#047857] tabular-nums">
+              {fmtAdminNum(ledgers.length, adminLang)}
+            </strong>
+          </span>
+          {unlinkedOrderSellerCount > 0 && (
+            <span className="text-[#B45309] font-semibold">
+              {isBn
+                ? `(${fmtAdminNum(unlinkedOrderSellerCount, 'bn')} টি আগের অর্ডার এখনো লেজারে যুক্ত হয়নি)`
+                : `(${unlinkedOrderSellerCount} previous orders ready to import)`}
+            </span>
+          )}
+        </div>
+        {unlinkedOrderSellerCount > 0 && (
+          <button
+            type="button"
+            disabled={importingOrders}
+            onClick={() => void handleSyncMissingLedgers()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-[#7A1C32] hover:bg-[#5E1425] text-white rounded-lg cursor-pointer disabled:opacity-60"
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            <span>
+              {importingOrders
+                ? isBn
+                  ? 'যুক্ত হচ্ছে...'
+                  : 'Importing...'
+                : isBn
+                  ? 'আগের সব অর্ডার যুক্ত করুন'
+                  : 'Import All Previous Orders'}
+            </span>
+          </button>
+        )}
+      </div>
+
       {/* নিরাপত্তা ও নিয়মের সংক্ষিপ্ত ব্যানার */}
       <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3">

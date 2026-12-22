@@ -559,6 +559,7 @@ export default function App() {
       setAdminAdsCollections([]);
       setOpsAdmin(DEFAULT_OPS_ADMIN_CONFIG);
       setAdminNotes([]);
+      setSellerLedgers([]);
       return;
     }
 
@@ -675,15 +676,14 @@ export default function App() {
       ? subscribeAdminNotes(
           (notesList) => {
             setAdminNotes(notesList);
-            if (notesList.length === 0) {
-              try {
-                if (!window.localStorage.getItem('mfh_seeded_conn_notes_v1')) {
-                  window.localStorage.setItem('mfh_seeded_conn_notes_v1', '1');
-                  void seedDefaultConnectionNotesAdmin(userUid, new Set()).catch(() => {});
-                }
-              } catch {
-                // Ignore storage errors
+            try {
+              if (!window.localStorage.getItem('mfh_seeded_conn_notes_v2')) {
+                window.localStorage.setItem('mfh_seeded_conn_notes_v2', '1');
+                const existingIds = new Set(notesList.map((n) => n.id));
+                void seedDefaultConnectionNotesAdmin(userUid, existingIds).catch(() => {});
               }
+            } catch {
+              // Ignore storage errors
             }
           },
           (err) => console.warn('Admin notes subscription issue:', err.message),

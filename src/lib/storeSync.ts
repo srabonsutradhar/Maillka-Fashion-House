@@ -18,6 +18,7 @@ import {
 import {
   DEFAULT_DESIGN_SETTINGS,
   DEFAULT_QUIZ_SEEDS,
+  OFFICIAL_SELLER_ID,
   PRODUCTS,
   type QuizSeedInput,
 } from '../data/products';
@@ -3579,6 +3580,13 @@ export const DEFAULT_CONNECTION_NOTES: DefaultAdminNoteSeed[] = [
     category: 'connection',
   },
   {
+    id: 'conn-steadfast-webhook',
+    title: 'Steadfast ডেলিভারি Webhook টোকেন (৭ দিনের কাউন্টডাউন)',
+    content:
+      'Steadfast থেকে অটো ডেলিভারি সিগন্যাল পেয়ে ৭ দিনের রিটার্ন কাউন্টডাউন চালু করতে Render / Settings > Secrets-এ STEADFAST_WEBHOOK_TOKEN এবং DEFAULT_COMMISSION_PERCENT=10 যোগ করুন। Webhook URL: /api/webhooks/steadfast',
+    category: 'connection',
+  },
+  {
     id: 'conn-search-console',
     title: 'Google Search Console ভেরিফিকেশন (ঐচ্ছিক)',
     content:
@@ -3977,10 +3985,20 @@ export async function createLedgerFromOrderAdmin(input: {
   commissionRate: number;
 }): Promise<string> {
   const { order, sellerId, sellerName, commissionRate } = input;
-  const ledgerId = makeSellerLedgerId(order.docId, sellerId);
-  const gross = order.items
-    .filter((i) => i.sellerId === sellerId)
-    .reduce((sum, i) => sum + (Number(i.lineTotal) || 0), 0);
+  const safeSellerId = sanitizeId(sellerId || OFFICIAL_SELLER_ID);
+  const ledgerId = makeSellerLedgerId(order.docId, safeSellerId);
+  // পুরোনো অর্ডারের আইটেমে sellerId না থাকলে সেগুলো অফিশিয়াল স্টোরের হিসেবে ধরা হবে
+  const matchedItems = order.items.filter((i) => {
+    const itemSeller = i.sellerId ? sanitizeId(i.sellerId) : OFFICIAL_SELLER_ID;
+    return itemSeller === safeSellerId;
+  });
+  const grossFromItems = matchedItems.reduce((sum, i) => sum + (Number(i.lineTotal) || 0), 0);
+  const gross =
+    grossFromItems > 0
+      ? grossFromItems
+      : matchedItems.length === order.items.length || order.items.length === 0
+        ? Math.max(0, Number(order.subtotal || order.total || 0))
+        : 0;
   const amounts = calculateLedgerAmounts(gross, commissionRate);
 
   try {
@@ -3990,9 +4008,9 @@ export async function createLedgerFromOrderAdmin(input: {
     await setDoc(ref, {
       id: ledgerId,
       orderDocId: sanitizeId(order.docId),
-      orderId: order.orderId.trim().slice(0, 64),
-      sellerId: sanitizeId(sellerId),
-      sellerName: sellerName.trim().slice(0, 140),
+      orderId: (order.orderId || order.docId).trim().slice(0, 64),
+      sellerId: safeSellerId,
+      sellerName: (sellerName || 'Mallika Fashion House').trim().slice(0, 140),
       customerName: (order.customerName || '').trim().slice(0, 140),
       customerPhone: (order.phone || '').trim().slice(0, 32),
       grossAmount: amounts.grossAmount,

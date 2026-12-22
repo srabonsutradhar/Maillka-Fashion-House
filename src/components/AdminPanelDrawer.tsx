@@ -47,6 +47,10 @@ import {
   type AdminLang,
 } from '../lib/adminI18n';
 import {
+  translateAdminToast,
+  useAdminDomTranslator,
+} from '../lib/adminFullTranslator';
+import {
   DEFAULT_OPS_ADMIN_CONFIG,
   DEFAULT_OPS_PUBLIC_CONFIG,
   saveDesignSettings,
@@ -238,6 +242,8 @@ export function AdminPanelDrawer({
   const [hasUnsavedDesign, setHasUnsavedDesign] = useState(false);
   const [savingDesign, setSavingDesign] = useState(false);
   const wasOpenRef = useRef(false);
+  const adminRootRef = useRef<HTMLDivElement | null>(null);
+  const { isTranslating } = useAdminDomTranslator(adminRootRef, isOpen, adminLang);
 
   useEffect(() => {
     const freshlyOpened = isOpen && !wasOpenRef.current;
@@ -493,14 +499,15 @@ export function AdminPanelDrawer({
 
   const showSuccess = (msg: string) => {
     setErrorMessage('');
-    setStatusMessage(msg);
+    const nextMsg = translateAdminToast(msg, adminLang);
+    setStatusMessage(nextMsg);
     window.setTimeout(() => {
-      setStatusMessage((prev) => (prev === msg ? '' : prev));
+      setStatusMessage((prev) => (prev === nextMsg ? '' : prev));
     }, 3600);
   };
 
   const showError = (msg: string) => {
-    setErrorMessage(msg);
+    setErrorMessage(translateAdminToast(msg, adminLang));
   };
 
   const handleSignIn = async () => {
@@ -582,6 +589,7 @@ export function AdminPanelDrawer({
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          ref={adminRootRef}
           key="admin-studio-shell"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -590,7 +598,7 @@ export function AdminPanelDrawer({
           className="fixed inset-0 z-[60] bg-[#F6F4EF] flex font-sans"
           role="dialog"
           aria-modal="true"
-          aria-label="মল্লিকা ফ্যাশন হাউস — অ্যাডমিন কন্ট্রোল স্টুডিও"
+          aria-label={tx.studioSubtitle}
         >
           {/* Desktop Persistent Left Sidebar (260px) */}
           <aside className="hidden lg:flex w-[264px] shrink-0 bg-[#171310] text-[#F5EFE6] border-r border-[#2B241E] flex-col">
@@ -713,15 +721,16 @@ export function AdminPanelDrawer({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                {/* ১-ক্লিকে বাংলা / English ভাষা পরিবর্তন বাটন */}
+                {/* ১-ক্লিকে সম্পূর্ণ অ্যাডমিন প্যানেলের বাংলা / English ভাষা পরিবর্তন বাটন */}
                 <button
                   type="button"
+                  data-no-translate="true"
                   onClick={toggleAdminLang}
                   aria-label="Toggle Admin Language"
                   className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-bold text-[#7A1C32] bg-[#FFF1F2] hover:bg-[#FFE4E6] border border-[#FECDD3] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Globe className="w-3.5 h-3.5" />
-                  <span>{tx.switchBtnLabel}</span>
+                  <span>{isTranslating ? tx.translating : tx.switchBtnLabel}</span>
                 </button>
 
                 {user && isAdmin && currentItem.isDesignSetting && (
@@ -1266,7 +1275,7 @@ export function AdminPanelDrawer({
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-semibold text-[#1C1917] bg-white border border-[#DED6C8] rounded-xl cursor-pointer"
                       >
                         <Save className="w-4 h-4" />
-                        <span>ড্রাফট সেভ</span>
+                        <span>{tx.saveDraft}</span>
                       </button>
                       <button
                         type="button"
@@ -1275,7 +1284,7 @@ export function AdminPanelDrawer({
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-semibold text-white bg-[#7A1C32] disabled:opacity-60 rounded-xl cursor-pointer"
                       >
                         <Globe className="w-4 h-4" />
-                        <span>{savingDesign ? 'পাবলিশ হচ্ছে...' : 'লাইভ পাবলিশ'}</span>
+                        <span>{savingDesign ? tx.publishing : tx.publishLive}</span>
                       </button>
                     </div>
                   )}
