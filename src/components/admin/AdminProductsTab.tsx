@@ -37,6 +37,7 @@ interface AdminProductsTabProps {
   setUploadingTarget: (target: string | null) => void;
   editingProduct: Product | null;
   setEditingProduct: (product: Product | null) => void;
+  isModerator?: boolean;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
 }
@@ -84,6 +85,7 @@ export function AdminProductsTab({
   setUploadingTarget,
   editingProduct,
   setEditingProduct,
+  isModerator = false,
   onSuccess,
   onError,
 }: AdminProductsTabProps) {
@@ -527,28 +529,56 @@ export function AdminProductsTab({
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                কেনা দাম / ক্রয়মূল্য (BDT ৳ — মাসিক হিসাবের জন্য)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={1000000}
-                value={editingProduct.costPrice ?? ''}
-                onChange={(e) =>
-                  setEditingProduct({
-                    ...editingProduct,
-                    costPrice:
-                      e.target.value === ''
-                        ? undefined
-                        : Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
-                placeholder="যেমন: 1100 (শুধু অ্যাডমিন দেখবেন)"
-                className="w-full px-4 py-2.5 text-[15px] tabular-nums bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
-              />
-            </div>
+            {!isModerator && (
+              <div>
+                <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                  কেনা দাম / ক্রয়মূল্য (BDT ৳ — মাসিক হিসাবের জন্য)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  value={editingProduct.costPrice ?? ''}
+                  onChange={(e) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      costPrice:
+                        e.target.value === ''
+                          ? undefined
+                          : Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  placeholder="যেমন: 1100 (শুধু অ্যাডমিন দেখবেন)"
+                  className="w-full px-4 py-2.5 text-[15px] tabular-nums bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
+                />
+                {typeof editingProduct.costPrice === 'number' &&
+                  editingProduct.price > 0 &&
+                  (() => {
+                    const unitProfit = editingProduct.price - editingProduct.costPrice;
+                    const marginPct = Math.round(
+                      (unitProfit / editingProduct.price) * 100,
+                    );
+                    const tone =
+                      unitProfit < 0
+                        ? 'text-[#991B1B] bg-[#FEF2F2] border-[#FECACA]'
+                        : marginPct < 15
+                          ? 'text-[#92400E] bg-[#FFFBEB] border-[#FDE68A]'
+                          : 'text-[#166534] bg-[#F0FDF4] border-[#BBF7D0]';
+                    return (
+                      <div
+                        className={`mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold tabular-nums ${tone}`}
+                      >
+                        <span>
+                          লাভ/পিস: {unitProfit < 0 ? '-' : ''}
+                          {formatBDT(Math.abs(unitProfit), 'bn')}
+                        </span>
+                        <span>·</span>
+                        <span>মার্জিন: {marginPct.toLocaleString('bn-BD')}%</span>
+                      </div>
+                    );
+                  })()}
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
@@ -1090,11 +1120,29 @@ export function AdminProductsTab({
                         +{galleryList.length.toLocaleString('bn-BD')}টি গ্যালারি ছবি
                       </span>
                     )}
-                    {typeof product.costPrice === 'number' && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#F0FDF4] text-[#166534] font-semibold border border-[#BBF7D0] tabular-nums">
-                        কেনা: {formatBDT(product.costPrice, 'bn')}
-                      </span>
-                    )}
+                    {!isModerator &&
+                      typeof product.costPrice === 'number' &&
+                      (() => {
+                        const unitProfit = product.price - product.costPrice;
+                        const marginPct =
+                          product.price > 0
+                            ? Math.round((unitProfit / product.price) * 100)
+                            : 0;
+                        const badgeClass =
+                          unitProfit < 0
+                            ? 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
+                            : marginPct < 15
+                              ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                              : 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]';
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-md font-semibold border tabular-nums ${badgeClass}`}
+                          >
+                            কেনা: {formatBDT(product.costPrice, 'bn')} · মার্জিন{' '}
+                            {marginPct.toLocaleString('bn-BD')}%
+                          </span>
+                        );
+                      })()}
                     {product.isFlashDeal && (
                       <span className="px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#991B1B] font-semibold border border-[#FECACA]">
                         ফ্ল্যাশ ডিল
@@ -1167,40 +1215,42 @@ export function AdminProductsTab({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-2.5 py-1.5">
-                    <span className="text-[11px] font-semibold text-[#92400E]">কেনা</span>
-                    <span className="text-sm font-bold text-[#92400E]">৳</span>
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder="০"
-                      value={
-                        costDraft !== undefined
-                          ? costDraft
-                          : product.costPrice !== undefined
-                            ? String(product.costPrice)
-                            : ''
-                      }
-                      onChange={(e) =>
-                        setQuickCostRates((prev) => ({
-                          ...prev,
-                          [product.id]: e.target.value,
-                        }))
-                      }
-                      aria-label={`${product.name} এর প্রতি পিস কেনা দাম`}
-                      className="w-16 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
-                    />
-                    {hasCostDiff && (
-                      <button
-                        type="button"
-                        onClick={() => handleQuickCostSave(product)}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#92400E] hover:bg-[#78350F] text-white rounded-lg cursor-pointer"
-                      >
-                        <Check className="w-3 h-3" />
-                        <span>সেভ</span>
-                      </button>
-                    )}
-                  </div>
+                  {!isModerator && (
+                    <div className="flex items-center gap-1.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-2.5 py-1.5">
+                      <span className="text-[11px] font-semibold text-[#92400E]">কেনা</span>
+                      <span className="text-sm font-bold text-[#92400E]">৳</span>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="০"
+                        value={
+                          costDraft !== undefined
+                            ? costDraft
+                            : product.costPrice !== undefined
+                              ? String(product.costPrice)
+                              : ''
+                        }
+                        onChange={(e) =>
+                          setQuickCostRates((prev) => ({
+                            ...prev,
+                            [product.id]: e.target.value,
+                          }))
+                        }
+                        aria-label={`${product.name} এর প্রতি পিস কেনা দাম`}
+                        className="w-16 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
+                      />
+                      {hasCostDiff && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickCostSave(product)}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#92400E] hover:bg-[#78350F] text-white rounded-lg cursor-pointer"
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>সেভ</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   <button
                     type="button"

@@ -15,8 +15,9 @@ import {
   normalizeAdminEmail,
   removeAdminEmailFromFirestore,
   replaceDelegatedAdminEmailsInFirestore,
+  updateAdminEmailRoleInFirestore,
 } from '../../lib/storeSync';
-import type { AdminEmailAccess } from '../../types/store';
+import type { AdminEmailAccess, StaffRole } from '../../types/store';
 
 interface AdminAccessTabProps {
   user: User;
@@ -35,6 +36,7 @@ export function AdminAccessTab({
 }: AdminAccessTabProps) {
   const [newEmail, setNewEmail] = useState('');
   const [note, setNote] = useState('');
+  const [selectedRole, setSelectedRole] = useState<StaffRole>('admin');
   const [submittingMode, setSubmittingMode] = useState<'add' | 'replace' | null>(
     null,
   );
@@ -83,15 +85,20 @@ export function AdminAccessTab({
 
     setSubmittingMode('add');
     try {
-      await addAdminEmailToFirestore(clean, note, {
-        uid: user.uid,
-        email: user.email,
-      });
+      await addAdminEmailToFirestore(
+        clean,
+        note,
+        {
+          uid: user.uid,
+          email: user.email,
+        },
+        selectedRole,
+      );
       setNewEmail('');
       setNote('');
       setConfirmReplace(false);
       onSuccess(
-        `"${clean}" অ্যাডমিন হিসেবে যুক্ত হয়েছে! এখন এই জিমেইল দিয়ে লগইন করলেই পেজের সব কাজ করা যাবে।`,
+        `"${clean}" (${selectedRole}) হিসেবে যুক্ত হয়েছে!`,
       );
     } catch (err) {
       onError(
@@ -238,6 +245,25 @@ export function AdminAccessTab({
             />
           </div>
 
+          <div>
+            <label
+              htmlFor="admin-role-select"
+              className="block text-sm font-semibold text-[#1C1917] mb-2"
+            >
+              টিম রোল ও অনুমতি
+            </label>
+            <select
+              id="admin-role-select"
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value as StaffRole)}
+              className="w-full px-4 py-3 text-sm text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
+            >
+              <option value="administrator">অ্যাডমিনিস্ট্রেটর (সম্পূর্ণ অ্যাক্সেস)</option>
+              <option value="admin">অ্যাডমিন (দোকান, অর্ডার ও হিসাব)</option>
+              <option value="moderator">মডারেটর (শুধু অর্ডার ও পণ্য — লাভ/খরচ/ব্যাকআপ লুকানো)</option>
+            </select>
+          </div>
+
           <div className="flex flex-col sm:flex-row gap-3 pt-1">
             <button
               type="submit"
@@ -336,12 +362,28 @@ export function AdminAccessTab({
                           </span>
                         </div>
                         <p className="text-xs text-[#C7BEB2]">
-                          {adminItem.note || 'ফুল স্টোর অ্যাডমিন'}
+                          {adminItem.note || 'স্টোর স্টাফ'}
                           {adminItem.createdAtText
                             ? ` · যুক্ত: ${adminItem.createdAtText}`
                             : ''}
                           {isSelf ? ' · (আপনি)' : ''}
                         </p>
+                        <select
+                          value={adminItem.role}
+                          onChange={(e) =>
+                            void updateAdminEmailRoleInFirestore(
+                              adminItem.email,
+                              e.target.value as StaffRole,
+                            )
+                              .then(() => onSuccess(`${adminItem.email}-এর রোল আপডেট হয়েছে।`))
+                              .catch((err) => onError(err instanceof Error ? err.message : 'রোল পরিবর্তন ব্যর্থ'))
+                          }
+                          className="mt-1 px-2 py-1 text-[11px] font-semibold bg-[#2B241E] text-[#FDE68A] border border-white/15 rounded-lg"
+                        >
+                          <option value="administrator">Administrator</option>
+                          <option value="admin">Admin</option>
+                          <option value="moderator">Moderator</option>
+                        </select>
                       </div>
 
                       <button

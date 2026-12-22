@@ -132,9 +132,20 @@ export interface OrderItemSummary {
 export type OrderStatus =
   | 'নতুন অর্ডার'
   | 'প্রসেসিং'
+  | 'রেডি টু শিপ'
+  | 'হোল্ড'
   | 'ডেলিভারির পথে'
   | 'সম্পন্ন'
-  | 'বাতিল';
+  | 'বাতিল'
+  | 'রিটার্ন';
+
+export type OrderSource = 'website' | 'manual' | 'landing-page' | 'incomplete-recovery';
+
+export interface OrderTimelineEvent {
+  atMs: number;
+  label: string;
+  actor?: string;
+}
 
 export type DiscountType = 'fixed' | 'percent';
 
@@ -235,6 +246,7 @@ export interface OrderConfirmation {
   total: number;
   items: OrderItemSummary[];
   sellerIds?: string[];
+  trackingHash?: string;
 }
 
 export interface StoredOrder extends OrderConfirmation {
@@ -244,6 +256,115 @@ export interface StoredOrder extends OrderConfirmation {
   status: OrderStatus;
   createdAtMs?: number;
   monthKey?: string;
+  courierName?: string;
+  trackingCode?: string;
+  parcelWeightKg?: number;
+  internalNote?: string;
+  courierCost?: number;
+  packagingCost?: number;
+  codCharge?: number;
+  timeline?: OrderTimelineEvent[];
+  deletedAtMs?: number;
+  source?: OrderSource;
+}
+
+export interface OrderTrackingRecord {
+  orderId: string;
+  status: OrderStatus;
+  areaLabel: string;
+  itemCount: number;
+  total: number;
+  courierName?: string;
+  trackingCode?: string;
+  timeline?: OrderTimelineEvent[];
+  createdAtText?: string;
+  updatedAtMs?: number;
+}
+
+export interface IncompleteOrder {
+  id: string;
+  customerName: string;
+  phone: string;
+  area: 'dhaka' | 'outside';
+  address: string;
+  itemsSummary: string;
+  cartTotal: number;
+  status: 'open' | 'contacted' | 'converted';
+  createdAtMs: number;
+  createdAtText?: string;
+  items?: OrderItemSummary[];
+}
+
+export interface BlockedPhoneEntry {
+  phoneKey: string;
+  phone: string;
+  reason?: string;
+  createdAtMs?: number;
+  createdAtText?: string;
+}
+
+export interface SearchSynonymEntry {
+  id: string;
+  keyword: string;
+  matches: string[];
+}
+
+export interface MissingSearchLog {
+  id: string;
+  query: string;
+  count: number;
+  lastSearchedAtMs: number;
+}
+
+export interface LandingPageConfig {
+  slug: string;
+  title: string;
+  headline: string;
+  subheadline: string;
+  productId: string;
+  heroImage: string;
+  videoUrl?: string;
+  benefits: string[];
+  faqs: { q: string; a: string }[];
+  showReviews: boolean;
+  pixelIdOverride?: string;
+  badgeText?: string;
+  ctaText?: string;
+  published: boolean;
+  updatedAtMs?: number;
+}
+
+export interface AdsCollectionConfig {
+  slug: string;
+  title: string;
+  subtitle?: string;
+  productIds: string[];
+  categoryFilter?: CategoryKey;
+  bannerImage?: string;
+  published: boolean;
+  updatedAtMs?: number;
+}
+
+export interface OpsPublicConfig {
+  fbPixelId: string;
+  ga4MeasurementId: string;
+  insideDhakaDelivery: number;
+  outsideDhakaDelivery: number;
+  freeDeliveryThreshold: number;
+  maxOrdersPerHour: number;
+}
+
+export interface OpsAdminConfig {
+  defaultCourierCost: number;
+  defaultPackagingCost: number;
+  defaultCodPercent: number;
+  telegramEnabled: boolean;
+  smsTemplates: {
+    received: string;
+    shipped: string;
+    delivered: string;
+  };
+  defaultCourierName: string;
 }
 
 export interface PurchaseEntry {
@@ -252,7 +373,7 @@ export interface PurchaseEntry {
   date: string;
   title: string;
   supplier?: string;
-  category: 'stock-purchase' | 'other-expense';
+  category: 'stock-purchase' | 'other-expense' | 'ad-spend' | 'rent' | 'salary' | 'packaging' | 'courier-subsidy';
   quantity: number;
   amount: number;
   createdByUid: string;
@@ -269,6 +390,7 @@ export interface CustomerReview {
   comment: string;
   verifiedMember?: boolean;
   published: boolean;
+  adminReply?: string;
   createdAtText?: string;
   createdAtMs?: number;
 }
@@ -284,11 +406,26 @@ export interface StyleAdviceResponse {
   recommendations: StyleAdviceRecommendation[];
 }
 
+export type StaffRole = 'administrator' | 'admin' | 'moderator';
+
 export interface AdminEmailAccess {
   email: string;
   note?: string;
-  role: 'admin';
+  role: StaffRole;
   addedByUid: string;
   addedByEmail: string;
   createdAtText?: string;
+}
+
+export type AdminNoteCategory = 'connection' | 'todo' | 'general';
+
+export interface AdminNoteItem {
+  id: string;
+  title: string;
+  content: string;
+  category: AdminNoteCategory;
+  done: boolean;
+  createdByUid: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
 }

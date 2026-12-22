@@ -41,13 +41,29 @@ export class ErrorBoundary extends Component<
               তথ্য লোড করার সময় সাময়িক সমস্যা দেখা দিয়েছে। অনুগ্রহ করে পৃষ্ঠাটি
               রিফ্রেশ করুন।
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-5 py-2.5 bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold rounded-lg cursor-pointer transition-colors"
-            >
-              পুনরায় লোড করুন
-            </button>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="w-full sm:w-auto px-5 py-2.5 bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold rounded-lg cursor-pointer transition-colors"
+              >
+                পুনরায় লোড করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.removeItem('mfh_selected_lang');
+                  } catch {
+                    // Ignore storage error
+                  }
+                  window.location.href = '/';
+                }}
+                className="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-[#F5F5F5] text-[#212121] border border-[#D1D5DB] text-sm font-semibold rounded-lg cursor-pointer transition-colors"
+              >
+                হোম পেজে যান
+              </button>
+            </div>
           </div>
         </div>
       );

@@ -1365,6 +1365,279 @@ ${JSON.stringify(catalogSummary, null, 2)}
     res.status(201).json(confirmation);
   });
 
+  // In-memory hourly order-limit tracker (per normalized phone & per IP)
+  const phoneHourlyOrders = new Map<string, number[]>();
+  const ipHourlyOrders = new Map<string, number[]>();
+  const HOUR_MS = 60 * 60 * 1000;
+
+  function pruneAndCountHourly(
+    store: Map<string, number[]>,
+    key: string,
+    now: number,
+  ): number[] {
+    if (store.size > 4000) {
+      for (const [k, list] of store.entries()) {
+        const fresh = list.filter((t) => now - t < HOUR_MS);
+        if (fresh.length === 0) store.delete(k);
+        else store.set(k, fresh);
+      }
+    }
+    const existingList = (store.get(key) || []).filter((t) => now - t < HOUR_MS);
+    store.set(key, existingList);
+    return existingList;
+  }
+
+  function escapeTelegramHtml(val: string): string {
+    return val
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function normalizePhoneDigits(raw: string): string {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.startsWith('880') && digits.length >= 13) return `0${digits.slice(3)}`;
+    if (digits.startsWith('88') && digits.length >= 12) return digits.slice(2);
+    return digits;
+  }
+
+  async function sendTelegramMessage(htmlText: string): Promise<{ sent: boolean; configured: boolean; error?: string }> {
+    const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const chatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
+    if (!token || !chatId) {
+      return { sent: false, configured: false };
+    }
+    try {
+      const resp = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(7000),
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: htmlText,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+        }),
+      });
+      if (!resp.ok) {
+        return { sent: false, configured: true, error: `Telegram HTTP ${resp.status}` };
+      }
+      return { sent: true, configured: true };
+    } catch {
+      return { sent: false, configured: true, error: 'Telegram network error' };
+    }
+  }
+
+  app.post('/api/orders/check-limit', orderRateLimiter, (req, res) => {
+    const { phone, maxOrdersPerHour, record } = (req.body || {}) as {
+      phone?: unknown;
+      maxOrdersPerHour?: unknown;
+      record?: unknown;
+    };
+    const rawPhone = typeof phone === 'string' ? phone : '';
+    const phoneKey = normalizePhoneDigits(rawPhone);
+    const capRaw = Number(maxOrdersPerHour);
+    const maxCap = Number.isFinite(capRaw)
+      ? Math.max(1, Math.min(20, Math.floor(capRaw)))
+      : 5;
+
+    const now = Date.now();
+    const ipKey = req.ip || req.socket.remoteAddress || 'unknown';
+    const ipHits = pruneAndCountHourly(ipHourlyOrders, ipKey, now);
+    const phoneHits =
+      phoneKey.length >= 8 ? pruneAndCountHourly(phoneHourlyOrders, phoneKey, now) : [];
+
+    // Hard IP safety net allows slightly more than per-phone cap for shared Wi-Fi
+    const ipCap = Math.max(maxCap * 3, 12);
+
+    if (phoneHits.length >= maxCap) {
+      res.json({
+        allowed: false,
+        reason: 'phone-limit',
+        message: 'এই মোবাইল নম্বর থেকে গত ১ ঘণ্টায় সর্বোচ্চ সীমার অর্ডার করা হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+        count: phoneHits.length,
+        limit: maxCap,
+      });
+      return;
+    }
+
+    if (ipHits.length >= ipCap) {
+      res.json({
+        allowed: false,
+        reason: 'ip-limit',
+        message: 'অতিরিক্ত অর্ডার অনুরোধ শনাক্ত হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+        count: ipHits.length,
+        limit: ipCap,
+      });
+      return;
+    }
+
+    if (record !== false) {
+      ipHits.push(now);
+      ipHourlyOrders.set(ipKey, ipHits);
+      if (phoneKey.length >= 8) {
+        phoneHits.push(now);
+        phoneHourlyOrders.set(phoneKey, phoneHits);
+      }
+    }
+
+    res.json({ allowed: true, count: phoneHits.length, limit: maxCap });
+  });
+
+  app.post('/api/orders/notify', orderRateLimiter, async (req, res) => {
+    const body = (req.body || {}) as {
+      orderId?: unknown;
+      customerName?: unknown;
+      phone?: unknown;
+      areaLabel?: unknown;
+      total?: unknown;
+      itemCount?: unknown;
+      source?: unknown;
+    };
+
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim().slice(0, 32) : '';
+    const customerName = typeof body.customerName === 'string' ? body.customerName.trim().slice(0, 80) : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 24) : '';
+    const areaLabel = typeof body.areaLabel === 'string' ? body.areaLabel.trim().slice(0, 40) : '';
+    const source = typeof body.source === 'string' ? body.source.trim().slice(0, 30) : 'website';
+    const total = Math.max(0, Math.round(Number(body.total) || 0));
+    const itemCount = Math.max(0, Math.min(99, Math.round(Number(body.itemCount) || 1)));
+
+    if (!orderId || !customerName) {
+      res.status(400).json({ sent: false, error: 'Invalid order payload' });
+      return;
+    }
+
+    const message = [
+      `<b>🛍️ নতুন অর্ডার — Mallika Fashion House</b>`,
+      `অর্ডার আইডি: <b>${escapeTelegramHtml(orderId)}</b>`,
+      `ক্রেতা: ${escapeTelegramHtml(customerName)}`,
+      `ফোন: <code>${escapeTelegramHtml(phone || 'N/A')}</code>`,
+      `এলাকা: ${escapeTelegramHtml(areaLabel || 'N/A')}`,
+      `আইটেম: ${itemCount} টি | মোট বিল: <b>৳${total.toLocaleString('en-US')}</b>`,
+      `সোর্স: ${escapeTelegramHtml(source)}`,
+    ].join('\n');
+
+    const result = await sendTelegramMessage(message);
+    res.json(result);
+  });
+
+  app.post('/api/orders/notify-test', adminCheckRateLimiter, async (req, res) => {
+    const authCheck = await verifyAdminIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ ok: false, error: authCheck.error });
+      return;
+    }
+    const result = await sendTelegramMessage(
+      `<b>✅ টেস্ট অ্যালার্ট সফল!</b>\nMallika Fashion House A to Z অ্যাডমিন প্যানেল থেকে টেলিগ্রাম নোটিফিকেশন সঠিকভাবে সংযুক্ত আছে।`,
+    );
+    res.json({ ok: result.sent, ...result });
+  });
+
+  app.get('/api/ops/integrations-status', adminCheckRateLimiter, async (req, res) => {
+    const authCheck = await verifyAdminIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error });
+      return;
+    }
+    const telegramConfigured = Boolean(
+      (process.env.TELEGRAM_BOT_TOKEN || '').trim() &&
+      (process.env.TELEGRAM_CHAT_ID || '').trim(),
+    );
+    const steadfastConfigured = Boolean(
+      (process.env.STEADFAST_API_KEY || '').trim() &&
+      (process.env.STEADFAST_SECRET_KEY || '').trim(),
+    );
+    res.json({ telegramConfigured, steadfastConfigured });
+  });
+
+  app.post('/api/orders/courier-book', adminCheckRateLimiter, async (req, res) => {
+    const authCheck = await verifyAdminIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ ok: false, error: authCheck.error });
+      return;
+    }
+
+    const apiKey = (process.env.STEADFAST_API_KEY || '').trim();
+    const secretKey = (process.env.STEADFAST_SECRET_KEY || '').trim();
+    if (!apiKey || !secretKey) {
+      res.json({
+        ok: false,
+        configured: false,
+        mode: 'manual',
+        message: 'Steadfast API কী সার্ভার সেটিংসে কনফিগার করা হয়নি। ম্যানুয়ালি ট্র্যাকিং কোড বসান।',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      invoice?: unknown;
+      recipientName?: unknown;
+      recipientPhone?: unknown;
+      recipientAddress?: unknown;
+      codAmount?: unknown;
+      note?: unknown;
+    };
+
+    const invoice = typeof body.invoice === 'string' ? body.invoice.trim().slice(0, 40) : '';
+    const recipientName = typeof body.recipientName === 'string' ? body.recipientName.trim().slice(0, 100) : '';
+    const recipientPhone = normalizePhoneDigits(typeof body.recipientPhone === 'string' ? body.recipientPhone : '');
+    const recipientAddress = typeof body.recipientAddress === 'string' ? body.recipientAddress.trim().slice(0, 250) : '';
+    const codAmount = Math.max(0, Math.round(Number(body.codAmount) || 0));
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : '';
+
+    if (!invoice || !recipientName || recipientPhone.length < 10 || recipientAddress.length < 5) {
+      res.status(400).json({ ok: false, configured: true, error: 'অর্ডার ইনভয়েস, নাম, সঠিক ফোন ও ঠিকানা আবশ্যক।' });
+      return;
+    }
+
+    try {
+      const resp = await fetch('https://portal.packzy.com/api/v1/create_order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Api-Key': apiKey,
+          'Secret-Key': secretKey,
+        },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          invoice,
+          recipient_name: recipientName,
+          recipient_phone: recipientPhone,
+          recipient_address: recipientAddress,
+          cod_amount: codAmount,
+          note,
+        }),
+      });
+      const json = (await resp.json()) as {
+        status?: number;
+        message?: string;
+        consignment?: { consignment_id?: number | string; tracking_code?: string; status?: string };
+      };
+      if (!resp.ok || (json.status && json.status !== 200)) {
+        res.status(502).json({
+          ok: false,
+          configured: true,
+          error: json.message || 'Steadfast বুকিং ব্যর্থ হয়েছে।',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        configured: true,
+        courierName: 'Steadfast',
+        consignmentId: String(json.consignment?.consignment_id || ''),
+        trackingCode: String(json.consignment?.tracking_code || json.consignment?.consignment_id || ''),
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        error: 'কুরিয়ার সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।',
+      });
+    }
+  });
+
   // Return clean 404 JSON for unknown /api/* endpoints in both dev and production
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

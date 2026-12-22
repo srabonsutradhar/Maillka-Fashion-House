@@ -14,15 +14,19 @@ import {
   X,
 } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
+import { trackEvent } from '../lib/analytics';
 import { isSellerPromoLiveNow } from '../lib/campaigns';
 import type { UITranslationKeys } from '../lib/i18n';
 import {
+  DEFAULT_OPS_PUBLIC_CONFIG,
   createOrderInFirestore,
+  saveIncompleteOrderDraft,
   saveUserProfileToFirestore,
 } from '../lib/storeSync';
 import type {
   CartItem,
   CheckoutFormData,
+  OpsPublicConfig,
   OrderConfirmation,
   Product,
   SellerPromoCode,
@@ -43,7 +47,9 @@ interface CartDrawerProps {
   userProfile: UserProfile | null;
   userCoupons: UserCoupon[];
   sellerPromos?: SellerPromoCode[];
+  opsPublic?: OpsPublicConfig;
   onOpenProfile: (tab?: 'profile' | 'quizzes' | 'orders') => void;
+  onOpenTracking?: () => void;
   onClose: () => void;
   onUpdateQuantity: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
@@ -51,8 +57,6 @@ interface CartDrawerProps {
 }
 
 type DrawerStep = 'cart' | 'checkout' | 'confirmation';
-
-const FREE_DELIVERY_THRESHOLD = 2500;
 
 export function CartDrawer({
   isOpen,
@@ -64,7 +68,9 @@ export function CartDrawer({
   userProfile,
   userCoupons,
   sellerPromos = [],
+  opsPublic = DEFAULT_OPS_PUBLIC_CONFIG,
   onOpenProfile,
+  onOpenTracking,
   onClose,
   onUpdateQuantity,
   onRemoveItem,
@@ -105,6 +111,7 @@ export function CartDrawer({
   const [formError, setFormError] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(null);
+  const [draftSessionId] = useState<string>(() => `cart-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -195,11 +202,53 @@ export function CartDrawer({
       ? activeSellerPromo.code
       : '';
 
-  const baseDeliveryFee = form.area === 'outside' ? 130 : 70;
+  const freeDeliveryThreshold = opsPublic.freeDeliveryThreshold || 2500;
+  const insideFee = opsPublic.insideDhakaDelivery || 70;
+  const outsideFee = opsPublic.outsideDhakaDelivery || 130;
+  const baseDeliveryFee = form.area === 'outside' ? outsideFee : insideFee;
   const deliveryFee =
-    subtotal === 0 ? 0 : subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : baseDeliveryFee;
+    subtotal === 0 ? 0 : subtotal >= freeDeliveryThreshold ? 0 : baseDeliveryFee;
   const totalBill = Math.max(0, subtotal - discountAmount + deliveryFee);
-  const remainingForFreeDelivery = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
+  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - subtotal);
+
+  // Debounced incomplete order draft capture once customer enters a valid phone
+  useEffect(() => {
+    if (!isOpen || step !== 'checkout' || items.length === 0) return;
+    const digits = form.phone.replace(/\D/g, '');
+    if (digits.length < 10) return;
+
+    const timer = window.setTimeout(() => {
+      const mappedItems = items.map((item) => {
+        const resolved = resolveCartItem(item);
+        return {
+          productId: resolved.product.id,
+          name: resolved.product.name,
+          size: resolved.size,
+          colorName: resolved.colorName,
+          quantity: item.quantity,
+          unitPrice: resolved.product.price,
+          lineTotal: resolved.product.price * item.quantity,
+          unitCost: resolved.product.costPrice,
+          sellerId: resolved.product.sellerId,
+          sellerName: resolved.product.sellerName,
+        };
+      });
+      void saveIncompleteOrderDraft({
+        id: draftSessionId,
+        customerName: form.customerName.trim(),
+        phone: form.phone.trim(),
+        area: form.area,
+        address: form.address.trim(),
+        items: mappedItems,
+        cartTotal: totalBill,
+      }).catch(() => {
+        // Non-blocking incomplete order capture
+      });
+    }, 900);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, step, form.customerName, form.phone, form.area, form.address, totalBill, items.length, draftSessionId]);
 
   const handleApplyCouponCode = () => {
     setCouponFeedback('');
@@ -284,28 +333,93 @@ export function CartDrawer({
 
     setIsSubmitting(true);
     try {
-      const orderReceipt = await createOrderInFirestore(
-        form,
-        items.map((item) => {
-          const resolved = resolveCartItem(item);
-          return {
-            productId: resolved.product.id,
-            name: resolved.product.name,
-            size: resolved.size,
-            colorName: resolved.colorName,
-            quantity: item.quantity,
-            unitPrice: resolved.product.price,
-            unitCost: resolved.product.costPrice,
-            sellerId: resolved.product.sellerId,
-            sellerName: resolved.product.sellerName,
+      // Check hourly spam/rate limit before creating order
+      try {
+        const limitRes = await fetch('/api/orders/check-limit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone: form.phone.trim(),
+            maxOrdersPerHour: opsPublic.maxOrdersPerHour || 5,
+            record: false,
+          }),
+        });
+        if (limitRes.ok) {
+          const limitData = (await limitRes.json()) as {
+            allowed?: boolean;
+            message?: string;
           };
-        }),
-        {
-          userId: user?.emailVerified ? user.uid : undefined,
-          coupon: activeCoupon,
-          sellerPromo: activeSellerPromo,
+          if (limitData.allowed === false) {
+            setFormError(
+              limitData.message ||
+                (langCode === 'bn'
+                  ? 'অল্প সময়ে অনেক অর্ডার করা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর চেষ্টা করুন।'
+                  : 'Too many orders placed recently. Please try again later.'),
+            );
+            setIsSubmitting(false);
+            return;
+          }
+        }
+      } catch {
+        // Allow checkout if rate-limit endpoint is temporarily unreachable
+      }
+
+      const mappedOrderItems = items.map((item) => {
+        const resolved = resolveCartItem(item);
+        return {
+          productId: resolved.product.id,
+          name: resolved.product.name,
+          size: resolved.size,
+          colorName: resolved.colorName,
+          quantity: item.quantity,
+          unitPrice: resolved.product.price,
+          unitCost: resolved.product.costPrice,
+          sellerId: resolved.product.sellerId,
+          sellerName: resolved.product.sellerName,
+        };
+      });
+
+      const orderReceipt = await createOrderInFirestore(form, mappedOrderItems, {
+        userId: user?.emailVerified ? user.uid : undefined,
+        coupon: activeCoupon,
+        sellerPromo: activeSellerPromo,
+        source: 'website',
+        deliveryCharges: {
+          insideDhaka: insideFee,
+          outsideDhaka: outsideFee,
+          freeThreshold: freeDeliveryThreshold,
         },
-      );
+      });
+
+      trackEvent('Purchase', {
+        value: orderReceipt.total,
+        orderId: orderReceipt.orderId,
+        contentIds: mappedOrderItems.map((i) => i.productId),
+      });
+
+      void fetch('/api/orders/check-limit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: form.phone.trim(),
+          maxOrdersPerHour: opsPublic.maxOrdersPerHour || 5,
+          record: true,
+        }),
+      }).catch(() => {});
+
+      void fetch('/api/orders/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: orderReceipt.orderId,
+          customerName: orderReceipt.customerName,
+          phone: orderReceipt.phone,
+          area: orderReceipt.areaLabel,
+          total: orderReceipt.total,
+          itemCount: mappedOrderItems.reduce((s, i) => s + i.quantity, 0),
+          source: 'website',
+        }),
+      }).catch(() => {});
 
       if (user?.emailVerified && saveToProfile) {
         try {
@@ -707,7 +821,7 @@ export function CartDrawer({
                         }}
                         className="px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium rounded-lg border transition-colors cursor-pointer"
                       >
-                        {t.insideDhaka} ({formatBDT(70, langCode)})
+                        {t.insideDhaka} ({formatBDT(insideFee, langCode)})
                       </button>
                       <button
                         type="button"
@@ -724,7 +838,7 @@ export function CartDrawer({
                         }}
                         className="px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium rounded-lg border transition-colors cursor-pointer"
                       >
-                        {t.outsideDhaka} ({formatBDT(130, langCode)})
+                        {t.outsideDhaka} ({formatBDT(outsideFee, langCode)})
                       </button>
                     </div>
                   </div>
@@ -986,6 +1100,11 @@ export function CartDrawer({
                           </span>{' '}
                           · {confirmation.createdAt}
                         </p>
+                        <p className="text-[11px] text-[#15803D] mt-1">
+                          {langCode === 'bn'
+                            ? 'অর্ডার নম্বর ও ফোন নম্বর দিয়ে যেকোনো সময় স্ট্যাটাস ট্র্যাক করতে পারবেন।'
+                            : 'Save this Order ID and your phone number to track delivery anytime.'}
+                        </p>
                       </div>
                     </div>
                     <BrandLogo size="sm" alt="Mallika Fashion House A to Z" />
@@ -1178,7 +1297,13 @@ export function CartDrawer({
                 {step === 'cart' ? (
                   <button
                     type="button"
-                    onClick={() => setStep('checkout')}
+                    onClick={() => {
+                      trackEvent('InitiateCheckout', {
+                        value: totalBill,
+                        contentIds: items.map((i) => i.product.id),
+                      });
+                      setStep('checkout');
+                    }}
                     style={{
                       backgroundColor: 'var(--brand-accent, #7A1C32)',
                       color: 'var(--brand-accent-ink, #FFFFFF)',
@@ -1208,8 +1333,20 @@ export function CartDrawer({
                   backgroundColor: 'var(--brand-card-alt, #EFE6D8)',
                   borderColor: 'var(--brand-border, #D9CDB8)',
                 }}
-                className="px-6 py-4 border-t"
+                className="px-6 py-4 border-t space-y-2"
               >
+                {onOpenTracking && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCloseDrawer();
+                      onOpenTracking();
+                    }}
+                    className="w-full py-2.5 min-h-[42px] text-sm font-semibold rounded-lg border border-[#166534] text-[#166534] bg-[#F0FDF4] hover:bg-[#DCFCE7] transition-colors cursor-pointer"
+                  >
+                    {t.trackOrder}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleCloseDrawer}

@@ -13,6 +13,7 @@ interface FooterProps {
   t: UITranslationKeys;
   onSelectCategoryJump: (category: CategoryKey) => void;
   onOpenSellerCenter: () => void;
+  onTrackOrder?: () => void;
 }
 
 export function Footer({
@@ -24,6 +25,7 @@ export function Footer({
   t,
   onSelectCategoryJump,
   onOpenSellerCenter,
+  onTrackOrder,
 }: FooterProps) {
   const cleanWhatsappDigits = (whatsappNumber || '').replace(/[^0-9]/g, '');
   const whatsappHref =
@@ -51,6 +53,17 @@ export function Footer({
                 <RotateCcw className="w-3.5 h-3.5 mt-0.5 text-[#F85606] shrink-0" />
                 <span>{t.footerReturnNote}</span>
               </li>
+              {onTrackOrder && (
+                <li className="pt-0.5">
+                  <button
+                    type="button"
+                    onClick={onTrackOrder}
+                    className="font-semibold text-[#F85606] hover:underline underline-offset-2 cursor-pointer"
+                  >
+                    {t.trackOrder}
+                  </button>
+                </li>
+              )}
               <li className="flex items-center gap-2 pt-1">
                 <Phone className="w-3.5 h-3.5 text-[#F85606] shrink-0" />
                 <span className="tabular-nums">{storePhone || t.footerHours}</span>

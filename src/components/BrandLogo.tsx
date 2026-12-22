@@ -76,7 +76,7 @@ export function BrandLoadingScreen({
         <motion.div
           key="brand-loading-splash"
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.45, ease: LUXURY_EASE } }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.35, ease: LUXURY_EASE } }}
           className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-[#F5F5F5] px-6 text-center"
           role="status"
           aria-live="polite"

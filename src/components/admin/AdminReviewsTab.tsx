@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   deleteReviewFromFirestore,
+  replyToReviewAdmin,
   toggleReviewPublishedInFirestore,
 } from '../../lib/storeSync';
 import type { CustomerReview } from '../../types/store';
@@ -28,6 +29,7 @@ export function AdminReviewsTab({
 }: AdminReviewsTabProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   const summary = useMemo(() => {
     const published = reviews.filter((r) => r.published);
@@ -190,6 +192,40 @@ export function AdminReviewsTab({
                 <p className="text-sm text-[#1C1917] leading-relaxed">
                   {rev.comment}
                 </p>
+
+                {rev.adminReply && (
+                  <div className="p-2.5 rounded-xl bg-[#FAF8F4] border border-[#E5DEC9] text-xs text-[#57534E]">
+                    <strong className="text-[#7A1C32]">মল্লিকা উত্তর:</strong> {rev.adminReply}
+                  </div>
+                )}
+
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={replyDrafts[rev.id] ?? rev.adminReply ?? ''}
+                    onChange={(e) =>
+                      setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
+                    }
+                    placeholder="রিভিউ-এর উত্তর লিখুন..."
+                    className="flex-1 px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#DED6C8] rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    disabled={busyId === rev.id}
+                    onClick={() => {
+                      const text = (replyDrafts[rev.id] ?? '').trim();
+                      if (!text) return;
+                      setBusyId(rev.id);
+                      void replyToReviewAdmin(rev.id, text)
+                        .then(() => onSuccess('রিভিউ-এর উত্তর প্রকাশিত হয়েছে।'))
+                        .catch((err) => onError(err instanceof Error ? err.message : 'উত্তর দেওয়া যায়নি'))
+                        .finally(() => setBusyId(null));
+                    }}
+                    className="px-3 py-1.5 text-xs font-semibold bg-[#7A1C32] text-white rounded-lg cursor-pointer"
+                  >
+                    রিপ্লাই
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">

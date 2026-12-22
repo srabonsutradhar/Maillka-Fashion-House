@@ -191,9 +191,20 @@
         "promoSellerId": { "type": "string", "minLength": 2, "maxLength": 128 },
         "deliveryFee": { "type": "number" },
         "total": { "type": "number" },
-        "status": { "type": "string", "enum": ["নতুন অর্ডার", "প্রসেসিং", "ডেলিভারির পথে", "সম্পন্ন", "বাতিল"] },
+        "status": { "type": "string", "enum": ["নতুন অর্ডার", "প্রসেসিং", "রেডি টু শিপ", "হোল্ড", "ডেলিভারির পথে", "সম্পন্ন", "বাতিল", "রিটার্ন"] },
         "items": { "type": "array" },
         "sellerIds": { "type": "array", "description": "Unique seller UIDs represented in this order (max 25)." },
+        "trackingHash": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "courierName": { "type": "string", "maxLength": 60 },
+        "trackingCode": { "type": "string", "maxLength": 80 },
+        "parcelWeightKg": { "type": "number" },
+        "internalNote": { "type": "string", "maxLength": 500 },
+        "courierCost": { "type": "number" },
+        "packagingCost": { "type": "number" },
+        "codCharge": { "type": "number" },
+        "timeline": { "type": "array" },
+        "deletedAtMs": { "type": "number" },
+        "source": { "type": "string", "enum": ["website", "manual", "landing-page", "incomplete-recovery"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -220,7 +231,7 @@
       "properties": {
         "email": { "type": "string", "minLength": 5, "maxLength": 150 },
         "note": { "type": "string", "maxLength": 80 },
-        "role": { "type": "string", "enum": ["admin"] },
+        "role": { "type": "string", "enum": ["administrator", "admin", "moderator"] },
         "addedByUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "addedByEmail": { "type": "string", "minLength": 5, "maxLength": 150 },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -237,7 +248,7 @@
         "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 160 },
         "supplier": { "type": "string", "maxLength": 120 },
-        "category": { "type": "string", "enum": ["stock-purchase", "other-expense"] },
+        "category": { "type": "string", "enum": ["stock-purchase", "other-expense", "ad-spend", "rent", "salary", "packaging", "courier-subsidy"] },
         "quantity": { "type": "number" },
         "amount": { "type": "number" },
         "createdByUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -269,6 +280,7 @@
         "comment": { "type": "string", "minLength": 3, "maxLength": 600 },
         "verifiedMember": { "type": "boolean" },
         "published": { "type": "boolean" },
+        "adminReply": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "authorName", "rating", "feedbackType", "comment", "published", "createdAt"]
@@ -350,6 +362,146 @@
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
       "required": ["code", "sellerId", "sellerName", "discountType", "discountValue", "minOrderAmount", "active", "updatedAt", "updatedBy"]
+    },
+    "OrderTrackingRecord": {
+      "title": "OrderTrackingRecord",
+      "description": "Non-enumerable PII-free public tracking projection keyed by SHA-256(orderId:normalizedPhone).",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["নতুন অর্ডার", "প্রসেসিং", "রেডি টু শিপ", "হোল্ড", "ডেলিভারির পথে", "সম্পন্ন", "বাতিল", "রিটার্ন"] },
+        "areaLabel": { "type": "string", "maxLength": 40 },
+        "itemCount": { "type": "number" },
+        "total": { "type": "number" },
+        "courierName": { "type": "string", "maxLength": 60 },
+        "trackingCode": { "type": "string", "maxLength": 80 },
+        "timeline": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "status", "areaLabel", "itemCount", "total", "createdAt", "updatedAt"]
+    },
+    "IncompleteOrder": {
+      "title": "IncompleteOrder",
+      "description": "Captured abandoned checkout draft for admin recovery follow-up.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "area": { "type": "string", "enum": ["dhaka", "outside"] },
+        "address": { "type": "string", "maxLength": 300 },
+        "itemsSummary": { "type": "string", "maxLength": 400 },
+        "cartTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "contacted", "converted"] },
+        "items": { "type": "array" },
+        "createdAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "phone", "area", "itemsSummary", "cartTotal", "status", "createdAtMs", "updatedAt"]
+    },
+    "BlockedPhoneEntry": {
+      "title": "BlockedPhoneEntry",
+      "description": "Admin-maintained blocklist of normalized phone numbers.",
+      "type": "object",
+      "properties": {
+        "phoneKey": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["phoneKey", "phone", "createdAt"]
+    },
+    "SearchSynonymEntry": {
+      "title": "SearchSynonymEntry",
+      "description": "Custom Banglish/Bangla/English search synonym entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "keyword": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "matches": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "keyword", "matches", "updatedAt"]
+    },
+    "MissingSearchLog": {
+      "title": "MissingSearchLog",
+      "description": "Aggregated zero-result storefront search queries for demand tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "query": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "count": { "type": "number" },
+        "lastSearchedAtMs": { "type": "number" }
+      },
+      "required": ["id", "query", "count", "lastSearchedAtMs"]
+    },
+    "LandingPageConfig": {
+      "title": "LandingPageConfig",
+      "description": "Single-product promotional landing page accessible at /?lp=<slug>.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 120 },
+        "headline": { "type": "string", "maxLength": 160 },
+        "subheadline": { "type": "string", "maxLength": 360 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "heroImage": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "benefits": { "type": "array" },
+        "faqs": { "type": "array" },
+        "showReviews": { "type": "boolean" },
+        "badgeText": { "type": "string", "maxLength": 60 },
+        "ctaText": { "type": "string", "maxLength": 60 },
+        "published": { "type": "boolean" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["slug", "title", "headline", "productId", "heroImage", "published"]
+    },
+    "AdsCollectionConfig": {
+      "title": "AdsCollectionConfig",
+      "description": "Curated ads product collection accessible at /?ads=<slug>.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "productIds": { "type": "array" },
+        "categoryFilter": { "type": "string", "maxLength": 40 },
+        "bannerImage": { "type": "string", "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["slug", "title", "productIds", "published"]
+    },
+    "OpsConfig": {
+      "title": "OpsConfig",
+      "description": "Split storefront operations settings ('public' for delivery/pixel IDs, 'admin' for unit costs & templates).",
+      "type": "object",
+      "properties": {
+        "fbPixelId": { "type": "string", "maxLength": 40 },
+        "ga4MeasurementId": { "type": "string", "maxLength": 40 },
+        "insideDhakaDelivery": { "type": "number" },
+        "outsideDhakaDelivery": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" },
+        "maxOrdersPerHour": { "type": "number" }
+      }
+    },
+    "AdminNoteItem": {
+      "title": "AdminNoteItem",
+      "description": "Admin-only reminder note for pending future integrations, setup tasks, and store notes (never stores secret keys).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["connection", "todo", "general"] },
+        "done": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "content", "category", "done", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -416,6 +568,42 @@
     "/users/{uid}/rewards/{rewardId}": {
       "schema": { "$ref": "#/entities/UserCoinsWallet" },
       "description": "Daily login coins wallet ('coins' doc) guarded by server-time cooldown."
+    },
+    "/orderTracking/{trackKey}": {
+      "schema": { "$ref": "#/entities/OrderTrackingRecord" },
+      "description": "Non-enumerable PII-free order tracking records keyed by SHA-256 hash."
+    },
+    "/incompleteOrders/{draftId}": {
+      "schema": { "$ref": "#/entities/IncompleteOrder" },
+      "description": "Captured abandoned checkout drafts for admin follow-up."
+    },
+    "/blockedPhones/{phoneKey}": {
+      "schema": { "$ref": "#/entities/BlockedPhoneEntry" },
+      "description": "Admin-managed phone blocklist for fake order protection."
+    },
+    "/searchSynonyms/{synId}": {
+      "schema": { "$ref": "#/entities/SearchSynonymEntry" },
+      "description": "Publicly readable search synonym dictionary editable by admins."
+    },
+    "/missingSearches/{logId}": {
+      "schema": { "$ref": "#/entities/MissingSearchLog" },
+      "description": "Aggregated zero-result storefront search queries."
+    },
+    "/landingPages/{slug}": {
+      "schema": { "$ref": "#/entities/LandingPageConfig" },
+      "description": "Published single-product landing pages editable by admins."
+    },
+    "/adsCollections/{slug}": {
+      "schema": { "$ref": "#/entities/AdsCollectionConfig" },
+      "description": "Curated ads product collections editable by admins."
+    },
+    "/opsConfig/{configId}": {
+      "schema": { "$ref": "#/entities/OpsConfig" },
+      "description": "Operations config split into 'public' (public read) and 'admin' (admin-only)."
+    },
+    "/adminNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/AdminNoteItem" },
+      "description": "Full-admin-only notes and pending integration reminders."
     }
   }
 }

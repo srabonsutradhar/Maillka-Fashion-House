@@ -63,6 +63,29 @@ service cloud.firestore {
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function isStaffModerator() {
+      return hasVerifiedEmail()
+        && !isMainOwner()
+        && exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower())).data.role == 'moderator';
+    }
+
+    function isFullAdmin() {
+      return isAdmin() && !isStaffModerator();
+    }
+
+    function isValidTrackingHash(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidSlug(val) {
+      return val is string && val.size() >= 2 && val.size() <= 80 && val.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidPhoneKey(val) {
+      return val is string && val.size() >= 8 && val.size() <= 20 && val.matches('^[0-9]+$');
+    }
+
     function isValidHex(val) {
       return val is string && val.size() == 7 && val.matches('^#[0-9A-Fa-f]{6}$');
     }
@@ -229,7 +252,7 @@ service cloud.firestore {
         && data.date is string && data.date.size() == 10 && data.date.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
         && (!('supplier' in data) || (data.supplier is string && data.supplier.size() <= 120))
-        && data.category in ['stock-purchase', 'other-expense']
+        && data.category in ['stock-purchase', 'other-expense', 'ad-spend', 'rent', 'salary', 'packaging', 'courier-subsidy']
         && data.quantity is number && data.quantity >= 1 && data.quantity <= 100000
         && data.amount is number && data.amount >= 1 && data.amount <= 100000000
         && isValidId(data.createdByUid)
@@ -251,7 +274,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'userId', 'authorName', 'rating', 'feedbackType',
-          'topicLabel', 'comment', 'verifiedMember', 'published', 'createdAt'
+          'topicLabel', 'comment', 'verifiedMember', 'published', 'adminReply', 'createdAt'
         ])
         && isValidId(data.id) && data.id == reviewId
         && (!('userId' in data) || isValidId(data.userId))
@@ -261,6 +284,7 @@ service cloud.firestore {
         && (!('topicLabel' in data) || (data.topicLabel is string && data.topicLabel.size() <= 120))
         && data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 600
         && (!('verifiedMember' in data) || data.verifiedMember is bool)
+        && (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 500))
         && data.published is bool
         && data.createdAt is timestamp;
     }
@@ -465,7 +489,9 @@ service cloud.firestore {
           'orderId', 'userId', 'customerName', 'phone', 'area', 'areaLabel',
           'address', 'deliveryNote', 'paymentMethod', 'subtotal', 'discountAmount',
           'couponCode', 'couponQuizId', 'promoSellerId', 'deliveryFee', 'total',
-          'status', 'items', 'sellerIds', 'createdAt'
+          'status', 'items', 'sellerIds', 'trackingHash', 'courierName', 'trackingCode',
+          'parcelWeightKg', 'internalNote', 'courierCost', 'packagingCost', 'codCharge',
+          'timeline', 'deletedAtMs', 'source', 'createdAt'
         ])
         && data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 32 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
         && (!('userId' in data) || isValidId(data.userId))
@@ -484,9 +510,20 @@ service cloud.firestore {
         && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000
         && data.total is number && data.total >= 0 && data.total <= 10005000
         && data.total >= (data.subtotal - (('discountAmount' in data) ? data.discountAmount : 0) + data.deliveryFee - 1)
-        && data.status in ['নতুন অর্ডার', 'প্রসেসিং', 'ডেলিভারির পথে', 'সম্পন্ন', 'বাতিল']
+        && data.status in ['নতুন অর্ডার', 'প্রসেসিং', 'রেডি টু শিপ', 'হোল্ড', 'ডেলিভারির পথে', 'সম্পন্ন', 'বাতিল', 'রিটার্ন']
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 25 && data.items[0] is map
         && (!('sellerIds' in data) || (data.sellerIds is list && data.sellerIds.size() <= 25 && (data.sellerIds.size() == 0 || data.sellerIds[0] is string)))
+        && (!('trackingHash' in data) || isValidTrackingHash(data.trackingHash))
+        && (!('courierName' in data) || (data.courierName is string && data.courierName.size() <= 60))
+        && (!('trackingCode' in data) || (data.trackingCode is string && data.trackingCode.size() <= 80))
+        && (!('parcelWeightKg' in data) || (data.parcelWeightKg is number && data.parcelWeightKg >= 0 && data.parcelWeightKg <= 100))
+        && (!('internalNote' in data) || (data.internalNote is string && data.internalNote.size() <= 500))
+        && (!('courierCost' in data) || (data.courierCost is number && data.courierCost >= 0 && data.courierCost <= 10000))
+        && (!('packagingCost' in data) || (data.packagingCost is number && data.packagingCost >= 0 && data.packagingCost <= 10000))
+        && (!('codCharge' in data) || (data.codCharge is number && data.codCharge >= 0 && data.codCharge <= 50000))
+        && (!('timeline' in data) || (data.timeline is list && data.timeline.size() <= 40 && (data.timeline.size() == 0 || data.timeline[0] is map)))
+        && (!('deletedAtMs' in data) || data.deletedAtMs == null || (data.deletedAtMs is number && data.deletedAtMs >= 0))
+        && (!('source' in data) || data.source in ['website', 'manual', 'landing-page', 'incomplete-recovery'])
         && data.createdAt is timestamp;
     }
 
@@ -548,10 +585,165 @@ service cloud.firestore {
         && isValidEmailDocId(data.email)
         && data.email == emailId
         && (!('note' in data) || (data.note is string && data.note.size() <= 80))
-        && data.role == 'admin'
+        && data.role in ['administrator', 'admin', 'moderator']
         && isValidId(data.addedByUid) && data.addedByUid == request.auth.uid
         && data.addedByEmail is string && data.addedByEmail.size() >= 5 && data.addedByEmail.size() <= 150
         && data.createdAt == request.time;
+    }
+
+    function isValidOrderTracking(data) {
+      return data.keys().hasAll([
+          'orderId', 'status', 'areaLabel', 'itemCount', 'total', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'status', 'areaLabel', 'itemCount', 'total',
+          'courierName', 'trackingCode', 'timeline', 'createdAt', 'updatedAt'
+        ])
+        && data.orderId is string && data.orderId.size() >= 4 && data.orderId.size() <= 32
+        && data.status in ['নতুন অর্ডার', 'প্রসেসিং', 'রেডি টু শিপ', 'হোল্ড', 'ডেলিভারির পথে', 'সম্পন্ন', 'বাতিল', 'রিটার্ন']
+        && data.areaLabel is string && data.areaLabel.size() >= 2 && data.areaLabel.size() <= 40
+        && data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 100
+        && data.total is number && data.total >= 0 && data.total <= 10005000
+        && (!('courierName' in data) || (data.courierName is string && data.courierName.size() <= 60))
+        && (!('trackingCode' in data) || (data.trackingCode is string && data.trackingCode.size() <= 80))
+        && (!('timeline' in data) || (data.timeline is list && data.timeline.size() <= 40 && (data.timeline.size() == 0 || data.timeline[0] is map)))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIncompleteOrder(data, draftId) {
+      return data.keys().hasAll([
+          'id', 'phone', 'area', 'itemsSummary', 'cartTotal', 'status', 'createdAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'customerName', 'phone', 'area', 'address', 'itemsSummary',
+          'cartTotal', 'status', 'items', 'createdAtMs', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == draftId
+        && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 100))
+        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 24
+        && data.area in ['dhaka', 'outside']
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+        && data.itemsSummary is string && data.itemsSummary.size() <= 400
+        && data.cartTotal is number && data.cartTotal >= 0 && data.cartTotal <= 10000000
+        && data.status in ['open', 'contacted', 'converted']
+        && (!('items' in data) || (data.items is list && data.items.size() <= 25 && (data.items.size() == 0 || data.items[0] is map)))
+        && data.createdAtMs is number && data.createdAtMs > 0
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBlockedPhone(data, phoneKey) {
+      return data.keys().hasAll(['phoneKey', 'phone', 'createdAt'])
+        && data.keys().hasOnly(['phoneKey', 'phone', 'reason', 'createdAt'])
+        && isValidPhoneKey(data.phoneKey) && data.phoneKey == phoneKey
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSearchSynonym(data, synId) {
+      return data.keys().hasAll(['id', 'keyword', 'matches', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'keyword', 'matches', 'updatedAt'])
+        && isValidId(data.id) && data.id == synId
+        && data.keyword is string && data.keyword.size() >= 1 && data.keyword.size() <= 80
+        && data.matches is list && data.matches.size() >= 1 && data.matches.size() <= 30 && data.matches[0] is string
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMissingSearch(data, logId) {
+      return data.keys().hasAll(['id', 'query', 'count', 'lastSearchedAtMs'])
+        && data.keys().hasOnly(['id', 'query', 'count', 'lastSearchedAtMs'])
+        && isValidId(data.id) && data.id == logId
+        && data.query is string && data.query.size() >= 1 && data.query.size() <= 100
+        && data.count is number && data.count >= 1 && data.count <= 1000000
+        && data.lastSearchedAtMs is number && data.lastSearchedAtMs > 0;
+    }
+
+    function isValidLandingPage(data, slug) {
+      return data.keys().hasAll(['slug', 'title', 'headline', 'productId', 'heroImage', 'published'])
+        && data.keys().hasOnly([
+          'slug', 'title', 'headline', 'subheadline', 'productId', 'heroImage',
+          'videoUrl', 'benefits', 'faqs', 'showReviews', 'pixelIdOverride',
+          'badgeText', 'ctaText', 'published', 'updatedAtMs'
+        ])
+        && isValidSlug(data.slug) && data.slug == slug
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.headline is string && data.headline.size() >= 2 && data.headline.size() <= 160
+        && (!('subheadline' in data) || (data.subheadline is string && data.subheadline.size() <= 360))
+        && isValidId(data.productId)
+        && isSafeMediaUrl(data.heroImage)
+        && (!('videoUrl' in data) || data.videoUrl == '' || isSafeMediaUrl(data.videoUrl))
+        && (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 12 && (data.benefits.size() == 0 || data.benefits[0] is string)))
+        && (!('faqs' in data) || (data.faqs is list && data.faqs.size() <= 12 && (data.faqs.size() == 0 || data.faqs[0] is map)))
+        && (!('showReviews' in data) || data.showReviews is bool)
+        && (!('pixelIdOverride' in data) || (data.pixelIdOverride is string && data.pixelIdOverride.size() <= 40))
+        && (!('badgeText' in data) || (data.badgeText is string && data.badgeText.size() <= 60))
+        && (!('ctaText' in data) || (data.ctaText is string && data.ctaText.size() <= 60))
+        && data.published is bool
+        && (!('updatedAtMs' in data) || (data.updatedAtMs is number && data.updatedAtMs >= 0));
+    }
+
+    function isValidAdsCollection(data, slug) {
+      return data.keys().hasAll(['slug', 'title', 'productIds', 'published'])
+        && data.keys().hasOnly([
+          'slug', 'title', 'subtitle', 'productIds', 'categoryFilter',
+          'bannerImage', 'published', 'updatedAtMs'
+        ])
+        && isValidSlug(data.slug) && data.slug == slug
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 240))
+        && data.productIds is list && data.productIds.size() <= 60 && (data.productIds.size() == 0 || data.productIds[0] is string)
+        && (!('categoryFilter' in data) || (data.categoryFilter is string && data.categoryFilter.size() <= 40))
+        && (!('bannerImage' in data) || data.bannerImage == '' || isSafeMediaUrl(data.bannerImage))
+        && data.published is bool
+        && (!('updatedAtMs' in data) || (data.updatedAtMs is number && data.updatedAtMs >= 0));
+    }
+
+    function isValidOpsPublicConfig(data) {
+      return data.keys().hasOnly([
+          'fbPixelId', 'ga4MeasurementId', 'insideDhakaDelivery',
+          'outsideDhakaDelivery', 'freeDeliveryThreshold', 'maxOrdersPerHour', 'updatedAt'
+        ])
+        && (!('fbPixelId' in data) || (data.fbPixelId is string && data.fbPixelId.size() <= 40))
+        && (!('ga4MeasurementId' in data) || (data.ga4MeasurementId is string && data.ga4MeasurementId.size() <= 40))
+        && (!('insideDhakaDelivery' in data) || (data.insideDhakaDelivery is number && data.insideDhakaDelivery >= 0 && data.insideDhakaDelivery <= 5000))
+        && (!('outsideDhakaDelivery' in data) || (data.outsideDhakaDelivery is number && data.outsideDhakaDelivery >= 0 && data.outsideDhakaDelivery <= 5000))
+        && (!('freeDeliveryThreshold' in data) || (data.freeDeliveryThreshold is number && data.freeDeliveryThreshold >= 0 && data.freeDeliveryThreshold <= 1000000))
+        && (!('maxOrdersPerHour' in data) || (data.maxOrdersPerHour is number && data.maxOrdersPerHour >= 1 && data.maxOrdersPerHour <= 20))
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isValidOpsAdminConfig(data) {
+      return data.keys().hasOnly([
+          'defaultCourierCost', 'defaultPackagingCost', 'defaultCodPercent',
+          'telegramEnabled', 'smsTemplates', 'defaultCourierName', 'updatedAt'
+        ])
+        && (!('defaultCourierCost' in data) || (data.defaultCourierCost is number && data.defaultCourierCost >= 0 && data.defaultCourierCost <= 5000))
+        && (!('defaultPackagingCost' in data) || (data.defaultPackagingCost is number && data.defaultPackagingCost >= 0 && data.defaultPackagingCost <= 5000))
+        && (!('defaultCodPercent' in data) || (data.defaultCodPercent is number && data.defaultCodPercent >= 0 && data.defaultCodPercent <= 20))
+        && (!('telegramEnabled' in data) || data.telegramEnabled is bool)
+        && (!('smsTemplates' in data) || data.smsTemplates is map)
+        && (!('defaultCourierName' in data) || (data.defaultCourierName is string && data.defaultCourierName.size() <= 60))
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isValidAdminNote(data, noteId) {
+      return data.keys().hasAll([
+          'id', 'title', 'content', 'category', 'done',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'content', 'category', 'done',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == noteId
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.content is string && data.content.size() <= 2000
+        && data.category in ['connection', 'todo', 'general']
+        && data.done is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
     }
 
     // Products catalog: shoppers read published items live; admins manage all; approved sellers manage own products
@@ -713,27 +905,27 @@ service cloud.firestore {
         && isValidCustomerReview(incoming(), reviewId)
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['published']);
-      allow delete: if isValidId(reviewId) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly(['published', 'adminReply']);
+      allow delete: if isValidId(reviewId) && isFullAdmin();
     }
 
-    // Admin-only monthly purchase & expense ledger entries
+    // Full admin-only monthly purchase & expense ledger entries (moderators excluded)
     match /purchaseEntries/{entryId} {
-      allow get: if isValidId(entryId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(entryId) && isFullAdmin();
+      allow list: if isFullAdmin();
       allow create: if isValidId(entryId)
-        && isAdmin()
+        && isFullAdmin()
         && isValidPurchaseEntry(incoming())
         && incoming().id == entryId
         && incoming().createdByUid == request.auth.uid
         && incoming().createdAt == request.time;
       allow update: if isValidId(entryId)
-        && isAdmin()
+        && isFullAdmin()
         && isValidPurchaseEntry(incoming())
         && incoming().id == existing().id
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt;
-      allow delete: if isValidId(entryId) && isAdmin();
+      allow delete: if isValidId(entryId) && isFullAdmin();
     }
 
     // Customer profiles: strictly isolated to the owning verified user or admin
@@ -861,37 +1053,159 @@ service cloud.firestore {
         || (isVerifiedUser() && resource.data.userId == request.auth.uid)
         || (isApprovedSeller() && request.auth.uid in resource.data.sellerIds);
       allow create: if isValidId(orderId)
-        && isValidCustomerOrder(incoming())
-        && incoming().status == 'নতুন অর্ডার'
-        && incoming().createdAt == request.time
-        && (!('userId' in incoming()) || (isVerifiedUser() && incoming().userId == request.auth.uid))
-        && isValidOrderCouponUsage(incoming());
+        && (
+          (
+            isValidCustomerOrder(incoming())
+            && incoming().status == 'নতুন অর্ডার'
+            && incoming().createdAt == request.time
+            && (!('userId' in incoming()) || (isVerifiedUser() && incoming().userId == request.auth.uid))
+            && isValidOrderCouponUsage(incoming())
+          )
+          || (
+            isAdmin()
+            && isValidCustomerOrder(incoming())
+            && incoming().createdAt == request.time
+          )
+        );
       allow update: if isValidId(orderId)
         && isAdmin()
         && isValidCustomerOrder(incoming())
         && incoming().orderId == existing().orderId
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
-      allow delete: if isValidId(orderId) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'courierName', 'trackingCode', 'parcelWeightKg',
+          'internalNote', 'courierCost', 'packagingCost', 'codCharge',
+          'timeline', 'deletedAtMs', 'address', 'deliveryNote', 'area', 'areaLabel'
+        ]);
+      allow delete: if isValidId(orderId) && isFullAdmin();
     }
 
     // Legacy UID-keyed admin registry
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isVerifiedOwner(uid) || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == uid;
+      allow list: if isFullAdmin();
+      allow create: if isValidId(uid) && isFullAdmin() && isValidAdminUser(incoming()) && incoming().uid == uid;
       allow update: if false;
-      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+      allow delete: if isValidId(uid) && isFullAdmin() && uid != request.auth.uid;
     }
 
-    // Delegated admin Gmails: Main owner retains permanent access; added Gmails gain full admin capabilities
+    // Delegated admin Gmails: Main owner retains permanent access; full admins manage roles
     match /adminEmails/{emailId} {
       allow get: if isValidEmailDocId(emailId)
         && ((hasVerifiedEmail() && request.auth.token.email.lower() == emailId) || isAdmin());
+      allow list: if isFullAdmin();
+      allow create: if isValidEmailDocId(emailId) && isFullAdmin() && isValidAdminEmailAccess(incoming(), emailId);
+      allow update: if isValidEmailDocId(emailId)
+        && isFullAdmin()
+        && emailId != 'srabon10010@gmail.com'
+        && incoming().email == existing().email
+        && incoming().role in ['administrator', 'admin', 'moderator']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'note']);
+      allow delete: if isValidEmailDocId(emailId) && isFullAdmin() && emailId != 'srabon10010@gmail.com';
+    }
+
+    // Non-enumerable PII-free order tracking index (SHA-256 of orderId:phone)
+    match /orderTracking/{trackKey} {
+      allow get: if isValidTrackingHash(trackKey);
+      allow list: if false;
+      allow create: if isValidTrackingHash(trackKey) && isValidOrderTracking(incoming());
+      allow update: if isValidTrackingHash(trackKey)
+        && isAdmin()
+        && isValidOrderTracking(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidTrackingHash(trackKey) && isFullAdmin();
+    }
+
+    // Abandoned checkout drafts (create/update by shopper; read/manage by staff)
+    match /incompleteOrders/{draftId} {
+      allow get: if isValidId(draftId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isValidEmailDocId(emailId) && isAdmin() && isValidAdminEmailAccess(incoming(), emailId);
-      allow update: if false;
-      allow delete: if isValidEmailDocId(emailId) && isAdmin() && emailId != 'srabon10010@gmail.com';
+      allow create: if isValidId(draftId) && isValidIncompleteOrder(incoming(), draftId);
+      allow update: if isValidId(draftId) && isValidIncompleteOrder(incoming(), draftId) && (
+        isAdmin()
+        || (
+          incoming().id == existing().id
+          && incoming().status == 'open'
+          && existing().status == 'open'
+        )
+      );
+      allow delete: if isValidId(draftId) && isAdmin();
+    }
+
+    // Fake order phone blocklist (staff read, full admin manage)
+    match /blockedPhones/{phoneKey} {
+      allow get: if isValidPhoneKey(phoneKey) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidPhoneKey(phoneKey) && isFullAdmin() && isValidBlockedPhone(incoming(), phoneKey);
+      allow update: if isValidPhoneKey(phoneKey) && isFullAdmin() && isValidBlockedPhone(incoming(), phoneKey);
+      allow delete: if isValidPhoneKey(phoneKey) && isFullAdmin();
+    }
+
+    // Search synonym dictionary (public read, staff manage)
+    match /searchSynonyms/{synId} {
+      allow get: if isValidId(synId);
+      allow list: if true;
+      allow create: if isValidId(synId) && isAdmin() && isValidSearchSynonym(incoming(), synId);
+      allow update: if isValidId(synId) && isAdmin() && isValidSearchSynonym(incoming(), synId);
+      allow delete: if isValidId(synId) && isAdmin();
+    }
+
+    // Zero-result storefront search log (anonymous create/increment, staff read/delete)
+    match /missingSearches/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isValidMissingSearch(incoming(), logId) && incoming().count == 1;
+      allow update: if isValidId(logId) && isValidMissingSearch(incoming(), logId) && incoming().count == existing().count + 1 && incoming().query == existing().query;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // No-code promotional landing pages (/?lp=<slug>)
+    match /landingPages/{slug} {
+      allow get: if isValidSlug(slug) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidSlug(slug) && isAdmin() && isValidLandingPage(incoming(), slug);
+      allow update: if isValidSlug(slug) && isAdmin() && isValidLandingPage(incoming(), slug);
+      allow delete: if isValidSlug(slug) && isFullAdmin();
+    }
+
+    // Curated ads collections (/?ads=<slug>)
+    match /adsCollections/{slug} {
+      allow get: if isValidSlug(slug) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidSlug(slug) && isAdmin() && isValidAdsCollection(incoming(), slug);
+      allow update: if isValidSlug(slug) && isAdmin() && isValidAdsCollection(incoming(), slug);
+      allow delete: if isValidSlug(slug) && isFullAdmin();
+    }
+
+    // Split operations config: 'public' readable by shoppers; 'admin' restricted to full admins
+    match /opsConfig/{configId} {
+      allow get: if (configId == 'public') || (configId == 'admin' && isFullAdmin());
+      allow list: if isFullAdmin();
+      allow create, update: if (configId == 'public' && isFullAdmin() && isValidOpsPublicConfig(incoming()))
+        || (configId == 'admin' && isFullAdmin() && isValidOpsAdminConfig(incoming()));
+      allow delete: if false;
+    }
+
+    // Owner/full-admin reminder notes (never stores secret API keys or tokens)
+    match /adminNotes/{noteId} {
+      allow get: if isValidId(noteId) && isFullAdmin();
+      allow list: if isFullAdmin();
+      allow create: if isValidId(noteId)
+        && isFullAdmin()
+        && isValidAdminNote(incoming(), noteId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(noteId)
+        && isFullAdmin()
+        && isValidAdminNote(incoming(), noteId)
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'content', 'category', 'done', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noteId) && isFullAdmin();
     }
   }
 }

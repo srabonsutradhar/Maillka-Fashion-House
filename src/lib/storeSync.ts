@@ -23,20 +23,34 @@ import {
 } from '../data/products';
 import type {
   AdminEmailAccess,
+  AdminNoteCategory,
+  AdminNoteItem,
+  AdsCollectionConfig,
+  BlockedPhoneEntry,
   CategoryKey,
   CheckoutFormData,
   CustomerReview,
   DiscountCampaign,
+  IncompleteOrder,
+  LandingPageConfig,
+  MissingSearchLog,
+  OpsAdminConfig,
+  OpsPublicConfig,
   OrderConfirmation,
   OrderItemSummary,
+  OrderSource,
   OrderStatus,
+  OrderTimelineEvent,
+  OrderTrackingRecord,
   Product,
   PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
+  SearchSynonymEntry,
   SellerProfile,
   SellerPromoCode,
   SellerStatus,
+  StaffRole,
   StoreDesignSettings,
   StoredOrder,
   UserCoinsWallet,
@@ -55,6 +69,7 @@ import {
   getTodayUtcDayKey,
   type CoinVoucherTier,
 } from './campaigns';
+import { computeTrackingHash, normalizeOrderId, normalizePhoneKey } from './orderTracking';
 import { computeQuizOptionDigest, generateQuizSalt } from './quizCrypto';
 import { sanitizeSafeImageUrl } from './urlSafety';
 
@@ -635,6 +650,24 @@ export function subscribeOrdersAdmin(
               sellerIds: Array.isArray(data.sellerIds)
                 ? data.sellerIds.map(String).filter(Boolean)
                 : [],
+              trackingHash: data.trackingHash ? String(data.trackingHash) : undefined,
+              courierName: data.courierName ? String(data.courierName) : undefined,
+              trackingCode: data.trackingCode ? String(data.trackingCode) : undefined,
+              parcelWeightKg:
+                typeof data.parcelWeightKg === 'number' ? data.parcelWeightKg : undefined,
+              internalNote: data.internalNote ? String(data.internalNote) : undefined,
+              courierCost:
+                typeof data.courierCost === 'number' ? data.courierCost : undefined,
+              packagingCost:
+                typeof data.packagingCost === 'number' ? data.packagingCost : undefined,
+              codCharge:
+                typeof data.codCharge === 'number' ? data.codCharge : undefined,
+              timeline: Array.isArray(data.timeline)
+                ? (data.timeline as OrderTimelineEvent[])
+                : undefined,
+              deletedAtMs:
+                typeof data.deletedAtMs === 'number' ? data.deletedAtMs : undefined,
+              source: (data.source as OrderSource) || 'website',
             };
           });
           orders.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0) || b.docId.localeCompare(a.docId));
@@ -773,6 +806,12 @@ export async function createOrderInFirestore(
     userId?: string;
     coupon?: UserCoupon | null;
     sellerPromo?: SellerPromoCode | null;
+    deliveryCharges?: {
+      insideDhaka: number;
+      outsideDhaka: number;
+      freeThreshold: number;
+    };
+    source?: OrderSource;
   },
 ): Promise<OrderConfirmation> {
   const orderNum = randomIntInclusive(1000, 9999);
@@ -844,15 +883,25 @@ export async function createOrderInFirestore(
     }
   }
 
-  const baseDeliveryFee = form.area === 'outside' ? 130 : 70;
-  const deliveryFee = subtotal >= 2500 ? 0 : baseDeliveryFee;
+  const insideFee = options?.deliveryCharges?.insideDhaka ?? 70;
+  const outsideFee = options?.deliveryCharges?.outsideDhaka ?? 130;
+  const freeThreshold = options?.deliveryCharges?.freeThreshold ?? 2500;
+  const baseDeliveryFee = form.area === 'outside' ? outsideFee : insideFee;
+  const deliveryFee = freeThreshold > 0 && subtotal >= freeThreshold ? 0 : baseDeliveryFee;
   const total = Math.max(0, subtotal - discountAmount + deliveryFee);
   const areaLabel = form.area === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে';
+  const cleanPhone = form.phone.trim().slice(0, 24);
+  const trackingHash = await computeTrackingHash(orderId, cleanPhone);
+  const nowMs = Date.now();
+  const initialTimeline: OrderTimelineEvent[] = [
+    { atMs: nowMs, label: 'নতুন অর্ডার গৃহীত হয়েছে' },
+  ];
+  const itemCount = verifiedItems.reduce((s, i) => s + i.quantity, 0);
 
   const payload: Record<string, unknown> = {
     orderId,
     customerName: form.customerName.trim().slice(0, 100),
-    phone: form.phone.trim().slice(0, 24),
+    phone: cleanPhone,
     area: form.area,
     areaLabel,
     address: form.address.trim().slice(0, 300),
@@ -862,6 +911,9 @@ export async function createOrderInFirestore(
     total,
     status: 'নতুন অর্ডার',
     items: verifiedItems,
+    trackingHash,
+    timeline: initialTimeline,
+    source: options?.source || 'website',
     createdAt: serverTimestamp(),
   };
 
@@ -884,10 +936,22 @@ export async function createOrderInFirestore(
     payload.deliveryNote = form.deliveryNote.trim().slice(0, 240);
   }
 
+  const trackingPayload: Record<string, unknown> = {
+    orderId,
+    status: 'নতুন অর্ডার',
+    areaLabel,
+    itemCount: Math.max(1, Math.min(100, itemCount)),
+    total,
+    timeline: initialTimeline,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
   try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'orders', docId), payload);
+    batch.set(doc(db, 'orderTracking', trackingHash), trackingPayload);
     if (usedCouponQuiz && coupon && options?.userId) {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'orders', docId), payload);
       batch.update(
         doc(db, 'users', options.userId, 'coupons', sanitizeId(coupon.quizId)),
         {
@@ -896,10 +960,8 @@ export async function createOrderInFirestore(
           usedAt: serverTimestamp(),
         },
       );
-      await batch.commit();
-    } else {
-      await setDoc(doc(db, 'orders', docId), payload);
     }
+    await batch.commit();
 
     return {
       orderId,
@@ -908,7 +970,7 @@ export async function createOrderInFirestore(
         timeStyle: 'short',
       }),
       customerName: form.customerName.trim(),
-      phone: form.phone.trim(),
+      phone: cleanPhone,
       areaLabel,
       address: form.address.trim(),
       deliveryNote: form.deliveryNote.trim(),
@@ -925,6 +987,7 @@ export async function createOrderInFirestore(
       total,
       items: verifiedItems,
       sellerIds,
+      trackingHash,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -934,10 +997,25 @@ export async function createOrderInFirestore(
 export async function updateOrderStatusInFirestore(
   docId: string,
   status: OrderStatus,
+  trackingHash?: string,
+  currentTimeline?: OrderTimelineEvent[],
 ): Promise<void> {
   const path = `orders/${docId}`;
+  const nextTimeline = [
+    { atMs: Date.now(), label: `স্ট্যাটাস: ${status}` },
+    ...(Array.isArray(currentTimeline) ? currentTimeline : []),
+  ].slice(0, 35);
   try {
-    await updateDoc(doc(db, 'orders', docId), { status });
+    await updateDoc(doc(db, 'orders', docId), { status, timeline: nextTimeline });
+    if (trackingHash && /^[a-f0-9]{64}$/.test(trackingHash)) {
+      await updateDoc(doc(db, 'orderTracking', trackingHash), {
+        status,
+        timeline: nextTimeline,
+        updatedAt: serverTimestamp(),
+      }).catch(() => {
+        // Non-blocking sync for legacy orders without a tracking doc
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1397,7 +1475,10 @@ export function subscribeAdminEmails(
               return {
                 email: normalizeAdminEmail(String(data.email || d.id)),
                 note: data.note ? String(data.note) : undefined,
-                role: 'admin' as const,
+                role:
+                  data.role === 'administrator' || data.role === 'moderator'
+                    ? (data.role as StaffRole)
+                    : ('admin' as const),
                 addedByUid: String(data.addedByUid || ''),
                 addedByEmail: String(data.addedByEmail || ''),
                 createdAtText: ts?.toDate
@@ -1418,6 +1499,7 @@ export async function addAdminEmailToFirestore(
   emailRaw: string,
   noteRaw: string,
   actor: { uid: string; email?: string | null },
+  role: StaffRole = 'admin',
 ): Promise<void> {
   const cleanEmail = normalizeAdminEmail(emailRaw);
   const cleanNote = noteRaw.trim().slice(0, 80);
@@ -1427,7 +1509,7 @@ export async function addAdminEmailToFirestore(
 
   const payload: Record<string, unknown> = {
     email: cleanEmail,
-    role: 'admin',
+    role,
     addedByUid: actor.uid,
     addedByEmail: actorEmail.slice(0, 150),
     createdAt: serverTimestamp(),
@@ -1440,6 +1522,22 @@ export async function addAdminEmailToFirestore(
     await setDoc(doc(db, 'adminEmails', cleanEmail), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAdminEmailRoleInFirestore(
+  emailRaw: string,
+  role: StaffRole,
+  note?: string,
+): Promise<void> {
+  const cleanEmail = normalizeAdminEmail(emailRaw);
+  const path = `adminEmails/${cleanEmail}`;
+  const patch: Record<string, unknown> = { role };
+  if (typeof note === 'string') patch.note = note.trim().slice(0, 80);
+  try {
+    await updateDoc(doc(db, 'adminEmails', cleanEmail), patch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -1525,10 +1623,11 @@ export function subscribePurchaseEntriesAdmin(
                 date: String(data.date || ''),
                 title: String(data.title || ''),
                 supplier: data.supplier ? String(data.supplier) : undefined,
-                category:
-                  data.category === 'other-expense'
-                    ? ('other-expense' as const)
-                    : ('stock-purchase' as const),
+                category: (['stock-purchase', 'other-expense', 'ad-spend', 'rent', 'salary', 'packaging', 'courier-subsidy'].includes(
+                  String(data.category),
+                )
+                  ? String(data.category)
+                  : 'stock-purchase') as PurchaseEntry['category'],
                 quantity: Math.max(1, Number(data.quantity || 1)),
                 amount: Math.max(0, Number(data.amount || 0)),
                 createdByUid: String(data.createdByUid || ''),
@@ -1551,7 +1650,7 @@ export async function addPurchaseEntryToFirestore(
     date: string;
     title: string;
     supplier?: string;
-    category: 'stock-purchase' | 'other-expense';
+    category: PurchaseEntry['category'];
     quantity: number;
     amount: number;
   },
@@ -1680,6 +1779,7 @@ function mapDocToCustomerReview(
     comment: String(data.comment || ''),
     verifiedMember: Boolean(data.verifiedMember),
     published: data.published !== false,
+    adminReply: data.adminReply ? String(data.adminReply) : undefined,
     createdAtText: createdDate.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
@@ -2524,4 +2624,1106 @@ export async function deleteSellerPromo(promoCode: string): Promise<void> {
   }
 }
 
+// =========================================================
+// Review Admin Reply
+// =========================================================
 
+export async function replyToReviewAdmin(
+  reviewId: string,
+  adminReply: string,
+): Promise<void> {
+  const safeId = sanitizeId(reviewId);
+  const path = `reviews/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'reviews', safeId), {
+      adminReply: adminReply.trim().slice(0, 500),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// =========================================================
+// Staff Role Check (own email doc)
+// =========================================================
+
+export async function fetchMyStaffRole(email: string | null | undefined, mainOwnerEmail: string): Promise<StaffRole> {
+  const clean = normalizeAdminEmail(email || '');
+  if (!clean) return 'moderator';
+  if (clean === normalizeAdminEmail(mainOwnerEmail)) return 'administrator';
+  try {
+    const snap = await getDoc(doc(db, 'adminEmails', clean));
+    if (snap.exists()) {
+      const role = (snap.data() as Record<string, unknown>).role;
+      if (role === 'administrator' || role === 'admin' || role === 'moderator') {
+        return role;
+      }
+    }
+  } catch {
+    // Fallback to admin if authenticated via /admins/{uid}
+  }
+  return 'admin';
+}
+
+// =========================================================
+// Login-Free Self-Service Order Tracking (SHA-256 non-enumerable)
+// =========================================================
+
+export async function lookupOrderTrackingPublic(
+  orderId: string,
+  phone: string,
+): Promise<OrderTrackingRecord | null> {
+  const normalizedId = normalizeOrderId(orderId);
+  const normalizedPhone = normalizePhoneKey(phone);
+  if (!normalizedId || normalizedPhone.length < 6) return null;
+  const hash = await computeTrackingHash(normalizedId, normalizedPhone);
+  const snap = await getDoc(doc(db, 'orderTracking', hash));
+  if (!snap.exists()) return null;
+  const d = snap.data() as Record<string, unknown>;
+  const ts = d.createdAt as { toDate?: () => Date } | undefined;
+  const upd = d.updatedAt as { toMillis?: () => number } | undefined;
+  return {
+    orderId: String(d.orderId || normalizedId),
+    status: (d.status as OrderStatus) || 'নতুন অর্ডার',
+    areaLabel: String(d.areaLabel || ''),
+    itemCount: Math.max(1, Number(d.itemCount || 1)),
+    total: Number(d.total || 0),
+    courierName: d.courierName ? String(d.courierName) : undefined,
+    trackingCode: d.trackingCode ? String(d.trackingCode) : undefined,
+    timeline: Array.isArray(d.timeline) ? (d.timeline as OrderTimelineEvent[]) : undefined,
+    createdAtText: ts?.toDate
+      ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+      : undefined,
+    updatedAtMs: upd?.toMillis ? upd.toMillis() : undefined,
+  };
+}
+
+// =========================================================
+// Extended Order Management (Admin Details, Courier, Trash, Manual Create)
+// =========================================================
+
+export async function updateOrderDetailsAdmin(
+  docId: string,
+  patch: {
+    status?: OrderStatus;
+    courierName?: string;
+    trackingCode?: string;
+    parcelWeightKg?: number;
+    internalNote?: string;
+    courierCost?: number;
+    packagingCost?: number;
+    codCharge?: number;
+    address?: string;
+    deliveryNote?: string;
+    area?: 'dhaka' | 'outside';
+    areaLabel?: string;
+    deletedAtMs?: number | null;
+    timeline?: OrderTimelineEvent[];
+  },
+  trackingHash?: string,
+): Promise<void> {
+  const path = `orders/${docId}`;
+  const cleanPatch: Record<string, unknown> = {};
+  if (patch.status !== undefined) cleanPatch.status = patch.status;
+  if (patch.courierName !== undefined) cleanPatch.courierName = patch.courierName.trim().slice(0, 60);
+  if (patch.trackingCode !== undefined) cleanPatch.trackingCode = patch.trackingCode.trim().slice(0, 80);
+  if (patch.parcelWeightKg !== undefined) cleanPatch.parcelWeightKg = Math.max(0, Math.min(100, Number(patch.parcelWeightKg) || 0));
+  if (patch.internalNote !== undefined) cleanPatch.internalNote = patch.internalNote.trim().slice(0, 500);
+  if (patch.courierCost !== undefined) cleanPatch.courierCost = Math.max(0, Math.min(10000, Math.round(Number(patch.courierCost) || 0)));
+  if (patch.packagingCost !== undefined) cleanPatch.packagingCost = Math.max(0, Math.min(10000, Math.round(Number(patch.packagingCost) || 0)));
+  if (patch.codCharge !== undefined) cleanPatch.codCharge = Math.max(0, Math.min(50000, Math.round(Number(patch.codCharge) || 0)));
+  if (patch.address !== undefined) cleanPatch.address = patch.address.trim().slice(0, 300);
+  if (patch.deliveryNote !== undefined) cleanPatch.deliveryNote = patch.deliveryNote.trim().slice(0, 240);
+  if (patch.area !== undefined) cleanPatch.area = patch.area;
+  if (patch.areaLabel !== undefined) cleanPatch.areaLabel = patch.areaLabel.trim().slice(0, 40);
+  if (patch.deletedAtMs !== undefined) cleanPatch.deletedAtMs = patch.deletedAtMs;
+  if (patch.timeline !== undefined) cleanPatch.timeline = patch.timeline.slice(0, 35);
+
+  try {
+    await updateDoc(doc(db, 'orders', docId), cleanPatch);
+    if (
+      trackingHash &&
+      /^[a-f0-9]{64}$/.test(trackingHash) &&
+      (patch.status !== undefined ||
+        patch.courierName !== undefined ||
+        patch.trackingCode !== undefined ||
+        patch.timeline !== undefined)
+    ) {
+      const tPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (patch.status !== undefined) tPatch.status = patch.status;
+      if (patch.courierName !== undefined) tPatch.courierName = cleanPatch.courierName;
+      if (patch.trackingCode !== undefined) tPatch.trackingCode = cleanPatch.trackingCode;
+      if (patch.timeline !== undefined) tPatch.timeline = cleanPatch.timeline;
+      await updateDoc(doc(db, 'orderTracking', trackingHash), tPatch).catch(() => {});
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteOrderPermanentlyAdmin(docId: string, trackingHash?: string): Promise<void> {
+  const path = `orders/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'orders', docId));
+    if (trackingHash && /^[a-f0-9]{64}$/.test(trackingHash)) {
+      await deleteDoc(doc(db, 'orderTracking', trackingHash)).catch(() => {});
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createManualOrderAdmin(input: {
+  customerName: string;
+  phone: string;
+  area: 'dhaka' | 'outside';
+  address: string;
+  deliveryNote?: string;
+  internalNote?: string;
+  deliveryFee: number;
+  discountAmount?: number;
+  source?: OrderSource;
+  status?: OrderStatus;
+  items: OrderItemSummary[];
+}): Promise<OrderConfirmation> {
+  const orderNum = randomIntInclusive(1000, 9999);
+  const orderId = `MFH-${orderNum}`;
+  const docId = `${Date.now()}-${orderId}`;
+  const cleanPhone = input.phone.trim().slice(0, 24);
+  const areaLabel = input.area === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে';
+  const safeItems = input.items.slice(0, 25);
+  const subtotal = safeItems.reduce((s, i) => s + i.lineTotal, 0);
+  const discountAmount = Math.max(0, Math.min(subtotal, Math.round(input.discountAmount || 0)));
+  const deliveryFee = Math.max(0, Math.min(5000, Math.round(input.deliveryFee || 0)));
+  const total = Math.max(0, subtotal - discountAmount + deliveryFee);
+  const trackingHash = await computeTrackingHash(orderId, cleanPhone);
+  const status: OrderStatus = input.status || 'নতুন অর্ডার';
+  const timeline: OrderTimelineEvent[] = [
+    { atMs: Date.now(), label: input.source === 'incomplete-recovery' ? 'ইনকমপ্লিট অর্ডার থেকে কনফার্ম' : 'ম্যানুয়াল অর্ডার এন্ট্রি' },
+  ];
+
+  const payload: Record<string, unknown> = {
+    orderId,
+    customerName: input.customerName.trim().slice(0, 100),
+    phone: cleanPhone,
+    area: input.area,
+    areaLabel,
+    address: input.address.trim().slice(0, 300),
+    paymentMethod: 'ক্যাশ অন ডেলিভারি',
+    subtotal,
+    deliveryFee,
+    total,
+    status,
+    items: safeItems,
+    trackingHash,
+    timeline,
+    source: input.source || 'manual',
+    createdAt: serverTimestamp(),
+  };
+  if (discountAmount > 0) payload.discountAmount = discountAmount;
+  if (input.deliveryNote?.trim()) payload.deliveryNote = input.deliveryNote.trim().slice(0, 240);
+  if (input.internalNote?.trim()) payload.internalNote = input.internalNote.trim().slice(0, 500);
+
+  const itemCount = safeItems.reduce((s, i) => s + i.quantity, 0);
+  const trackingPayload: Record<string, unknown> = {
+    orderId,
+    status,
+    areaLabel,
+    itemCount: Math.max(1, Math.min(100, itemCount)),
+    total,
+    timeline,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'orders', docId), payload);
+    batch.set(doc(db, 'orderTracking', trackingHash), trackingPayload);
+    await batch.commit();
+    return {
+      orderId,
+      createdAt: new Date().toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }),
+      customerName: input.customerName.trim(),
+      phone: cleanPhone,
+      areaLabel,
+      address: input.address.trim(),
+      deliveryNote: input.deliveryNote?.trim() || '',
+      paymentMethod: 'ক্যাশ অন ডেলিভারি',
+      subtotal,
+      discountAmount: discountAmount > 0 ? discountAmount : undefined,
+      deliveryFee,
+      total,
+      items: safeItems,
+      trackingHash,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orders/${docId}`);
+  }
+}
+
+// =========================================================
+// Incomplete Orders (Abandoned Cart Recovery)
+// =========================================================
+
+export async function saveIncompleteOrderDraft(draft: {
+  id: string;
+  customerName: string;
+  phone: string;
+  area: 'dhaka' | 'outside';
+  address: string;
+  items: OrderItemSummary[];
+  cartTotal: number;
+}): Promise<void> {
+  const safeId = sanitizeId(draft.id);
+  const cleanPhone = draft.phone.trim().slice(0, 24);
+  if (normalizePhoneKey(cleanPhone).length < 10) return;
+  const itemsSummary = draft.items
+    .map((i) => `${i.name} ×${i.quantity}`)
+    .join(', ')
+    .slice(0, 400);
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    customerName: (draft.customerName || '').trim().slice(0, 100),
+    phone: cleanPhone,
+    area: draft.area,
+    address: (draft.address || '').trim().slice(0, 300),
+    itemsSummary: itemsSummary || 'কার্টে পণ্য রয়েছে',
+    cartTotal: Math.max(0, Math.round(draft.cartTotal || 0)),
+    status: 'open',
+    items: draft.items.slice(0, 25),
+    createdAtMs: Date.now(),
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    await setDoc(doc(db, 'incompleteOrders', safeId), payload);
+  } catch {
+    // Non-blocking draft capture
+  }
+}
+
+export function subscribeIncompleteOrdersAdmin(
+  onData: (list: IncompleteOrder[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'incompleteOrders';
+  const q = query(collection(db, path), limit(200));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: IncompleteOrder[] = snap.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              const createdAtMs = Number(data.createdAtMs || Date.now());
+              return {
+                id: String(data.id || d.id),
+                customerName: String(data.customerName || ''),
+                phone: String(data.phone || ''),
+                area: (data.area === 'outside' ? 'outside' : 'dhaka') as 'dhaka' | 'outside',
+                address: String(data.address || ''),
+                itemsSummary: String(data.itemsSummary || ''),
+                cartTotal: Number(data.cartTotal || 0),
+                status:
+                  data.status === 'contacted' || data.status === 'converted'
+                    ? (data.status as IncompleteOrder['status'])
+                    : 'open',
+                items: Array.isArray(data.items) ? (data.items as OrderItemSummary[]) : undefined,
+                createdAtMs,
+                createdAtText: new Date(createdAtMs).toLocaleString('bn-BD', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                }),
+              };
+            })
+            .sort((a, b) => b.createdAtMs - a.createdAtMs);
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function updateIncompleteOrderStatus(
+  id: string,
+  status: IncompleteOrder['status'],
+): Promise<void> {
+  const safeId = sanitizeId(id);
+  try {
+    await updateDoc(doc(db, 'incompleteOrders', safeId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `incompleteOrders/${safeId}`);
+  }
+}
+
+export async function deleteIncompleteOrder(id: string): Promise<void> {
+  const safeId = sanitizeId(id);
+  try {
+    await deleteDoc(doc(db, 'incompleteOrders', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `incompleteOrders/${safeId}`);
+  }
+}
+
+// =========================================================
+// Blocked Phones (Fake Order Protection)
+// =========================================================
+
+export function subscribeBlockedPhonesAdmin(
+  onData: (list: BlockedPhoneEntry[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'blockedPhones';
+  const q = query(collection(db, path), limit(300));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: BlockedPhoneEntry[] = snap.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              const ts = data.createdAt as { toMillis?: () => number; toDate?: () => Date } | undefined;
+              return {
+                phoneKey: String(data.phoneKey || d.id),
+                phone: String(data.phone || d.id),
+                reason: data.reason ? String(data.reason) : undefined,
+                createdAtMs: ts?.toMillis ? ts.toMillis() : 0,
+                createdAtText: ts?.toDate
+                  ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                  : undefined,
+              };
+            })
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function addBlockedPhoneAdmin(phone: string, reason?: string): Promise<void> {
+  const phoneKey = normalizePhoneKey(phone);
+  if (phoneKey.length < 8) {
+    throw new Error('সঠিক ফোন নম্বর দিন (কমপক্ষে ৮ সংখ্যা)।');
+  }
+  const payload: Record<string, unknown> = {
+    phoneKey,
+    phone: phone.trim().slice(0, 24),
+    createdAt: serverTimestamp(),
+  };
+  if (reason?.trim()) payload.reason = reason.trim().slice(0, 200);
+  try {
+    await setDoc(doc(db, 'blockedPhones', phoneKey), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `blockedPhones/${phoneKey}`);
+  }
+}
+
+export async function removeBlockedPhoneAdmin(phoneKey: string): Promise<void> {
+  const key = normalizePhoneKey(phoneKey);
+  try {
+    await deleteDoc(doc(db, 'blockedPhones', key));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `blockedPhones/${key}`);
+  }
+}
+
+// =========================================================
+// Smart Search Synonyms & Missing Searches Log
+// =========================================================
+
+export function subscribeSearchSynonyms(
+  onData: (list: SearchSynonymEntry[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'searchSynonyms';
+  const q = query(collection(db, path), limit(150));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: SearchSynonymEntry[] = snap.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              return {
+                id: String(data.id || d.id),
+                keyword: String(data.keyword || ''),
+                matches: Array.isArray(data.matches) ? data.matches.map(String).filter(Boolean) : [],
+              };
+            })
+            .filter((s) => s.keyword && s.matches.length > 0);
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveSearchSynonymAdmin(entry: {
+  id?: string;
+  keyword: string;
+  matches: string[];
+}): Promise<void> {
+  const safeId = entry.id ? sanitizeId(entry.id) : `syn-${Date.now()}-${randomIntInclusive(100, 999)}`;
+  const cleanMatches = entry.matches.map((m) => m.trim().slice(0, 60)).filter(Boolean).slice(0, 30);
+  if (!entry.keyword.trim() || cleanMatches.length === 0) {
+    throw new Error('মূল শব্দ এবং অন্তত একটি সমার্থক শব্দ দিন।');
+  }
+  try {
+    await setDoc(doc(db, 'searchSynonyms', safeId), {
+      id: safeId,
+      keyword: entry.keyword.trim().slice(0, 80),
+      matches: cleanMatches,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `searchSynonyms/${safeId}`);
+  }
+}
+
+export async function deleteSearchSynonymAdmin(id: string): Promise<void> {
+  const safeId = sanitizeId(id);
+  try {
+    await deleteDoc(doc(db, 'searchSynonyms', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `searchSynonyms/${safeId}`);
+  }
+}
+
+export async function logMissingSearchQuery(rawQuery: string): Promise<void> {
+  const clean = rawQuery.trim().toLowerCase().slice(0, 100);
+  if (clean.length < 2) return;
+  const id = sanitizeId(
+    `ms-${clean.replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'q'}-${Math.abs(
+      Array.from(clean).reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7),
+    ).toString(36)}`,
+  );
+  try {
+    await setDoc(
+      doc(db, 'missingSearches', id),
+      {
+        id,
+        query: clean,
+        count: increment(1),
+        lastSearchedAtMs: Date.now(),
+      },
+      { merge: true },
+    );
+  } catch {
+    // Non-blocking demand tracking
+  }
+}
+
+export function subscribeMissingSearchesAdmin(
+  onData: (list: MissingSearchLog[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'missingSearches';
+  const q = query(collection(db, path), limit(200));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: MissingSearchLog[] = snap.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              return {
+                id: String(data.id || d.id),
+                query: String(data.query || ''),
+                count: Number(data.count || 1),
+                lastSearchedAtMs: Number(data.lastSearchedAtMs || 0),
+              };
+            })
+            .sort((a, b) => b.count - a.count || b.lastSearchedAtMs - a.lastSearchedAtMs);
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function deleteMissingSearchAdmin(id: string): Promise<void> {
+  const safeId = sanitizeId(id);
+  try {
+    await deleteDoc(doc(db, 'missingSearches', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `missingSearches/${safeId}`);
+  }
+}
+
+// =========================================================
+// No-Code Landing Pages (/?lp=<slug>) & Ads Collections (/?ads=<slug>)
+// =========================================================
+
+export function sanitizeSlug(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 72);
+  return cleaned.length >= 2 ? cleaned : `page-${Date.now().toString(36)}`;
+}
+
+function mapDocToLandingPage(data: Record<string, unknown>, docId: string): LandingPageConfig {
+  return {
+    slug: String(data.slug || docId),
+    title: String(data.title || ''),
+    headline: String(data.headline || ''),
+    subheadline: String(data.subheadline || ''),
+    productId: String(data.productId || ''),
+    heroImage: String(data.heroImage || FALLBACK_SAFE_IMAGE),
+    videoUrl: data.videoUrl ? String(data.videoUrl) : undefined,
+    benefits: Array.isArray(data.benefits) ? data.benefits.map(String).filter(Boolean) : [],
+    faqs: Array.isArray(data.faqs)
+      ? (data.faqs as { q?: string; a?: string }[]).map((f) => ({ q: String(f.q || ''), a: String(f.a || '') })).filter((f) => f.q)
+      : [],
+    showReviews: data.showReviews !== false,
+    pixelIdOverride: data.pixelIdOverride ? String(data.pixelIdOverride) : undefined,
+    badgeText: data.badgeText ? String(data.badgeText) : undefined,
+    ctaText: data.ctaText ? String(data.ctaText) : undefined,
+    published: data.published !== false,
+    updatedAtMs: typeof data.updatedAtMs === 'number' ? data.updatedAtMs : undefined,
+  };
+}
+
+export function subscribePublishedLandingPages(
+  onData: (list: LandingPageConfig[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'landingPages';
+  const q = query(collection(db, path), where('published', '==', true), limit(50));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          onData(snap.docs.map((d) => mapDocToLandingPage(d.data() as Record<string, unknown>, d.id)));
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export function subscribeAllLandingPagesAdmin(
+  onData: (list: LandingPageConfig[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'landingPages';
+  const q = query(collection(db, path), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          onData(
+            snap.docs
+              .map((d) => mapDocToLandingPage(d.data() as Record<string, unknown>, d.id))
+              .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0)),
+          );
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveLandingPageAdmin(config: LandingPageConfig): Promise<string> {
+  const slug = sanitizeSlug(config.slug || config.title);
+  const payload: Record<string, unknown> = {
+    slug,
+    title: config.title.trim().slice(0, 120),
+    headline: config.headline.trim().slice(0, 160),
+    subheadline: (config.subheadline || '').trim().slice(0, 360),
+    productId: sanitizeId(config.productId),
+    heroImage: sanitizeSafeImageUrl(config.heroImage).slice(0, 500) || FALLBACK_SAFE_IMAGE,
+    videoUrl: config.videoUrl?.trim() ? sanitizeSafeImageUrl(config.videoUrl).slice(0, 500) : '',
+    benefits: config.benefits.map((b) => b.trim().slice(0, 160)).filter(Boolean).slice(0, 12),
+    faqs: config.faqs.map((f) => ({ q: f.q.trim().slice(0, 160), a: f.a.trim().slice(0, 300) })).filter((f) => f.q).slice(0, 12),
+    showReviews: Boolean(config.showReviews),
+    badgeText: (config.badgeText || '').trim().slice(0, 60),
+    ctaText: (config.ctaText || '').trim().slice(0, 60),
+    published: Boolean(config.published),
+    updatedAtMs: Date.now(),
+  };
+  if (config.pixelIdOverride?.trim()) payload.pixelIdOverride = config.pixelIdOverride.trim().slice(0, 40);
+  try {
+    await setDoc(doc(db, 'landingPages', slug), payload);
+    return slug;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `landingPages/${slug}`);
+  }
+}
+
+export async function deleteLandingPageAdmin(slug: string): Promise<void> {
+  const safeSlug = sanitizeSlug(slug);
+  try {
+    await deleteDoc(doc(db, 'landingPages', safeSlug));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `landingPages/${safeSlug}`);
+  }
+}
+
+function mapDocToAdsCollection(data: Record<string, unknown>, docId: string): AdsCollectionConfig {
+  return {
+    slug: String(data.slug || docId),
+    title: String(data.title || ''),
+    subtitle: data.subtitle ? String(data.subtitle) : undefined,
+    productIds: Array.isArray(data.productIds) ? data.productIds.map(String).filter(Boolean) : [],
+    categoryFilter: data.categoryFilter ? (data.categoryFilter as CategoryKey) : undefined,
+    bannerImage: data.bannerImage ? String(data.bannerImage) : undefined,
+    published: data.published !== false,
+    updatedAtMs: typeof data.updatedAtMs === 'number' ? data.updatedAtMs : undefined,
+  };
+}
+
+export function subscribePublishedAdsCollections(
+  onData: (list: AdsCollectionConfig[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'adsCollections';
+  const q = query(collection(db, path), where('published', '==', true), limit(50));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          onData(snap.docs.map((d) => mapDocToAdsCollection(d.data() as Record<string, unknown>, d.id)));
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export function subscribeAllAdsCollectionsAdmin(
+  onData: (list: AdsCollectionConfig[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'adsCollections';
+  const q = query(collection(db, path), limit(100));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          onData(
+            snap.docs
+              .map((d) => mapDocToAdsCollection(d.data() as Record<string, unknown>, d.id))
+              .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0)),
+          );
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveAdsCollectionAdmin(config: AdsCollectionConfig): Promise<string> {
+  const slug = sanitizeSlug(config.slug || config.title);
+  const payload: Record<string, unknown> = {
+    slug,
+    title: config.title.trim().slice(0, 120),
+    subtitle: (config.subtitle || '').trim().slice(0, 240),
+    productIds: config.productIds.map(sanitizeId).slice(0, 60),
+    bannerImage: config.bannerImage?.trim() ? sanitizeSafeImageUrl(config.bannerImage).slice(0, 500) : '',
+    published: Boolean(config.published),
+    updatedAtMs: Date.now(),
+  };
+  if (config.categoryFilter) payload.categoryFilter = config.categoryFilter;
+  try {
+    await setDoc(doc(db, 'adsCollections', slug), payload);
+    return slug;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `adsCollections/${slug}`);
+  }
+}
+
+export async function deleteAdsCollectionAdmin(slug: string): Promise<void> {
+  const safeSlug = sanitizeSlug(slug);
+  try {
+    await deleteDoc(doc(db, 'adsCollections', safeSlug));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `adsCollections/${safeSlug}`);
+  }
+}
+
+// =========================================================
+// Split Operations Config (public vs admin-only)
+// =========================================================
+
+export const DEFAULT_OPS_PUBLIC_CONFIG: OpsPublicConfig = {
+  fbPixelId: '',
+  ga4MeasurementId: '',
+  insideDhakaDelivery: 70,
+  outsideDhakaDelivery: 130,
+  freeDeliveryThreshold: 2500,
+  maxOrdersPerHour: 5,
+};
+
+export const DEFAULT_OPS_ADMIN_CONFIG: OpsAdminConfig = {
+  defaultCourierCost: 65,
+  defaultPackagingCost: 20,
+  defaultCodPercent: 1,
+  telegramEnabled: true,
+  defaultCourierName: 'Steadfast',
+  smsTemplates: {
+    received: 'আসসালামু আলাইকুম {name}, আপনার অর্ডার #{orderId} গৃহীত হয়েছে। মোট বিল ৳{total}।',
+    shipped: 'আপনার অর্ডার #{orderId} কুরিয়ারে পাঠানো হয়েছে। ট্র্যাকিং কোড: {tracking}।',
+    delivered: 'ধন্যবাদ {name}! আপনার অর্ডার #{orderId} সফলভাবে ডেলিভারি সম্পন্ন হয়েছে।',
+  },
+};
+
+export function subscribeOpsPublicConfig(
+  onData: (cfg: OpsPublicConfig) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'opsConfig/public';
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'opsConfig', 'public'),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(DEFAULT_OPS_PUBLIC_CONFIG);
+            return;
+          }
+          const d = snap.data() as Record<string, unknown>;
+          onData({
+            fbPixelId: String(d.fbPixelId || ''),
+            ga4MeasurementId: String(d.ga4MeasurementId || ''),
+            insideDhakaDelivery: typeof d.insideDhakaDelivery === 'number' ? d.insideDhakaDelivery : 70,
+            outsideDhakaDelivery: typeof d.outsideDhakaDelivery === 'number' ? d.outsideDhakaDelivery : 130,
+            freeDeliveryThreshold: typeof d.freeDeliveryThreshold === 'number' ? d.freeDeliveryThreshold : 2500,
+            maxOrdersPerHour: typeof d.maxOrdersPerHour === 'number' ? d.maxOrdersPerHour : 5,
+          });
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveOpsPublicConfig(cfg: OpsPublicConfig): Promise<void> {
+  try {
+    await setDoc(doc(db, 'opsConfig', 'public'), {
+      fbPixelId: (cfg.fbPixelId || '').replace(/[^0-9]/g, '').slice(0, 30),
+      ga4MeasurementId: (cfg.ga4MeasurementId || '').trim().toUpperCase().slice(0, 30),
+      insideDhakaDelivery: Math.max(0, Math.min(5000, Math.round(Number(cfg.insideDhakaDelivery) || 0))),
+      outsideDhakaDelivery: Math.max(0, Math.min(5000, Math.round(Number(cfg.outsideDhakaDelivery) || 0))),
+      freeDeliveryThreshold: Math.max(0, Math.min(1000000, Math.round(Number(cfg.freeDeliveryThreshold) || 0))),
+      maxOrdersPerHour: Math.max(1, Math.min(20, Math.round(Number(cfg.maxOrdersPerHour) || 5))),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'opsConfig/public');
+  }
+}
+
+export function subscribeOpsAdminConfig(
+  onData: (cfg: OpsAdminConfig) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'opsConfig/admin';
+  return subscribeWithRetry(
+    OperationType.GET,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        doc(db, 'opsConfig', 'admin'),
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          if (!snap.exists()) {
+            onData(DEFAULT_OPS_ADMIN_CONFIG);
+            return;
+          }
+          const d = snap.data() as Record<string, unknown>;
+          const tpl = (d.smsTemplates as Partial<OpsAdminConfig['smsTemplates']> | undefined) || {};
+          onData({
+            defaultCourierCost: typeof d.defaultCourierCost === 'number' ? d.defaultCourierCost : 65,
+            defaultPackagingCost: typeof d.defaultPackagingCost === 'number' ? d.defaultPackagingCost : 20,
+            defaultCodPercent: typeof d.defaultCodPercent === 'number' ? d.defaultCodPercent : 1,
+            telegramEnabled: d.telegramEnabled !== false,
+            defaultCourierName: String(d.defaultCourierName || 'Steadfast'),
+            smsTemplates: {
+              received: String(tpl.received || DEFAULT_OPS_ADMIN_CONFIG.smsTemplates.received),
+              shipped: String(tpl.shipped || DEFAULT_OPS_ADMIN_CONFIG.smsTemplates.shipped),
+              delivered: String(tpl.delivered || DEFAULT_OPS_ADMIN_CONFIG.smsTemplates.delivered),
+            },
+          });
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveOpsAdminConfig(cfg: OpsAdminConfig): Promise<void> {
+  try {
+    await setDoc(doc(db, 'opsConfig', 'admin'), {
+      defaultCourierCost: Math.max(0, Math.min(5000, Math.round(Number(cfg.defaultCourierCost) || 0))),
+      defaultPackagingCost: Math.max(0, Math.min(5000, Math.round(Number(cfg.defaultPackagingCost) || 0))),
+      defaultCodPercent: Math.max(0, Math.min(20, Number(cfg.defaultCodPercent) || 0)),
+      telegramEnabled: Boolean(cfg.telegramEnabled),
+      defaultCourierName: (cfg.defaultCourierName || 'Steadfast').trim().slice(0, 60),
+      smsTemplates: {
+        received: (cfg.smsTemplates?.received || '').trim().slice(0, 300),
+        shipped: (cfg.smsTemplates?.shipped || '').trim().slice(0, 300),
+        delivered: (cfg.smsTemplates?.delivered || '').trim().slice(0, 300),
+      },
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'opsConfig/admin');
+  }
+}
+
+// =========================================================
+// Admin Notes & Pending Connection Reminders (Full Admin Only)
+// =========================================================
+
+export interface DefaultAdminNoteSeed {
+  id: string;
+  title: string;
+  content: string;
+  category: AdminNoteCategory;
+}
+
+export const DEFAULT_CONNECTION_NOTES: DefaultAdminNoteSeed[] = [
+  {
+    id: 'conn-telegram-bot',
+    title: 'Telegram Bot অর্ডার অ্যালার্ট সংযোগ',
+    content:
+      'নতুন অর্ডার এলে মোবাইলে/গ্রুপে সাথে সাথে নোটিফিকেশন পেতে পরে Settings > Secrets-এ নিচের ২টি নাম যোগ করতে হবে:\n• TELEGRAM_BOT_TOKEN (@BotFather থেকে নিতে হবে)\n• TELEGRAM_CHAT_ID (আপনার Telegram গ্রুপ বা চ্যাট আইডি)\nসতর্কতা: আসল টোকেন বা গোপন কী কখনো এখানে লিখবেন না।',
+    category: 'connection',
+  },
+  {
+    id: 'conn-steadfast-courier',
+    title: 'Steadfast কুরিয়ার অটো-বুকিং API',
+    content:
+      'অ্যাডমিন প্যানেল থেকে এক-ক্লিকে Steadfast কুরিয়ারে পার্সেল বুক করতে পরে Settings > Secrets-এ নিচের ২টি নাম যোগ করতে হবে:\n• STEADFAST_API_KEY (Steadfast মার্চেন্ট প্যানেল থেকে)\n• STEADFAST_SECRET_KEY (Steadfast মার্চেন্ট প্যানেল থেকে)\nএখন আপাতত অর্ডার ট্যাবে ম্যানুয়ালি কুরিয়ার নাম ও ট্র্যাকিং কোড বসিয়ে কাজ চালু রাখা হয়েছে।',
+    category: 'connection',
+  },
+  {
+    id: 'conn-meta-pixel',
+    title: 'Meta / Facebook Pixel আইডি সংযোগ',
+    content:
+      'ফেসবুক অ্যাড ট্র্যাকিংয়ের (ViewContent, AddToCart, Purchase) জন্য Facebook Events Manager / Ads Manager থেকে Pixel ID নিয়ে পরে যুক্ত করতে হবে।',
+    category: 'connection',
+  },
+  {
+    id: 'conn-google-analytics',
+    title: 'Google Analytics 4 (GA4) সংযোগ',
+    content:
+      'ভিজিটর ও বিক্রির রিপোর্ট ট্র্যাক করতে Google Analytics থেকে Measurement ID (G-XXXXXXXXXX ফরম্যাটে) নিয়ে পরে যুক্ত করতে হবে।',
+    category: 'connection',
+  },
+  {
+    id: 'conn-search-console',
+    title: 'Google Search Console ভেরিফিকেশন (ঐচ্ছিক)',
+    content:
+      'গুগলে ওয়েবসাইটটি দ্রুত ইনডেক্স করতে Search Console থেকে Verification Meta Token নিয়ে “SEO ও গুগল সার্চ” ট্যাবে বসানো যাবে।',
+    category: 'connection',
+  },
+];
+
+export function subscribeAdminNotes(
+  onData: (notes: AdminNoteItem[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'adminNotes';
+  const q = query(collection(db, path), limit(200));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list: AdminNoteItem[] = snap.docs
+            .map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              const createdTs = data.createdAt as { toMillis?: () => number } | undefined;
+              const updatedTs = data.updatedAt as { toMillis?: () => number } | undefined;
+              const rawCat = String(data.category || 'general');
+              const category: AdminNoteCategory =
+                rawCat === 'connection' || rawCat === 'todo' || rawCat === 'general'
+                  ? rawCat
+                  : 'general';
+              return {
+                id: String(data.id || d.id),
+                title: String(data.title || ''),
+                content: String(data.content || ''),
+                category,
+                done: Boolean(data.done),
+                createdByUid: String(data.createdByUid || ''),
+                createdAtMs: createdTs?.toMillis ? createdTs.toMillis() : 0,
+                updatedAtMs: updatedTs?.toMillis ? updatedTs.toMillis() : 0,
+              };
+            })
+            .sort((a, b) => {
+              if (a.done !== b.done) return a.done ? 1 : -1;
+              return (b.updatedAtMs || 0) - (a.updatedAtMs || 0);
+            });
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+export async function saveAdminNote(
+  note: {
+    id?: string;
+    title: string;
+    content: string;
+    category: AdminNoteCategory;
+    done?: boolean;
+  },
+  ownerUid: string,
+): Promise<string> {
+  const isUpdate = Boolean(note.id);
+  const safeId = note.id
+    ? sanitizeId(note.id)
+    : `note-${Date.now().toString(36)}-${randomIntInclusive(100, 999)}`;
+  const cleanTitle = note.title.trim().slice(0, 140);
+  const cleanContent = note.content.trim().slice(0, 2000);
+  if (cleanTitle.length < 2) {
+    throw new Error('নোটের শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে।');
+  }
+
+  try {
+    if (isUpdate) {
+      await updateDoc(doc(db, 'adminNotes', safeId), {
+        title: cleanTitle,
+        content: cleanContent,
+        category: note.category,
+        done: Boolean(note.done),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'adminNotes', safeId), {
+        id: safeId,
+        title: cleanTitle,
+        content: cleanContent,
+        category: note.category,
+        done: Boolean(note.done),
+        createdByUid: sanitizeId(ownerUid),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      isUpdate ? OperationType.UPDATE : OperationType.CREATE,
+      `adminNotes/${safeId}`,
+    );
+  }
+}
+
+export async function toggleAdminNoteDone(
+  noteId: string,
+  done: boolean,
+): Promise<void> {
+  const safeId = sanitizeId(noteId);
+  try {
+    await updateDoc(doc(db, 'adminNotes', safeId), {
+      done: Boolean(done),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `adminNotes/${safeId}`);
+  }
+}
+
+export async function deleteAdminNote(noteId: string): Promise<void> {
+  const safeId = sanitizeId(noteId);
+  try {
+    await deleteDoc(doc(db, 'adminNotes', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `adminNotes/${safeId}`);
+  }
+}
+
+export async function seedDefaultConnectionNotesAdmin(
+  ownerUid: string,
+  existingIds: Set<string>,
+): Promise<number> {
+  const missing = DEFAULT_CONNECTION_NOTES.filter((item) => !existingIds.has(item.id));
+  if (missing.length === 0) return 0;
+
+  const batch = writeBatch(db);
+  const safeUid = sanitizeId(ownerUid);
+  for (const item of missing) {
+    batch.set(doc(db, 'adminNotes', item.id), {
+      id: item.id,
+      title: item.title,
+      content: item.content,
+      category: item.category,
+      done: false,
+      createdByUid: safeUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
+    return missing.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'adminNotes');
+  }
+}

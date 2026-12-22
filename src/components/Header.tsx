@@ -3,7 +3,8 @@ import { motion } from 'motion/react';
 import { Search, ShoppingCart, User, X } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
 import type { UITranslationKeys } from '../lib/i18n';
-import type { CategoryKey, Product } from '../types/store';
+import { smartFilterProducts } from '../lib/smartSearch';
+import type { CategoryKey, Product, SearchSynonymEntry } from '../types/store';
 import { BrandLogo } from './BrandLogo';
 import { ResilientImage } from './ResilientImage';
 
@@ -16,6 +17,7 @@ interface HeaderProps {
   t: UITranslationKeys;
   searchQuery: string;
   products: Product[];
+  customSynonyms?: SearchSynonymEntry[];
   onSearchChange: (q: string) => void;
   onSearchSubmit: (q: string) => void;
   onViewProduct: (product: Product) => void;
@@ -34,6 +36,7 @@ export function Header({
   t,
   searchQuery,
   products,
+  customSynonyms = [],
   onSearchChange,
   onSearchSubmit,
   onViewProduct,
@@ -59,15 +62,10 @@ export function Header({
   }, [showSuggestions]);
 
   const suggestions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     if (!q) return [];
-    return products
-      .filter((p) => {
-        const hay = `${p.name} ${p.categoryLabel} ${p.subCategory} ${p.englishKeywords} ${p.sellerName || ''}`.toLowerCase();
-        return hay.includes(q);
-      })
-      .slice(0, 6);
-  }, [searchQuery, products]);
+    return smartFilterProducts(products, q, customSynonyms).slice(0, 6);
+  }, [searchQuery, products, customSynonyms]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();

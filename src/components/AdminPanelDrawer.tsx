@@ -6,39 +6,61 @@ import {
   AlertCircle,
   ArrowLeft,
   Award,
+  BarChart3,
   Check,
   FileSpreadsheet,
   Flame,
   Globe,
   Image as ImageIcon,
   Layers,
+  LayoutDashboard,
   LayoutGrid,
   Lock,
   LogOut,
   MapPin,
   Megaphone,
   MessageSquareQuote,
+  NotebookPen,
   Package,
   Palette,
   Receipt,
   Save,
   Search,
+  Settings2,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Store,
+  TrendingUp,
+  Users,
   X,
 } from 'lucide-react';
 import { DEFAULT_DESIGN_SETTINGS } from '../data/products';
 import { auth, googleProvider } from '../lib/firebase';
 import { uploadProductImageFromDevice } from '../lib/imageUpload';
-import { saveDesignSettings } from '../lib/storeSync';
+import {
+  DEFAULT_OPS_ADMIN_CONFIG,
+  DEFAULT_OPS_PUBLIC_CONFIG,
+  saveDesignSettings,
+} from '../lib/storeSync';
 import type {
   AdminEmailAccess,
+  AdminNoteItem,
+  AdsCollectionConfig,
+  BlockedPhoneEntry,
   CustomerReview,
   DiscountCampaign,
+  IncompleteOrder,
+  LandingPageConfig,
+  MissingSearchLog,
+  OpsAdminConfig,
+  OpsPublicConfig,
   Product,
   PurchaseEntry,
   QuizAdminItem,
+  SearchSynonymEntry,
   SellerProfile,
+  StaffRole,
   StoreDesignSettings,
   StoredOrder,
 } from '../types/store';
@@ -49,15 +71,23 @@ import { AdminBannerTab } from './admin/AdminBannerTab';
 import { AdminCampaignsTab } from './admin/AdminCampaignsTab';
 import { AdminCashMemoTab } from './admin/AdminCashMemoTab';
 import { AdminContactTab } from './admin/AdminContactTab';
+import { AdminCustomersTab } from './admin/AdminCustomersTab';
+import { AdminDashboardTab } from './admin/AdminDashboardTab';
+import { AdminFinanceTab } from './admin/AdminFinanceTab';
 import { AdminHeroTab } from './admin/AdminHeroTab';
+import { AdminIncompleteOrdersTab } from './admin/AdminIncompleteOrdersTab';
 import { AdminLayoutTab } from './admin/AdminLayoutTab';
+import { AdminMarketingTab } from './admin/AdminMarketingTab';
 import { AdminMonthlyReportTab } from './admin/AdminMonthlyReportTab';
+import { AdminNotesTab } from './admin/AdminNotesTab';
+import { AdminOperationsTab } from './admin/AdminOperationsTab';
 import { AdminOrdersTab } from './admin/AdminOrdersTab';
 import { AdminProductsTab } from './admin/AdminProductsTab';
 import { AdminQuizzesTab } from './admin/AdminQuizzesTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
 import { AdminSellersTab } from './admin/AdminSellersTab';
 import { AdminSeoTab } from './admin/AdminSeoTab';
+import { AdminSmartStockSearchTab } from './admin/AdminSmartStockSearchTab';
 import { AdminThemeTab } from './admin/AdminThemeTab';
 
 interface AdminPanelDrawerProps {
@@ -65,6 +95,7 @@ interface AdminPanelDrawerProps {
   onClose: () => void;
   user: User | null;
   isAdmin: boolean;
+  staffRole?: StaffRole;
   mainOwnerEmail: string;
   adminEmails: AdminEmailAccess[];
   products: Product[];
@@ -77,19 +108,36 @@ interface AdminPanelDrawerProps {
   visitorCount: number;
   quizzes: QuizAdminItem[];
   campaigns: DiscountCampaign[];
+  incompleteOrders?: IncompleteOrder[];
+  blockedPhones?: BlockedPhoneEntry[];
+  searchSynonyms?: SearchSynonymEntry[];
+  missingSearches?: MissingSearchLog[];
+  landingPages?: LandingPageConfig[];
+  adsCollections?: AdsCollectionConfig[];
+  opsPublic?: OpsPublicConfig;
+  opsAdmin?: OpsAdminConfig;
+  adminNotes?: AdminNoteItem[];
   onPreviewDesign: (preview: StoreDesignSettings | null) => void;
   onBackToProfile?: () => void;
 }
 
 type AdminSection =
-  | 'products'
-  | 'sellers'
+  | 'dashboard'
   | 'orders'
+  | 'incomplete'
+  | 'customers'
+  | 'products'
+  | 'stock-search'
+  | 'sellers'
+  | 'finance'
   | 'cash-memo'
   | 'monthly-report'
   | 'reviews'
   | 'campaigns'
   | 'quizzes'
+  | 'marketing'
+  | 'operations'
+  | 'notes'
   | 'contact'
   | 'banner'
   | 'hero'
@@ -109,11 +157,20 @@ interface NavGroup {
   }[];
 }
 
+const MODERATOR_RESTRICTED_SECTIONS: AdminSection[] = [
+  'finance',
+  'monthly-report',
+  'operations',
+  'notes',
+  'admin-access',
+];
+
 export function AdminPanelDrawer({
   isOpen,
   onClose,
   user,
   isAdmin,
+  staffRole = 'administrator',
   mainOwnerEmail,
   adminEmails,
   products,
@@ -126,10 +183,20 @@ export function AdminPanelDrawer({
   visitorCount,
   quizzes,
   campaigns,
+  incompleteOrders = [],
+  blockedPhones = [],
+  searchSynonyms = [],
+  missingSearches = [],
+  landingPages = [],
+  adsCollections = [],
+  opsPublic = DEFAULT_OPS_PUBLIC_CONFIG,
+  opsAdmin = DEFAULT_OPS_ADMIN_CONFIG,
+  adminNotes = [],
   onPreviewDesign,
   onBackToProfile,
 }: AdminPanelDrawerProps) {
-  const [activeSection, setActiveSection] = useState<AdminSection>('contact');
+  const isModerator = staffRole === 'moderator';
+  const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
   const [authLoading, setAuthLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -175,10 +242,155 @@ export function AdminPanelDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, onPreviewDesign]);
 
-  const navGroups: NavGroup[] = useMemo(
-    () => [
+  useEffect(() => {
+    if (isModerator && MODERATOR_RESTRICTED_SECTIONS.includes(activeSection)) {
+      setActiveSection('dashboard');
+    }
+  }, [isModerator, activeSection]);
+
+  const navGroups: NavGroup[] = useMemo(() => {
+    const activeOrdersCount = orders.filter((o) => !o.deletedAtMs).length;
+    const newIncompleteCount = incompleteOrders.filter(
+      (o) => o.status === 'open',
+    ).length;
+
+    const groups: NavGroup[] = [
       {
-        groupTitle: 'ওয়েবসাইট কন্টেন্ট',
+        groupTitle: 'ড্যাশবোর্ড ও অর্ডার',
+        items: [
+          {
+            key: 'dashboard',
+            label: 'সারাংশ ড্যাশবোর্ড',
+            icon: LayoutDashboard,
+          },
+          {
+            key: 'orders',
+            label: 'অর্ডার ম্যানেজমেন্ট',
+            icon: Package,
+            badge: activeOrdersCount.toLocaleString('bn-BD'),
+          },
+          {
+            key: 'incomplete',
+            label: 'অসম্পূর্ণ অর্ডার',
+            icon: ShoppingBag,
+            badge:
+              newIncompleteCount > 0
+                ? newIncompleteCount.toLocaleString('bn-BD')
+                : undefined,
+          },
+          {
+            key: 'customers',
+            label: 'কাস্টমার CRM',
+            icon: Users,
+          },
+          {
+            key: 'cash-memo',
+            label: 'ক্যাশ মেমো ও PDF',
+            icon: Receipt,
+          },
+        ],
+      },
+      {
+        groupTitle: 'পণ্য ও মার্কেটিং',
+        items: [
+          {
+            key: 'products',
+            label: 'পণ্য, রেট ও ছবি',
+            icon: Layers,
+            badge: products.length.toLocaleString('bn-BD'),
+          },
+          {
+            key: 'stock-search',
+            label: 'স্মার্ট স্টক ও সার্চ',
+            icon: BarChart3,
+            badge:
+              missingSearches.length > 0
+                ? missingSearches.length.toLocaleString('bn-BD')
+                : undefined,
+          },
+          {
+            key: 'sellers',
+            label: 'সেলার ও শপ অনুমোদন',
+            icon: Store,
+            badge: sellers.length.toLocaleString('bn-BD'),
+          },
+          {
+            key: 'campaigns',
+            label: 'বিশেষ ডিসকাউন্ট ও অফার',
+            icon: Flame,
+            badge: campaigns.length.toLocaleString('bn-BD'),
+          },
+          {
+            key: 'quizzes',
+            label: 'কুইজ ও কুপন পুরস্কার',
+            icon: Award,
+            badge: quizzes.length.toLocaleString('bn-BD'),
+          },
+          {
+            key: 'marketing',
+            label: 'মার্কেটিং ও ল্যান্ডিং পেজ',
+            icon: Sparkles,
+            badge:
+              landingPages.length + adsCollections.length > 0
+                ? (landingPages.length + adsCollections.length).toLocaleString(
+                    'bn-BD',
+                  )
+                : undefined,
+          },
+          {
+            key: 'reviews',
+            label: 'ক্রেতার রিভিউ ও ভিজিটর',
+            icon: MessageSquareQuote,
+            badge: reviews.length.toLocaleString('bn-BD'),
+          },
+        ],
+      },
+      ...(!isModerator
+        ? [
+            {
+              groupTitle: 'হিসাব ও অপারেশনস',
+              items: [
+                {
+                  key: 'finance' as AdminSection,
+                  label: 'লাভ-ক্ষতি ও খরচ',
+                  icon: TrendingUp,
+                },
+                {
+                  key: 'monthly-report' as AdminSection,
+                  label: 'মাসিক হিসাব ও PDF সিট',
+                  icon: FileSpreadsheet,
+                },
+                {
+                  key: 'operations' as AdminSection,
+                  label: 'সেটিংস ও ব্যাকআপ',
+                  icon: Settings2,
+                },
+                {
+                  key: 'notes' as AdminSection,
+                  label: 'নোট ও রিমাইন্ডার',
+                  icon: NotebookPen,
+                  badge:
+                    adminNotes.filter((n) => !n.done).length > 0
+                      ? adminNotes
+                          .filter((n) => !n.done)
+                          .length.toLocaleString('bn-BD')
+                      : undefined,
+                },
+                {
+                  key: 'admin-access' as AdminSection,
+                  label: 'অ্যাডমিন জিমেইল ও রোল',
+                  icon: ShieldCheck,
+                  badge: (
+                    1 +
+                    adminEmails.filter((a) => a.email !== mainOwnerEmail).length
+                  ).toLocaleString('bn-BD'),
+                },
+              ],
+            },
+          ]
+        : []),
+      {
+        groupTitle: 'ওয়েবসাইট ডিজাইন ও SEO',
         items: [
           {
             key: 'contact',
@@ -198,11 +410,6 @@ export function AdminPanelDrawer({
             icon: ImageIcon,
             isDesignSetting: true,
           },
-        ],
-      },
-      {
-        groupTitle: 'ডিজাইন ও লেআউট',
-        items: [
           {
             key: 'theme',
             label: 'কালার থিম ও প্যালেট',
@@ -215,74 +422,33 @@ export function AdminPanelDrawer({
             icon: LayoutGrid,
             isDesignSetting: true,
           },
-        ],
-      },
-      {
-        groupTitle: 'দোকান পরিচালনা',
-        items: [
-          {
-            key: 'products',
-            label: 'পণ্য, রেট ও ছবি',
-            icon: Layers,
-            badge: products.length.toLocaleString('bn-BD'),
-          },
-          {
-            key: 'sellers',
-            label: 'সেলার ও শপ অনুমোদন',
-            icon: Store,
-            badge: sellers.length.toLocaleString('bn-BD'),
-          },
-          {
-            key: 'orders',
-            label: 'অর্ডার ও পরিসংখ্যান',
-            icon: Package,
-            badge: orders.length.toLocaleString('bn-BD'),
-          },
-          {
-            key: 'cash-memo',
-            label: 'ক্যাশ মেমো ও PDF',
-            icon: Receipt,
-          },
-          {
-            key: 'monthly-report',
-            label: 'মাসিক হিসাব ও PDF সিট',
-            icon: FileSpreadsheet,
-          },
-          {
-            key: 'reviews',
-            label: 'ক্রেতার রিভিউ ও ভিজিটর',
-            icon: MessageSquareQuote,
-            badge: reviews.length.toLocaleString('bn-BD'),
-          },
-          {
-            key: 'campaigns',
-            label: 'বিশেষ ডিসকাউন্ট ও অফার',
-            icon: Flame,
-            badge: campaigns.length.toLocaleString('bn-BD'),
-          },
-          {
-            key: 'quizzes',
-            label: 'কুইজ ও কুপন পুরস্কার',
-            icon: Award,
-            badge: quizzes.length.toLocaleString('bn-BD'),
-          },
           {
             key: 'seo',
             label: 'SEO ও গুগল সার্চ',
             icon: Search,
             isDesignSetting: true,
           },
-          {
-            key: 'admin-access',
-            label: 'অ্যাডমিন জিমেইল ও মালিকানা',
-            icon: ShieldCheck,
-            badge: (1 + adminEmails.filter((a) => a.email !== mainOwnerEmail).length).toLocaleString('bn-BD'),
-          },
         ],
       },
-    ],
-    [products.length, sellers.length, orders.length, reviews.length, campaigns.length, quizzes.length, adminEmails, mainOwnerEmail],
-  );
+    ];
+
+    return groups;
+  }, [
+    isModerator,
+    products.length,
+    sellers.length,
+    orders,
+    incompleteOrders,
+    missingSearches.length,
+    landingPages.length,
+    adsCollections.length,
+    reviews.length,
+    campaigns.length,
+    quizzes.length,
+    adminNotes,
+    adminEmails,
+    mainOwnerEmail,
+  ]);
 
   const flatItems = useMemo(
     () => navGroups.flatMap((g) => g.items),
@@ -699,6 +865,104 @@ export function AdminPanelDrawer({
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.18, ease: LUXURY_EASE }}
                     >
+                      {activeSection === 'dashboard' && (
+                        <AdminDashboardTab
+                          orders={orders}
+                          products={products}
+                          purchaseEntries={purchaseEntries}
+                          incompleteOrders={incompleteOrders}
+                          visitorCount={visitorCount}
+                          isModerator={isModerator}
+                          onNavigate={(sec) => {
+                            if (
+                              isModerator &&
+                              MODERATOR_RESTRICTED_SECTIONS.includes(
+                                sec as AdminSection,
+                              )
+                            ) {
+                              return;
+                            }
+                            setActiveSection(sec as AdminSection);
+                          }}
+                        />
+                      )}
+
+                      {activeSection === 'incomplete' && (
+                        <AdminIncompleteOrdersTab
+                          incompleteOrders={incompleteOrders}
+                          opsPublic={opsPublic}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'customers' && (
+                        <AdminCustomersTab
+                          orders={orders}
+                          blockedPhones={blockedPhones}
+                          isModerator={isModerator}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'stock-search' && (
+                        <AdminSmartStockSearchTab
+                          products={products}
+                          orders={orders}
+                          synonyms={searchSynonyms}
+                          missingSearches={missingSearches}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'finance' && !isModerator && (
+                        <AdminFinanceTab
+                          user={user}
+                          orders={orders}
+                          products={products}
+                          purchaseEntries={purchaseEntries}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'marketing' && (
+                        <AdminMarketingTab
+                          products={products}
+                          landingPages={landingPages}
+                          adsCollections={adsCollections}
+                          isModerator={isModerator}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'operations' && !isModerator && (
+                        <AdminOperationsTab
+                          opsPublic={opsPublic}
+                          opsAdmin={opsAdmin}
+                          blockedPhones={blockedPhones}
+                          orders={orders}
+                          products={products}
+                          purchaseEntries={purchaseEntries}
+                          reviews={reviews}
+                          onOpenNotes={() => setActiveSection('notes')}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'notes' && !isModerator && (
+                        <AdminNotesTab
+                          user={user}
+                          notes={adminNotes}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
                       {activeSection === 'contact' && (
                         <AdminContactTab
                           designForm={designForm}
@@ -798,6 +1062,7 @@ export function AdminPanelDrawer({
                           setUploadingTarget={setUploadingTarget}
                           editingProduct={editingProduct}
                           setEditingProduct={setEditingProduct}
+                          isModerator={isModerator}
                           onSuccess={showSuccess}
                           onError={showError}
                         />
@@ -814,10 +1079,25 @@ export function AdminPanelDrawer({
 
                       {activeSection === 'orders' && (
                         <AdminOrdersTab
+                          user={user}
                           orders={orders}
                           products={products}
                           quizzes={quizzes}
-                          onOpenMonthlyReport={() => setActiveSection('monthly-report')}
+                          blockedPhones={blockedPhones}
+                          opsPublic={opsPublic}
+                          opsAdmin={opsAdmin}
+                          storeName={
+                            designForm.storeName || DEFAULT_DESIGN_SETTINGS.storeName
+                          }
+                          storePhone={
+                            designForm.storePhone || DEFAULT_DESIGN_SETTINGS.storePhone
+                          }
+                          isModerator={isModerator}
+                          onOpenMonthlyReport={
+                            isModerator
+                              ? undefined
+                              : () => setActiveSection('monthly-report')
+                          }
                           onOpenCashMemo={(orderId) => {
                             if (orderId) setCashMemoOrderId(orderId);
                             setActiveSection('cash-memo');
@@ -846,7 +1126,7 @@ export function AdminPanelDrawer({
                         />
                       )}
 
-                      {activeSection === 'monthly-report' && (
+                      {activeSection === 'monthly-report' && !isModerator && (
                         <AdminMonthlyReportTab
                           user={user}
                           storeName={designForm.storeName || DEFAULT_DESIGN_SETTINGS.storeName}
@@ -910,7 +1190,7 @@ export function AdminPanelDrawer({
                         />
                       )}
 
-                      {activeSection === 'admin-access' && (
+                      {activeSection === 'admin-access' && !isModerator && (
                         <AdminAccessTab
                           user={user}
                           mainOwnerEmail={mainOwnerEmail}

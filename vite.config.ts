@@ -49,19 +49,19 @@ export default defineConfig(() => {
       rolldownOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules/@firebase/firestore') || id.includes('node_modules/firebase/firestore')) {
+            if (/[\\/]node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)[\\/]/.test(id)) {
               return 'vendor-firestore';
             }
-            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+            if (/[\\/]node_modules[\\/](firebase|@firebase)[\\/]/.test(id)) {
               return 'vendor-firebase';
             }
-            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
               return 'vendor-react';
             }
-            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
+            if (/[\\/]node_modules[\\/](motion|framer-motion)[\\/]/.test(id)) {
               return 'vendor-motion';
             }
-            if (id.includes('node_modules/lucide-react')) {
+            if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) {
               return 'vendor-icons';
             }
           },

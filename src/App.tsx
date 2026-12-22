@@ -29,6 +29,9 @@ import {
 } from './components/MotionPrimitives';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { AdsCollectionView } from './components/AdsCollectionView';
+import { LandingPageView } from './components/LandingPageView';
+import { OrderTrackingModal } from './components/OrderTrackingModal';
 import {
   CampaignOfferBanner,
   CategoryDirectorySection,
@@ -49,6 +52,7 @@ import {
   containsBengaliScript,
   formatCount,
 } from './data/products';
+import { trackEvent } from './lib/analytics';
 import {
   applyCampaignsToProduct,
   isCampaignLiveNow,
@@ -64,25 +68,42 @@ import {
   type LanguageOption,
   type UITranslationKeys,
 } from './lib/i18n';
+import { smartFilterProducts } from './lib/smartSearch';
 import {
+  DEFAULT_OPS_ADMIN_CONFIG,
+  DEFAULT_OPS_PUBLIC_CONFIG,
+  fetchMyStaffRole,
+  logMissingSearchQuery,
   recordStoreVisitOncePerSession,
+  seedDefaultConnectionNotesAdmin,
   seedInitialCatalogIfEmpty,
   subscribeActiveCampaigns,
   subscribeActiveQuizzes,
   subscribeActiveSellerPromos,
   subscribeAdminEmails,
+  subscribeAdminNotes,
   subscribeAdminQuizzes,
+  subscribeAllAdsCollectionsAdmin,
   subscribeAllCampaignsAdmin,
+  subscribeAllLandingPagesAdmin,
   subscribeAllProductsAdmin,
   subscribeAllReviewsAdmin,
   subscribeAllSellersAdmin,
   subscribeApprovedSellers,
+  subscribeBlockedPhonesAdmin,
   subscribeDraftDesign,
+  subscribeIncompleteOrdersAdmin,
+  subscribeMissingSearchesAdmin,
+  subscribeOpsAdminConfig,
+  subscribeOpsPublicConfig,
   subscribeOrdersAdmin,
+  subscribePublishedAdsCollections,
   subscribePublishedDesign,
+  subscribePublishedLandingPages,
   subscribePublishedProducts,
   subscribePublishedReviews,
   subscribePurchaseEntriesAdmin,
+  subscribeSearchSynonyms,
   subscribeUserCoinsWallet,
   subscribeUserCoupons,
   subscribeUserOrders,
@@ -92,17 +113,27 @@ import {
 import { getThemeStyleVars } from './lib/theme';
 import type {
   AdminEmailAccess,
+  AdminNoteItem,
+  AdsCollectionConfig,
+  BlockedPhoneEntry,
   CartItem,
   CategoryKey,
   CustomerReview,
   DiscountCampaign,
+  IncompleteOrder,
+  LandingPageConfig,
+  MissingSearchLog,
+  OpsAdminConfig,
+  OpsPublicConfig,
   Product,
   ProductColor,
   PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
+  SearchSynonymEntry,
   SellerProfile,
   SellerPromoCode,
+  StaffRole,
   StoreDesignSettings,
   StoredOrder,
   UserCoinsWallet,
@@ -146,6 +177,23 @@ export default function App() {
     }
   });
   const [sortOrder, setSortOrder] = useState<SortOrder>('featured');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in-stock' | 'on-sale'>('all');
+  const [minPriceInput, setMinPriceInput] = useState<string>('');
+  const [maxPriceInput, setMaxPriceInput] = useState<string>('');
+  const [lpSlug, setLpSlug] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('lp') || null;
+    } catch {
+      return null;
+    }
+  });
+  const [adsSlug, setAdsSlug] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('ads') || null;
+    } catch {
+      return null;
+    }
+  });
   const [detailProductId, setDetailProductId] = useState<string | null>(() => {
     try {
       return new URLSearchParams(window.location.search).get('product') || null;
@@ -155,6 +203,7 @@ export default function App() {
   });
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [isTrackingOpen, setIsTrackingOpen] = useState<boolean>(false);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
   const [profileInitialTab, setProfileInitialTab] =
     useState<ProfileTab>('profile');
@@ -223,6 +272,17 @@ export default function App() {
   const [adminQuizzes, setAdminQuizzes] = useState<QuizAdminItem[]>([]);
   const [publicCampaigns, setPublicCampaigns] = useState<DiscountCampaign[]>([]);
   const [adminCampaigns, setAdminCampaigns] = useState<DiscountCampaign[]>([]);
+  const [searchSynonyms, setSearchSynonyms] = useState<SearchSynonymEntry[]>([]);
+  const [missingSearches, setMissingSearches] = useState<MissingSearchLog[]>([]);
+  const [incompleteOrders, setIncompleteOrders] = useState<IncompleteOrder[]>([]);
+  const [blockedPhones, setBlockedPhones] = useState<BlockedPhoneEntry[]>([]);
+  const [publishedLandingPages, setPublishedLandingPages] = useState<LandingPageConfig[]>([]);
+  const [adminLandingPages, setAdminLandingPages] = useState<LandingPageConfig[]>([]);
+  const [publishedAdsCollections, setPublishedAdsCollections] = useState<AdsCollectionConfig[]>([]);
+  const [adminAdsCollections, setAdminAdsCollections] = useState<AdsCollectionConfig[]>([]);
+  const [opsPublic, setOpsPublic] = useState<OpsPublicConfig>(DEFAULT_OPS_PUBLIC_CONFIG);
+  const [opsAdmin, setOpsAdmin] = useState<OpsAdminConfig>(DEFAULT_OPS_ADMIN_CONFIG);
+  const [adminNotes, setAdminNotes] = useState<AdminNoteItem[]>([]);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -234,6 +294,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [staffRole, setStaffRole] = useState<StaffRole>('admin');
   const [mainOwnerEmail, setMainOwnerEmail] = useState<string>('');
   const [adminEmails, setAdminEmails] = useState<AdminEmailAccess[]>([]);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -312,6 +373,26 @@ export default function App() {
       (err) => console.warn('Active seller promos subscription issue:', err.message),
     );
 
+    const unsubSynonyms = subscribeSearchSynonyms(
+      (list) => setSearchSynonyms(list),
+      (err) => console.warn('Search synonyms subscription issue:', err.message),
+    );
+
+    const unsubOpsPublic = subscribeOpsPublicConfig(
+      (cfg) => setOpsPublic(cfg),
+      (err) => console.warn('Ops public config subscription issue:', err.message),
+    );
+
+    const unsubLandingPages = subscribePublishedLandingPages(
+      (list) => setPublishedLandingPages(list),
+      (err) => console.warn('Landing pages subscription issue:', err.message),
+    );
+
+    const unsubAdsCollections = subscribePublishedAdsCollections(
+      (list) => setPublishedAdsCollections(list),
+      (err) => console.warn('Ads collections subscription issue:', err.message),
+    );
+
     return () => {
       unsubProducts();
       unsubDesign();
@@ -321,6 +402,10 @@ export default function App() {
       unsubSellers();
       unsubCampaigns();
       unsubSellerPromos();
+      unsubSynonyms();
+      unsubOpsPublic();
+      unsubLandingPages();
+      unsubAdsCollections();
     };
   }, []);
 
@@ -343,6 +428,7 @@ export default function App() {
 
       if (!currentUser || !currentUser.emailVerified) {
         setIsAdmin(false);
+        setStaffRole('moderator');
         setMainOwnerEmail('');
         return;
       }
@@ -362,8 +448,12 @@ export default function App() {
           };
           if (!isMounted || reqId !== verifySeq) return;
           if (data.isAdmin) {
+            const ownerEmail = data.mainOwnerEmail || '';
+            const resolvedRole = await fetchMyStaffRole(currentUser.email, ownerEmail);
+            if (!isMounted || reqId !== verifySeq) return;
             setIsAdmin(true);
-            setMainOwnerEmail(data.mainOwnerEmail || '');
+            setMainOwnerEmail(ownerEmail);
+            setStaffRole(resolvedRole);
             return;
           }
         }
@@ -379,7 +469,13 @@ export default function App() {
           const emailAdminDoc = await getDoc(doc(db, 'adminEmails', cleanEmail));
           if (!isMounted || reqId !== verifySeq) return;
           if (emailAdminDoc.exists()) {
+            const rawRole = (emailAdminDoc.data() as Record<string, unknown>).role;
             setIsAdmin(true);
+            setStaffRole(
+              rawRole === 'administrator' || rawRole === 'admin' || rawRole === 'moderator'
+                ? rawRole
+                : 'admin',
+            );
             setMainOwnerEmail('');
             return;
           }
@@ -387,10 +483,12 @@ export default function App() {
         const adminDoc = await getDoc(doc(db, 'admins', currentUser.uid));
         if (!isMounted || reqId !== verifySeq) return;
         setIsAdmin(adminDoc.exists());
+        setStaffRole(adminDoc.exists() ? 'admin' : 'moderator');
         setMainOwnerEmail('');
       } catch {
         if (!isMounted || reqId !== verifySeq) return;
         setIsAdmin(false);
+        setStaffRole('moderator');
         setMainOwnerEmail('');
       }
     });
@@ -451,8 +549,17 @@ export default function App() {
       setAdminEmails([]);
       setPurchaseEntries([]);
       setAdminReviews([]);
+      setIncompleteOrders([]);
+      setBlockedPhones([]);
+      setMissingSearches([]);
+      setAdminLandingPages([]);
+      setAdminAdsCollections([]);
+      setOpsAdmin(DEFAULT_OPS_ADMIN_CONFIG);
+      setAdminNotes([]);
       return;
     }
+
+    const isFullAdminUser = staffRole !== 'moderator';
 
     void seedInitialCatalogIfEmpty(userUid).catch((err) =>
       console.warn('Initial catalog seed check issue:', err),
@@ -483,10 +590,14 @@ export default function App() {
       (err) => console.warn('Admin orders subscription issue:', err.message),
     );
 
-    const unsubPurchases = subscribePurchaseEntriesAdmin(
-      (entries) => setPurchaseEntries(entries),
-      (err) => console.warn('Purchase entries subscription issue:', err.message),
-    );
+    const unsubPurchases = isFullAdminUser
+      ? subscribePurchaseEntriesAdmin(
+          (entries) => setPurchaseEntries(entries),
+          (err) => console.warn('Purchase entries subscription issue:', err.message),
+        )
+      : () => {
+          setPurchaseEntries([]);
+        };
 
     const unsubAdminReviews = subscribeAllReviewsAdmin(
       (revList) => setAdminReviews(revList),
@@ -507,17 +618,76 @@ export default function App() {
       (err) => console.warn('Admin campaigns subscription issue:', err.message),
     );
 
-    const unsubAdminEmails = subscribeAdminEmails(
-      (emailList) => {
-        setAdminEmails(emailList);
-      },
-      (err) => console.warn('Admin emails subscription issue:', err.message),
-    );
+    const unsubAdminEmails = isFullAdminUser
+      ? subscribeAdminEmails(
+          (emailList) => {
+            setAdminEmails(emailList);
+          },
+          (err) => console.warn('Admin emails subscription issue:', err.message),
+        )
+      : () => {
+          setAdminEmails([]);
+        };
 
     const unsubAdminSellers = subscribeAllSellersAdmin(
       (sellerList) => setAdminSellers(sellerList),
       (err) => console.warn('Admin sellers subscription issue:', err.message),
     );
+
+    const unsubIncomplete = subscribeIncompleteOrdersAdmin(
+      (list) => setIncompleteOrders(list),
+      (err) => console.warn('Incomplete orders subscription issue:', err.message),
+    );
+
+    const unsubBlockedPhones = subscribeBlockedPhonesAdmin(
+      (list) => setBlockedPhones(list),
+      (err) => console.warn('Blocked phones subscription issue:', err.message),
+    );
+
+    const unsubMissingSearches = subscribeMissingSearchesAdmin(
+      (list) => setMissingSearches(list),
+      (err) => console.warn('Missing searches subscription issue:', err.message),
+    );
+
+    const unsubAdminLps = subscribeAllLandingPagesAdmin(
+      (list) => setAdminLandingPages(list),
+      (err) => console.warn('Admin landing pages subscription issue:', err.message),
+    );
+
+    const unsubAdminAds = subscribeAllAdsCollectionsAdmin(
+      (list) => setAdminAdsCollections(list),
+      (err) => console.warn('Admin ads collections subscription issue:', err.message),
+    );
+
+    const unsubOpsAdmin = isFullAdminUser
+      ? subscribeOpsAdminConfig(
+          (cfg) => setOpsAdmin(cfg),
+          (err) => console.warn('Ops admin config subscription issue:', err.message),
+        )
+      : () => {
+          setOpsAdmin(DEFAULT_OPS_ADMIN_CONFIG);
+        };
+
+    const unsubAdminNotes = isFullAdminUser
+      ? subscribeAdminNotes(
+          (notesList) => {
+            setAdminNotes(notesList);
+            if (notesList.length === 0) {
+              try {
+                if (!window.localStorage.getItem('mfh_seeded_conn_notes_v1')) {
+                  window.localStorage.setItem('mfh_seeded_conn_notes_v1', '1');
+                  void seedDefaultConnectionNotesAdmin(userUid, new Set()).catch(() => {});
+                }
+              } catch {
+                // Ignore storage errors
+              }
+            }
+          },
+          (err) => console.warn('Admin notes subscription issue:', err.message),
+        )
+      : () => {
+          setAdminNotes([]);
+        };
 
     return () => {
       unsubAllProducts();
@@ -529,8 +699,15 @@ export default function App() {
       unsubAdminCampaigns();
       unsubAdminEmails();
       unsubAdminSellers();
+      unsubIncomplete();
+      unsubBlockedPhones();
+      unsubMissingSearches();
+      unsubAdminLps();
+      unsubAdminAds();
+      unsubOpsAdmin();
+      unsubAdminNotes();
     };
-  }, [authReady, userUid, userEmailVerified, isAdmin]);
+  }, [authReady, userUid, userEmailVerified, isAdmin, staffRole]);
 
   const activeDesign = previewDesign || publishedDesign;
 
@@ -1037,11 +1214,58 @@ export default function App() {
     [detailProductId, effectiveProducts],
   );
 
+  useEffect(() => {
+    if (detailProduct) {
+      trackEvent('ViewContent', {
+        value: detailProduct.price,
+        contentName: detailProduct.name,
+        contentIds: [detailProduct.id],
+      });
+    }
+  }, [detailProduct]);
+
+  const activeLandingPage = useMemo(
+    () =>
+      lpSlug
+        ? publishedLandingPages.find((lp) => lp.slug === lpSlug) || null
+        : null,
+    [lpSlug, publishedLandingPages],
+  );
+
+  const activeAdsCollection = useMemo(
+    () =>
+      adsSlug
+        ? publishedAdsCollections.find((col) => col.slug === adsSlug) || null
+        : null,
+    [adsSlug, publishedAdsCollections],
+  );
+
+  const adsCollectionProducts = useMemo(() => {
+    if (!activeAdsCollection) return [];
+    if (activeAdsCollection.productIds.length > 0) {
+      const idSet = new Set(activeAdsCollection.productIds);
+      return effectiveProducts.filter((p) => idSet.has(p.id));
+    }
+    if (
+      activeAdsCollection.categoryFilter &&
+      activeAdsCollection.categoryFilter !== 'all'
+    ) {
+      return effectiveProducts.filter(
+        (p) => p.category === activeAdsCollection.categoryFilter,
+      );
+    }
+    return effectiveProducts;
+  }, [activeAdsCollection, effectiveProducts]);
+
   // Sync URL query params & SEO head tags for deep-linking and search indexing
   useEffect(() => {
     try {
       const params = new URLSearchParams();
-      if (detailProductId) {
+      if (lpSlug) {
+        params.set('lp', lpSlug);
+      } else if (adsSlug) {
+        params.set('ads', adsSlug);
+      } else if (detailProductId) {
         params.set('product', detailProductId);
       } else {
         if (selectedCategory !== 'all') {
@@ -1118,6 +1342,8 @@ export default function App() {
       // Ignore DOM/history errors
     }
   }, [
+    lpSlug,
+    adsSlug,
     detailProductId,
     detailProduct,
     selectedCategory,
@@ -1140,12 +1366,13 @@ export default function App() {
   );
 
   const filteredProducts = useMemo(() => {
-    const queryText = searchQuery.trim().toLowerCase();
+    const queryText = searchQuery.trim();
+    const minPrice = minPriceInput.trim() ? Number(minPriceInput) : null;
+    const maxPrice = maxPriceInput.trim() ? Number(maxPriceInput) : null;
 
-    const list = effectiveProducts.filter((product) => {
+    const baseList = effectiveProducts.filter((product) => {
       const matchesCategory =
         selectedCategory === 'all' || product.category === selectedCategory;
-
       if (!matchesCategory) return false;
 
       if (selectedSellerId) {
@@ -1153,31 +1380,47 @@ export default function App() {
         if (productSeller !== selectedSellerId) return false;
       }
 
-      if (!queryText) return true;
-
-      const searchable = [
-        product.name,
-        product.categoryLabel,
-        product.subCategory,
-        product.shortDescription,
-        product.fabric,
-        product.englishKeywords,
-        product.sellerName || '',
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      return searchable.includes(queryText);
+      if (stockFilter === 'in-stock' && product.stockStatus === 'Out of Stock') {
+        return false;
+      }
+      if (
+        stockFilter === 'on-sale' &&
+        !product.isFlashDeal &&
+        !(product.originalPrice && product.originalPrice > product.price)
+      ) {
+        return false;
+      }
+      if (minPrice !== null && !Number.isNaN(minPrice) && product.price < minPrice) {
+        return false;
+      }
+      if (maxPrice !== null && !Number.isNaN(maxPrice) && product.price > maxPrice) {
+        return false;
+      }
+      return true;
     });
 
+    const searchedList = queryText
+      ? smartFilterProducts(baseList, queryText, searchSynonyms)
+      : baseList;
+
     if (sortOrder === 'price-asc') {
-      return [...list].sort((a, b) => a.price - b.price);
+      return [...searchedList].sort((a, b) => a.price - b.price);
     }
     if (sortOrder === 'price-desc') {
-      return [...list].sort((a, b) => b.price - a.price);
+      return [...searchedList].sort((a, b) => b.price - a.price);
     }
-    return list;
-  }, [effectiveProducts, selectedCategory, selectedSellerId, searchQuery, sortOrder]);
+    return searchedList;
+  }, [
+    effectiveProducts,
+    selectedCategory,
+    selectedSellerId,
+    searchQuery,
+    searchSynonyms,
+    stockFilter,
+    minPriceInput,
+    maxPriceInput,
+    sortOrder,
+  ]);
 
   const activeSellerLabel = useMemo(() => {
     if (!selectedSellerId) return '';
@@ -1220,6 +1463,11 @@ export default function App() {
           quantity,
         },
       ];
+    });
+    trackEvent('AddToCart', {
+      value: product.price * quantity,
+      contentName: product.name,
+      contentIds: [product.id],
     });
     showToast(`"${product.name}" ${t.addedToastSuffix}`);
   };
@@ -1274,6 +1522,88 @@ export default function App() {
   const isRtl =
     isRtlLanguage(selectedLang.code) || isRtlLanguage(selectedLang.promptName);
 
+  if (lpSlug && activeLandingPage) {
+    const lpProduct =
+      effectiveProducts.find((p) => p.id === activeLandingPage.productId) || null;
+    return (
+      <MotionConfig reducedMotion="user">
+        <LandingPageView
+          page={activeLandingPage}
+          product={lpProduct}
+          reviews={publishedReviews}
+          opsPublic={opsPublic}
+          storeName={localizedDesign.storeName}
+          storePhone={localizedDesign.storePhone}
+          langCode={selectedLang.code}
+          user={user}
+          onBackToStore={() => setLpSlug(null)}
+          onOpenTracking={() => setIsTrackingOpen(true)}
+        />
+        <OrderTrackingModal
+          isOpen={isTrackingOpen}
+          onClose={() => setIsTrackingOpen(false)}
+          langCode={selectedLang.code}
+        />
+      </MotionConfig>
+    );
+  }
+
+  if (adsSlug && activeAdsCollection) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AdsCollectionView
+          collection={activeAdsCollection}
+          products={adsCollectionProducts}
+          storeName={localizedDesign.storeName}
+          cartCount={totalCartCount}
+          langCode={selectedLang.code}
+          t={t}
+          cardRadius={activeDesign.cardRadius}
+          imageRatio={activeDesign.cardImageRatio}
+          onBackToStore={() => setAdsSlug(null)}
+          onOpenCart={() => setIsCartOpen(true)}
+          onAddToCart={handleAddToCart}
+          onViewDetails={(p) => setDetailProductId(p.id)}
+        />
+        <ProductDetailModal
+          product={detailProduct}
+          langCode={selectedLang.code}
+          t={t}
+          onClose={() => setDetailProductId(null)}
+          onAddToCart={handleAddToCart}
+          onAddAndOpenCart={handleAddAndOpenCart}
+        />
+        <CartDrawer
+          isOpen={isCartOpen}
+          items={cartItems}
+          localizedProducts={effectiveProducts}
+          langCode={selectedLang.code}
+          t={t}
+          user={user}
+          userProfile={userProfile}
+          userCoupons={userCoupons}
+          sellerPromos={activeSellerPromos}
+          opsPublic={opsPublic}
+          onOpenProfile={(tab) => {
+            setProfileInitialTab(tab || 'profile');
+            setIsCartOpen(false);
+            setIsProfileOpen(true);
+          }}
+          onOpenTracking={() => setIsTrackingOpen(true)}
+          onClose={() => setIsCartOpen(false)}
+          onUpdateQuantity={handleUpdateQuantity}
+          onRemoveItem={handleRemoveItem}
+          onClearCart={handleClearCart}
+        />
+        <OrderTrackingModal
+          isOpen={isTrackingOpen}
+          onClose={() => setIsTrackingOpen(false)}
+          langCode={selectedLang.code}
+        />
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -1313,10 +1643,7 @@ export default function App() {
           trackOrderLabel={t.trackOrder}
           helpLabel={t.helpSupport}
           onOpenSellerCenter={() => setIsSellerCenterOpen(true)}
-          onTrackOrder={() => {
-            setProfileInitialTab('orders');
-            setIsProfileOpen(true);
-          }}
+          onTrackOrder={() => setIsTrackingOpen(true)}
           onOpenHelp={() => scrollToSection('site-footer')}
           onSelectLanguage={(opt) => setSelectedLang(opt)}
         />
@@ -1331,8 +1658,22 @@ export default function App() {
           t={t}
           searchQuery={searchQuery}
           products={localizedProducts}
+          customSynonyms={searchSynonyms}
           onSearchChange={(q) => setSearchQuery(q)}
-          onSearchSubmit={() => scrollToSection('catalog')}
+          onSearchSubmit={(submitted) => {
+            const cleaned = submitted.trim();
+            if (cleaned.length >= 2) {
+              const matches = smartFilterProducts(
+                effectiveProducts,
+                cleaned,
+                searchSynonyms,
+              );
+              if (matches.length === 0) {
+                void logMissingSearchQuery(cleaned).catch(() => {});
+              }
+            }
+            scrollToSection('catalog');
+          }}
           onViewProduct={(p) => setDetailProductId(p.id)}
           onOpenCart={() => setIsCartOpen(true)}
           onOpenProfile={() => {
@@ -1439,16 +1780,75 @@ export default function App() {
                 </p>
               </div>
 
-              <select
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-                aria-label="Sort products"
-                className="px-3 py-2 text-xs font-medium bg-white text-[#212121] border border-[#E5E7EB] rounded focus:outline-none focus:border-[#F85606] cursor-pointer"
-              >
-                <option value="featured">{t.sortFeatured}</option>
-                <option value="price-asc">{t.sortPriceAsc}</option>
-                <option value="price-desc">{t.sortPriceDesc}</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1">
+                  {(['all', 'in-stock', 'on-sale'] as const).map((key) => {
+                    const active = stockFilter === key;
+                    const label =
+                      key === 'all'
+                        ? selectedLang.code === 'bn'
+                          ? 'সব'
+                          : 'All'
+                        : key === 'in-stock'
+                          ? selectedLang.code === 'bn'
+                            ? 'স্টকে আছে'
+                            : 'In Stock'
+                          : selectedLang.code === 'bn'
+                            ? 'অফার/সেল'
+                            : 'On Sale';
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          setStockFilter(key);
+                          setVisibleCatalogCount(12);
+                        }}
+                        className={`px-2.5 py-1.5 text-xs font-medium rounded border whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'bg-[#F85606] text-white border-[#F85606]'
+                            : 'bg-white text-[#555555] border-[#E5E7EB] hover:border-[#F85606]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden sm:inline-flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    value={minPriceInput}
+                    onChange={(e) => setMinPriceInput(e.target.value)}
+                    placeholder={selectedLang.code === 'bn' ? 'সর্বনিম্ন ৳' : 'Min ৳'}
+                    aria-label="Minimum price"
+                    className="w-20 px-2 py-1.5 text-xs bg-white border border-[#E5E7EB] rounded tabular-nums focus:outline-none focus:border-[#F85606]"
+                  />
+                  <span className="text-xs text-[#999999]">–</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={maxPriceInput}
+                    onChange={(e) => setMaxPriceInput(e.target.value)}
+                    placeholder={selectedLang.code === 'bn' ? 'সর্বোচ্চ ৳' : 'Max ৳'}
+                    aria-label="Maximum price"
+                    className="w-20 px-2 py-1.5 text-xs bg-white border border-[#E5E7EB] rounded tabular-nums focus:outline-none focus:border-[#F85606]"
+                  />
+                </div>
+
+                <select
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                  aria-label="Sort products"
+                  className="px-3 py-2 text-xs font-medium bg-white text-[#212121] border border-[#E5E7EB] rounded focus:outline-none focus:border-[#F85606] cursor-pointer"
+                >
+                  <option value="featured">{t.sortFeatured}</option>
+                  <option value="price-asc">{t.sortPriceAsc}</option>
+                  <option value="price-desc">{t.sortPriceDesc}</option>
+                </select>
+              </div>
             </div>
 
             {/* Compact Single-Row Scrollable Category Filter Strip */}
@@ -1690,6 +2090,7 @@ export default function App() {
             t={t}
             onSelectCategoryJump={handleSelectCategoryJump}
             onOpenSellerCenter={() => setIsSellerCenterOpen(true)}
+            onTrackOrder={() => setIsTrackingOpen(true)}
           />
         </div>
 
@@ -1714,15 +2115,24 @@ export default function App() {
           userProfile={userProfile}
           userCoupons={userCoupons}
           sellerPromos={activeSellerPromos}
+          opsPublic={opsPublic}
           onOpenProfile={(tab) => {
             setProfileInitialTab(tab || 'profile');
             setIsCartOpen(false);
             setIsProfileOpen(true);
           }}
+          onOpenTracking={() => setIsTrackingOpen(true)}
           onClose={() => setIsCartOpen(false)}
           onUpdateQuantity={handleUpdateQuantity}
           onRemoveItem={handleRemoveItem}
           onClearCart={handleClearCart}
+        />
+
+        {/* Self-service Login-free Order Tracking Modal */}
+        <OrderTrackingModal
+          isOpen={isTrackingOpen}
+          onClose={() => setIsTrackingOpen(false)}
+          langCode={selectedLang.code}
         />
 
         {/* Customer Profile, Quiz & Coupon Wallet Drawer (also houses Admin access strictly for verified owner) */}
@@ -1772,6 +2182,7 @@ export default function App() {
               onClose={() => setIsAdminOpen(false)}
               user={user}
               isAdmin={isAdmin}
+              staffRole={staffRole}
               mainOwnerEmail={mainOwnerEmail}
               adminEmails={adminEmails}
               products={adminProducts}
@@ -1784,6 +2195,15 @@ export default function App() {
               visitorCount={visitorCount}
               quizzes={adminQuizzes}
               campaigns={adminCampaigns}
+              incompleteOrders={incompleteOrders}
+              blockedPhones={blockedPhones}
+              searchSynonyms={searchSynonyms}
+              missingSearches={missingSearches}
+              landingPages={adminLandingPages}
+              adsCollections={adminAdsCollections}
+              opsPublic={opsPublic}
+              opsAdmin={opsAdmin}
+              adminNotes={adminNotes}
               onPreviewDesign={setPreviewDesign}
               onBackToProfile={() => {
                 setIsAdminOpen(false);
