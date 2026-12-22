@@ -33,11 +33,19 @@ import {
   Store,
   TrendingUp,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { DEFAULT_DESIGN_SETTINGS } from '../data/products';
 import { auth, googleProvider } from '../lib/firebase';
 import { uploadProductImageFromDevice } from '../lib/imageUpload';
+import {
+  ADMIN_SHELL_TEXT,
+  fmtAdminNum,
+  loadSavedAdminLang,
+  saveAdminLang,
+  type AdminLang,
+} from '../lib/adminI18n';
 import {
   DEFAULT_OPS_ADMIN_CONFIG,
   DEFAULT_OPS_PUBLIC_CONFIG,
@@ -59,6 +67,7 @@ import type {
   PurchaseEntry,
   QuizAdminItem,
   SearchSynonymEntry,
+  SellerLedgerEntry,
   SellerProfile,
   StaffRole,
   StoreDesignSettings,
@@ -85,6 +94,7 @@ import { AdminOrdersTab } from './admin/AdminOrdersTab';
 import { AdminProductsTab } from './admin/AdminProductsTab';
 import { AdminQuizzesTab } from './admin/AdminQuizzesTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import { AdminSellerLedgerTab } from './admin/AdminSellerLedgerTab';
 import { AdminSellersTab } from './admin/AdminSellersTab';
 import { AdminSeoTab } from './admin/AdminSeoTab';
 import { AdminSmartStockSearchTab } from './admin/AdminSmartStockSearchTab';
@@ -117,6 +127,7 @@ interface AdminPanelDrawerProps {
   opsPublic?: OpsPublicConfig;
   opsAdmin?: OpsAdminConfig;
   adminNotes?: AdminNoteItem[];
+  sellerLedgers?: SellerLedgerEntry[];
   onPreviewDesign: (preview: StoreDesignSettings | null) => void;
   onBackToProfile?: () => void;
 }
@@ -129,6 +140,7 @@ type AdminSection =
   | 'products'
   | 'stock-search'
   | 'sellers'
+  | 'seller-ledger'
   | 'finance'
   | 'cash-memo'
   | 'monthly-report'
@@ -158,6 +170,7 @@ interface NavGroup {
 }
 
 const MODERATOR_RESTRICTED_SECTIONS: AdminSection[] = [
+  'seller-ledger',
   'finance',
   'monthly-report',
   'operations',
@@ -192,10 +205,22 @@ export function AdminPanelDrawer({
   opsPublic = DEFAULT_OPS_PUBLIC_CONFIG,
   opsAdmin = DEFAULT_OPS_ADMIN_CONFIG,
   adminNotes = [],
+  sellerLedgers = [],
   onPreviewDesign,
   onBackToProfile,
 }: AdminPanelDrawerProps) {
   const isModerator = staffRole === 'moderator';
+  // অ্যাডমিন প্যানেলের বাংলা / English ভাষা পরিবর্তনের স্টেট (localStorage-এ সংরক্ষিত থাকে)
+  const [adminLang, setAdminLang] = useState<AdminLang>(() => loadSavedAdminLang());
+  const tx = ADMIN_SHELL_TEXT[adminLang];
+  const toggleAdminLang = () => {
+    setAdminLang((prev) => {
+      const next: AdminLang = prev === 'bn' ? 'en' : 'bn';
+      saveAdminLang(next);
+      return next;
+    });
+  };
+
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
   const [authLoading, setAuthLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
@@ -256,175 +281,180 @@ export function AdminPanelDrawer({
 
     const groups: NavGroup[] = [
       {
-        groupTitle: 'ড্যাশবোর্ড ও অর্ডার',
+        groupTitle: tx.groups.dashboardOrders,
         items: [
           {
             key: 'dashboard',
-            label: 'সারাংশ ড্যাশবোর্ড',
+            label: tx.items.dashboard,
             icon: LayoutDashboard,
           },
           {
             key: 'orders',
-            label: 'অর্ডার ম্যানেজমেন্ট',
+            label: tx.items.orders,
             icon: Package,
-            badge: activeOrdersCount.toLocaleString('bn-BD'),
+            badge: fmtAdminNum(activeOrdersCount, adminLang),
           },
           {
             key: 'incomplete',
-            label: 'অসম্পূর্ণ অর্ডার',
+            label: tx.items.incomplete,
             icon: ShoppingBag,
             badge:
               newIncompleteCount > 0
-                ? newIncompleteCount.toLocaleString('bn-BD')
+                ? fmtAdminNum(newIncompleteCount, adminLang)
                 : undefined,
           },
           {
             key: 'customers',
-            label: 'কাস্টমার CRM',
+            label: tx.items.customers,
             icon: Users,
           },
           {
             key: 'cash-memo',
-            label: 'ক্যাশ মেমো ও PDF',
+            label: tx.items['cash-memo'],
             icon: Receipt,
           },
         ],
       },
       {
-        groupTitle: 'পণ্য ও মার্কেটিং',
+        groupTitle: tx.groups.productsMarketing,
         items: [
           {
             key: 'products',
-            label: 'পণ্য, রেট ও ছবি',
+            label: tx.items.products,
             icon: Layers,
-            badge: products.length.toLocaleString('bn-BD'),
+            badge: fmtAdminNum(products.length, adminLang),
           },
           {
             key: 'stock-search',
-            label: 'স্মার্ট স্টক ও সার্চ',
+            label: tx.items['stock-search'],
             icon: BarChart3,
             badge:
               missingSearches.length > 0
-                ? missingSearches.length.toLocaleString('bn-BD')
+                ? fmtAdminNum(missingSearches.length, adminLang)
                 : undefined,
           },
           {
             key: 'sellers',
-            label: 'সেলার ও শপ অনুমোদন',
+            label: tx.items.sellers,
             icon: Store,
-            badge: sellers.length.toLocaleString('bn-BD'),
+            badge: fmtAdminNum(sellers.length, adminLang),
           },
           {
             key: 'campaigns',
-            label: 'বিশেষ ডিসকাউন্ট ও অফার',
+            label: tx.items.campaigns,
             icon: Flame,
-            badge: campaigns.length.toLocaleString('bn-BD'),
+            badge: fmtAdminNum(campaigns.length, adminLang),
           },
           {
             key: 'quizzes',
-            label: 'কুইজ ও কুপন পুরস্কার',
+            label: tx.items.quizzes,
             icon: Award,
-            badge: quizzes.length.toLocaleString('bn-BD'),
+            badge: fmtAdminNum(quizzes.length, adminLang),
           },
           {
             key: 'marketing',
-            label: 'মার্কেটিং ও ল্যান্ডিং পেজ',
+            label: tx.items.marketing,
             icon: Sparkles,
             badge:
               landingPages.length + adsCollections.length > 0
-                ? (landingPages.length + adsCollections.length).toLocaleString(
-                    'bn-BD',
-                  )
+                ? fmtAdminNum(landingPages.length + adsCollections.length, adminLang)
                 : undefined,
           },
           {
             key: 'reviews',
-            label: 'ক্রেতার রিভিউ ও ভিজিটর',
+            label: tx.items.reviews,
             icon: MessageSquareQuote,
-            badge: reviews.length.toLocaleString('bn-BD'),
+            badge: fmtAdminNum(reviews.length, adminLang),
           },
         ],
       },
       ...(!isModerator
         ? [
             {
-              groupTitle: 'হিসাব ও অপারেশনস',
+              groupTitle: tx.groups.financeOps,
               items: [
                 {
+                  key: 'seller-ledger' as AdminSection,
+                  label: tx.items['seller-ledger'],
+                  icon: Wallet,
+                  badge:
+                    sellerLedgers.length > 0
+                      ? fmtAdminNum(sellerLedgers.length, adminLang)
+                      : undefined,
+                },
+                {
                   key: 'finance' as AdminSection,
-                  label: 'লাভ-ক্ষতি ও খরচ',
+                  label: tx.items.finance,
                   icon: TrendingUp,
                 },
                 {
                   key: 'monthly-report' as AdminSection,
-                  label: 'মাসিক হিসাব ও PDF সিট',
+                  label: tx.items['monthly-report'],
                   icon: FileSpreadsheet,
                 },
                 {
                   key: 'operations' as AdminSection,
-                  label: 'সেটিংস ও ব্যাকআপ',
+                  label: tx.items.operations,
                   icon: Settings2,
                 },
                 {
                   key: 'notes' as AdminSection,
-                  label: 'নোট ও রিমাইন্ডার',
+                  label: tx.items.notes,
                   icon: NotebookPen,
                   badge:
                     adminNotes.filter((n) => !n.done).length > 0
-                      ? adminNotes
-                          .filter((n) => !n.done)
-                          .length.toLocaleString('bn-BD')
+                      ? fmtAdminNum(adminNotes.filter((n) => !n.done).length, adminLang)
                       : undefined,
                 },
                 {
                   key: 'admin-access' as AdminSection,
-                  label: 'অ্যাডমিন জিমেইল ও রোল',
+                  label: tx.items['admin-access'],
                   icon: ShieldCheck,
-                  badge: (
-                    1 +
-                    adminEmails.filter((a) => a.email !== mainOwnerEmail).length
-                  ).toLocaleString('bn-BD'),
+                  badge: fmtAdminNum(
+                    1 + adminEmails.filter((a) => a.email !== mainOwnerEmail).length,
+                    adminLang,
+                  ),
                 },
               ],
             },
           ]
         : []),
       {
-        groupTitle: 'ওয়েবসাইট ডিজাইন ও SEO',
+        groupTitle: tx.groups.designSeo,
         items: [
           {
             key: 'contact',
-            label: 'নাম, ঠিকানা ও যোগাযোগ',
+            label: tx.items.contact,
             icon: MapPin,
             isDesignSetting: true,
           },
           {
             key: 'banner',
-            label: 'চলমান ব্যানার ও মাঝের স্ট্রিপ',
+            label: tx.items.banner,
             icon: Megaphone,
             isDesignSetting: true,
           },
           {
             key: 'hero',
-            label: 'হিরো সেকশন ও ছবি',
+            label: tx.items.hero,
             icon: ImageIcon,
             isDesignSetting: true,
           },
           {
             key: 'theme',
-            label: 'কালার থিম ও প্যালেট',
+            label: tx.items.theme,
             icon: Palette,
             isDesignSetting: true,
           },
           {
             key: 'layout',
-            label: 'কার্ড ও গ্রিড লেআউট',
+            label: tx.items.layout,
             icon: LayoutGrid,
             isDesignSetting: true,
           },
           {
             key: 'seo',
-            label: 'SEO ও গুগল সার্চ',
+            label: tx.items.seo,
             icon: Search,
             isDesignSetting: true,
           },
@@ -435,8 +465,11 @@ export function AdminPanelDrawer({
     return groups;
   }, [
     isModerator,
+    adminLang,
+    tx,
     products.length,
     sellers.length,
+    sellerLedgers.length,
     orders,
     incompleteOrders,
     missingSearches.length,
@@ -568,14 +601,14 @@ export function AdminPanelDrawer({
                 <p className="text-sm font-bold text-white truncate">
                   {designForm.storeName || 'Mallika Fashion'}
                 </p>
-                <p className="text-xs text-[#A89E91]">অ্যাডমিন স্টুডিও</p>
+                <p className="text-xs text-[#A89E91]">{tx.studioSubtitle}</p>
               </div>
             </div>
 
             {/* Grouped Separate Option Links */}
             {user && isAdmin ? (
               <nav
-                aria-label="অ্যাডমিন মেনু"
+                aria-label={tx.adminMenuAria}
                 className="flex-1 overflow-y-auto px-3 py-5 space-y-6"
               >
                 {navGroups.map((group) => (
@@ -634,7 +667,7 @@ export function AdminPanelDrawer({
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#D6CEC2] hover:text-white hover:bg-white/8 transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
-                  <span>প্রোফাইলে ফিরে যান</span>
+                  <span>{tx.backToProfile}</span>
                 </button>
               )}
               {user && (
@@ -644,7 +677,7 @@ export function AdminPanelDrawer({
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#D6CEC2] hover:text-white hover:bg-white/8 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>লগআউট করুন</span>
+                  <span>{tx.logout}</span>
                 </button>
               )}
             </div>
@@ -652,15 +685,15 @@ export function AdminPanelDrawer({
 
           {/* Main Workspace Column */}
           <div className="flex-1 flex flex-col min-w-0">
-            {/* Clean Top Bar Contract: Breadcrumb Left · Primary Save/Publish + Exit Right */}
-            <header className="h-16 bg-white border-b border-[#E5DEC9] px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
+            {/* Clean Top Bar Contract: Breadcrumb Left · Language Switch + Primary Save/Publish + Exit Right */}
+            <header className="h-16 bg-white border-b border-[#E5DEC9] px-4 sm:px-8 flex items-center justify-between gap-3 shrink-0 safe-pt">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="lg:hidden shrink-0">
                   <BrandLogo size="xs" alt={designForm.storeName || 'Mallika Fashion House'} />
                 </div>
                 <div className="flex items-center gap-2 text-sm sm:text-base min-w-0">
                   <span className="hidden sm:inline text-[#78716C] font-medium whitespace-nowrap">
-                    অ্যাডমিন স্টুডিও
+                    {tx.studioSubtitle}
                   </span>
                   <span
                     aria-hidden="true"
@@ -673,13 +706,24 @@ export function AdminPanelDrawer({
                   </h2>
                   {hasUnsavedDesign && (
                     <span className="hidden md:inline-block text-xs font-semibold text-[#92400E] bg-[#FEF3C7] px-2.5 py-0.5 rounded-md whitespace-nowrap">
-                      প্রিভিউ পরিবর্তন (অপ্রকাশিত)
+                      {tx.unsavedPreview}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                {/* ১-ক্লিকে বাংলা / English ভাষা পরিবর্তন বাটন */}
+                <button
+                  type="button"
+                  onClick={toggleAdminLang}
+                  aria-label="Toggle Admin Language"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-bold text-[#7A1C32] bg-[#FFF1F2] hover:bg-[#FFE4E6] border border-[#FECDD3] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>{tx.switchBtnLabel}</span>
+                </button>
+
                 {user && isAdmin && currentItem.isDesignSetting && (
                   <>
                     <button
@@ -689,7 +733,7 @@ export function AdminPanelDrawer({
                       className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-semibold text-[#1C1917] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DED6C8] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Save className="w-4 h-4" />
-                      <span>ড্রাফট সেভ</span>
+                      <span>{tx.saveDraft}</span>
                     </button>
 
                     <button
@@ -700,7 +744,7 @@ export function AdminPanelDrawer({
                     >
                       <Globe className="w-4 h-4" />
                       <span>
-                        {savingDesign ? 'পাবলিশ হচ্ছে...' : 'লাইভ পাবলিশ করুন'}
+                        {savingDesign ? tx.publishing : tx.publishLive}
                       </span>
                     </button>
                   </>
@@ -713,18 +757,18 @@ export function AdminPanelDrawer({
                     className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl whitespace-nowrap cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>প্রোফাইল</span>
+                    <span>{tx.profileShort}</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="অ্যাডমিন প্যানেল বন্ধ করুন"
+                  aria-label={tx.closeAria}
                   className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-sm font-semibold text-[#57534E] hover:text-[#1C1917] bg-[#F5F1EA] hover:bg-[#E8E1D3] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
-                  <span className="hidden sm:inline">বন্ধ করুন</span>
+                  <span className="hidden sm:inline">{tx.close}</span>
                 </button>
               </div>
             </header>
@@ -765,10 +809,10 @@ export function AdminPanelDrawer({
                     <BrandLogo size="xl" alt="Mallika Fashion House" />
                   </div>
                   <h3 className="text-xl font-bold text-[#1C1917]">
-                    অ্যাডমিন স্টুডিও লগইন
+                    {tx.loginTitle}
                   </h3>
                   <p className="text-sm text-[#57534E] leading-relaxed">
-                    ওয়েবসাইটের ঠিকানা, মোবাইল, ইমেইল, পণ্য ও ডিজাইন পরিবর্তন করতে অনুমোদিত অ্যাডমিন Google অ্যাকাউন্ট দিয়ে সাইন-ইন করুন।
+                    {tx.loginSubtitle}
                   </p>
 
                   {errorMessage && (
@@ -784,9 +828,7 @@ export function AdminPanelDrawer({
                     disabled={authLoading}
                     className="w-full py-3 px-5 min-h-[46px] bg-[#171310] hover:bg-[#7A1C32] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
                   >
-                    {authLoading
-                      ? 'যাচাই করা হচ্ছে...'
-                      : 'Google দিয়ে অ্যাডমিন লগইন করুন'}
+                    {authLoading ? tx.signingIn : tx.loginBtn}
                   </button>
                 </div>
               </div>
@@ -797,17 +839,17 @@ export function AdminPanelDrawer({
                     <Lock className="w-6 h-6" />
                   </div>
                   <h3 className="text-xl font-bold text-[#1C1917]">
-                    অ্যাডমিন অনুমতি নেই
+                    {tx.restrictedTitle}
                   </h3>
                   <p className="text-sm text-[#57534E] leading-relaxed">
-                    বর্তমান Google অ্যাকাউন্টটির অ্যাডমিন প্রবেশাধিকার নেই। অনুমোদিত স্টোর অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করুন।
+                    {tx.restrictedSubtitle}
                   </p>
                   <button
                     type="button"
                     onClick={handleSignOut}
                     className="px-5 py-2.5 bg-[#171310] hover:bg-[#7A1C32] text-white text-sm font-semibold rounded-xl cursor-pointer"
                   >
-                    অন্য Google অ্যাকাউন্ট দিয়ে লগইন করুন
+                    {tx.logout}
                   </button>
                 </div>
               </div>
@@ -912,6 +954,19 @@ export function AdminPanelDrawer({
                           orders={orders}
                           synonyms={searchSynonyms}
                           missingSearches={missingSearches}
+                          onSuccess={showSuccess}
+                          onError={showError}
+                        />
+                      )}
+
+                      {activeSection === 'seller-ledger' && !isModerator && (
+                        <AdminSellerLedgerTab
+                          user={user}
+                          adminLang={adminLang}
+                          ledgers={sellerLedgers}
+                          orders={orders}
+                          sellers={sellers}
+                          opsAdmin={opsAdmin}
                           onSuccess={showSuccess}
                           onError={showError}
                         />

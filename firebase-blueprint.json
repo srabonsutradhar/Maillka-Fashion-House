@@ -502,6 +502,44 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "content", "category", "done", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SellerLedger": {
+      "title": "SellerLedger",
+      "description": "Multi-vendor accounting ledger keyed deterministically as `${orderDocId}__${sellerId}` so each order+seller can only be paid once. No real money is stored online.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 5, "maxLength": 200, "pattern": "^[a-zA-Z0-9_\\-]+__[a-zA-Z0-9_\\-]+$" },
+        "orderDocId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "sellerId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "grossAmount": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "sellerNetAmount": { "type": "number" },
+        "shipmentStatus": { "type": "string", "enum": ["pending", "ready-to-ship", "in-transit", "delivered", "returned", "cancelled"] },
+        "courierName": { "type": "string", "maxLength": 60 },
+        "trackingCode": { "type": "string", "maxLength": 100 },
+        "consignmentId": { "type": "string", "maxLength": 100 },
+        "pickupAddress": { "type": "string", "maxLength": 300 },
+        "shippedAtMs": { "type": "number" },
+        "deliveredAtMs": { "type": "number" },
+        "holdUntilMs": { "type": "number" },
+        "disputeLocked": { "type": "boolean" },
+        "disputeReason": { "type": "string", "maxLength": 500 },
+        "disputeLockedAtMs": { "type": "number" },
+        "payoutStatus": { "type": "string", "enum": ["awaiting-delivery", "holding", "disputed", "ready-for-payout", "paid"] },
+        "payoutTxnId": { "type": "string", "maxLength": 120 },
+        "payoutMethod": { "type": "string", "enum": ["bKash", "Nagad", "Bank", "Rocket"] },
+        "payoutNote": { "type": "string", "maxLength": 300 },
+        "paidAtMs": { "type": "number" },
+        "paidByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderDocId", "orderId", "sellerId", "sellerName", "grossAmount", "commissionRate", "commissionAmount", "sellerNetAmount", "shipmentStatus", "disputeLocked", "payoutStatus", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -604,6 +642,10 @@
     "/adminNotes/{noteId}": {
       "schema": { "$ref": "#/entities/AdminNoteItem" },
       "description": "Full-admin-only notes and pending integration reminders."
+    },
+    "/sellerLedgers/{ledgerId}": {
+      "schema": { "$ref": "#/entities/SellerLedger" },
+      "description": "Seller payout accounting ledger with 7-day return hold, dispute lock, and immutable terminal paid lock."
     }
   }
 }

@@ -30,6 +30,8 @@ import {
   Store,
   Trash2,
   TrendingUp,
+  Truck,
+  Wallet,
   X,
   Zap,
 } from 'lucide-react';
@@ -47,19 +49,23 @@ import {
 import { auth, googleProvider } from '../lib/firebase';
 import { uploadProductImageFromDevice } from '../lib/imageUpload';
 import {
+  computeEffectiveLedgerStatus,
   deleteProductFromFirestore,
   saveProductToFirestore,
   saveSellerProfileToFirestore,
+  subscribeMySellerLedgers,
   subscribeMySellerProfile,
   subscribeSellerOrders,
   subscribeSellerProducts,
   toggleSellerCampaignOptIn,
+  upsertSellerLedgerOnReadyToShip,
 } from '../lib/storeSync';
 import type {
   CategoryKey,
   DiscountCampaign,
   Product,
   QuizPublic,
+  SellerLedgerEntry,
   SellerProfile,
   StoredOrder,
 } from '../types/store';
@@ -77,10 +83,11 @@ interface SellerCenterDrawerProps {
   storeName?: string;
   campaigns?: DiscountCampaign[];
   quizzes?: QuizPublic[];
+  commissionRate?: number;
   onSelectSeller?: (sellerId: string) => void;
 }
 
-type SellerTab = 'overview' | 'products' | 'orders' | 'offers' | 'shop';
+type SellerTab = 'overview' | 'products' | 'orders' | 'payouts' | 'offers' | 'shop';
 type ProductFilterStatus = 'all' | 'live' | 'draft' | 'out';
 
 const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c.key !== 'all') as {
@@ -196,12 +203,16 @@ export function SellerCenterDrawer({
   storeName = 'Mallika Fashion House A to Z',
   campaigns = [],
   quizzes = [],
+  commissionRate = 10,
   onSelectSeller,
 }: SellerCenterDrawerProps) {
   const [seller, setSeller] = useState<SellerProfile | null>(null);
   const [sellerLoaded, setSellerLoaded] = useState(false);
   const [myProducts, setMyProducts] = useState<Product[]>([]);
   const [myOrders, setMyOrders] = useState<StoredOrder[]>([]);
+  // সেলারের নিজস্ব লেজার (কমিশন, ৭ দিনের কাউন্টডাউন ও পেআউট তথ্য)
+  const [myLedgers, setMyLedgers] = useState<SellerLedgerEntry[]>([]);
+  const [shippingOrderDocId, setShippingOrderDocId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SellerTab>('overview');
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -250,6 +261,72 @@ export function SellerCenterDrawer({
       setErrorMsg('অফারের সেটিংস আপডেট করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
     } finally {
       setTogglingCampaignId(null);
+    }
+  };
+
+  // সেলার "Ready to Ship" বাটনে ক্লিক করলে Steadfast API কল ও লেজার রেকর্ড তৈরি
+  const handleReadyToShip = async (order: StoredOrder) => {
+    if (!user || !seller) return;
+    const myItems = order.items.filter((i) => i.sellerId === user.uid);
+    const orderShare = myItems.reduce((sum, i) => sum + i.lineTotal, 0);
+    setShippingOrderDocId(order.docId);
+    setErrorMsg('');
+    try {
+      const idToken = await user.getIdToken();
+      const resp = await fetch('/api/seller/ready-to-ship', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          orderId: order.orderId,
+          recipientName: order.customerName,
+          recipientPhone: order.phone,
+          recipientAddress: order.address,
+          pickupAddress: seller.address,
+          sellerName: seller.shopName,
+          codAmount: order.paymentMethod.toLowerCase().includes('cash') ? orderShare : 0,
+          note: `${myItems.length} item(s)`,
+        }),
+      });
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        courierName?: string;
+        trackingCode?: string;
+        consignmentId?: string;
+        defaultCommissionPercent?: number;
+        message?: string;
+        error?: string;
+      };
+      if (!resp.ok || !json.ok) {
+        setErrorMsg(json.error || 'Steadfast বুকিং ব্যর্থ হয়েছে।');
+        return;
+      }
+
+      await upsertSellerLedgerOnReadyToShip({
+        orderDocId: order.docId,
+        orderId: order.orderId,
+        sellerId: user.uid,
+        sellerName: seller.shopName,
+        customerName: order.customerName,
+        customerPhone: order.phone,
+        grossAmount: orderShare,
+        commissionRate: commissionRate ?? json.defaultCommissionPercent ?? 10,
+        courierName: json.courierName || 'Steadfast',
+        trackingCode: json.trackingCode || `PENDING-${order.orderId}`,
+        consignmentId: json.consignmentId || '',
+        pickupAddress: seller.address,
+      });
+
+      setStatusMsg(
+        json.message ||
+          `অর্ডার #${order.orderId} Ready to Ship হয়েছে! রাইডার আপনার ঠিকানা থেকে পার্সেল সংগ্রহ করবেন।`,
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Ready to Ship আপডেট করা যায়নি।');
+    } finally {
+      setShippingOrderDocId(null);
     }
   };
 
@@ -349,9 +426,17 @@ export function SellerCenterDrawer({
         setErrorMsg('আপনার অর্ডার লোড করতে সাময়িক সমস্যা হচ্ছে।');
       },
     );
+    const unsubLedgers = subscribeMySellerLedgers(
+      userUid,
+      setMyLedgers,
+      (err) => {
+        console.warn('Seller ledger subscription issue:', err.message);
+      },
+    );
     return () => {
       unsubProducts();
       unsubOrders();
+      unsubLedgers();
     };
   }, [isOpen, userUid, userEmailVerified, seller?.status]);
 
@@ -1148,7 +1233,7 @@ export function SellerCenterDrawer({
 
                   {/* 5-Tab Bar */}
                   <nav
-                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
+                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
                     aria-label="সেলার নেভিগেশন"
                   >
                     {[
@@ -1166,6 +1251,11 @@ export function SellerCenterDrawer({
                         key: 'orders' as const,
                         label: `অর্ডারসমূহ (${myOrders.length})`,
                         icon: ShoppingBag,
+                      },
+                      {
+                        key: 'payouts' as const,
+                        label: `লেজার ও পেআউট (${myLedgers.length})`,
+                        icon: Wallet,
                       },
                       {
                         key: 'offers' as const,
@@ -2117,14 +2207,146 @@ export function SellerCenterDrawer({
                                   ))}
                                 </div>
 
-                                <div className="flex items-center justify-between pt-2 border-t border-[#F0F0F0]">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F0F0F0]">
                                   <span className="text-[11px] text-[#757575]">
                                     পেমেন্ট: {order.paymentMethod}
                                   </span>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-bold text-[#15803D] tabular-nums">
+                                      আপনার অংশ: {formatBDT(orderShare, langCode)}
+                                    </span>
+                                    {(() => {
+                                      const ledger = myLedgers.find(
+                                        (l) => l.orderDocId === order.docId,
+                                      );
+                                      if (ledger) {
+                                        return (
+                                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] font-bold text-[#1D4ED8]">
+                                            <Truck className="w-3.5 h-3.5" />
+                                            <span>
+                                              {ledger.trackingCode || 'Ready to Ship'}
+                                            </span>
+                                          </span>
+                                        );
+                                      }
+                                      return (
+                                        <button
+                                          type="button"
+                                          disabled={shippingOrderDocId === order.docId}
+                                          onClick={() => void handleReadyToShip(order)}
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F85606] hover:bg-[#E04D05] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                                        >
+                                          <Truck className="w-3.5 h-3.5" />
+                                          <span>
+                                            {shippingOrderDocId === order.docId
+                                              ? 'পাঠানো হচ্ছে...'
+                                              : 'Ready to Ship'}
+                                          </span>
+                                        </button>
+                                      );
+                                    })()}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 3.5: সেলার লেজার ও পেআউট (কমিশন, ৭ দিনের কাউন্টডাউন ও TxnID) */}
+                  {activeTab === 'payouts' && (
+                    <div className="space-y-4">
+                      <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5 text-xs text-[#92400E] leading-relaxed">
+                        প্রতিটি অর্ডার থেকে প্ল্যাটফর্ম কমিশন ({commissionRate}%) কেটে বাকি টাকা আপনার লেজারে জমা থাকে। Steadfast ডেলিভারি নিশ্চিত করার পর ৭ দিন রিটার্ন পিরিয়ড শেষ হলে অ্যাডমিন বাইরে ব্যাংক/বিকাশে টাকা পাঠিয়ে এখানে TxnID যোগ করবেন।
+                      </div>
+
+                      {(() => {
+                        let holding = 0;
+                        let disputed = 0;
+                        let ready = 0;
+                        let paid = 0;
+                        for (const l of myLedgers) {
+                          const eff = computeEffectiveLedgerStatus(l);
+                          if (eff === 'holding') holding += l.sellerNetAmount;
+                          else if (eff === 'disputed') disputed += l.sellerNetAmount;
+                          else if (eff === 'ready-for-payout') ready += l.sellerNetAmount;
+                          else if (eff === 'paid') paid += l.sellerNetAmount;
+                        }
+                        return (
+                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                            {[
+                              { label: '৭ দিনের হোল্ডে', val: holding, cls: 'text-[#B45309]' },
+                              { label: 'লক / অভিযোগ', val: disputed, cls: 'text-[#B91C1C]' },
+                              { label: 'টাকা পাওয়ার যোগ্য', val: ready, cls: 'text-[#1D4ED8]' },
+                              { label: 'মোট প্রাপ্ত (Paid)', val: paid, cls: 'text-[#047857]' },
+                            ].map((kpi) => (
+                              <div key={kpi.label} className="bg-white border border-[#E5E7EB] rounded-xl p-3.5">
+                                <p className="text-[11px] text-[#757575]">{kpi.label}</p>
+                                <p className={`text-base font-bold mt-1 tabular-nums ${kpi.cls}`}>
+                                  {formatBDT(kpi.val, langCode)}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
+                      {myLedgers.length === 0 ? (
+                        <div className="bg-white border border-[#E5E7EB] rounded-xl p-10 text-center space-y-2">
+                          <Wallet className="w-8 h-8 text-[#D1D5DB] mx-auto" />
+                          <p className="text-sm text-[#757575]">
+                            এখনো কোনো লেজার রেকর্ড তৈরি হয়নি। অর্ডার ট্যাবে গিয়ে &quot;Ready to Ship&quot; বাটনে ক্লিক করুন।
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {myLedgers.map((entry) => {
+                            const eff = computeEffectiveLedgerStatus(entry);
+                            const daysLeft = entry.holdUntilMs
+                              ? Math.max(0, Math.ceil((entry.holdUntilMs - Date.now()) / (24 * 60 * 60 * 1000)))
+                              : null;
+                            return (
+                              <div key={entry.id} className="bg-white border border-[#E5E7EB] rounded-xl p-4 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono text-sm font-bold text-[#212121]">
+                                      #{entry.orderId}
+                                    </span>
+                                    <span className="px-2 py-0.5 text-[11px] font-bold rounded bg-[#F5F5F5] text-[#525252]">
+                                      {eff === 'paid'
+                                        ? 'পরিশোধিত (Paid)'
+                                        : eff === 'ready-for-payout'
+                                          ? 'টাকা পাওয়ার যোগ্য'
+                                          : eff === 'holding'
+                                            ? `৭ দিনের হোল্ডে (বাকি ~${daysLeft} দিন)`
+                                            : eff === 'disputed'
+                                              ? 'অভিযোগের কারণে লক'
+                                              : 'ডেলিভারির অপেক্ষায়'}
+                                    </span>
+                                  </div>
                                   <span className="text-xs font-bold text-[#15803D] tabular-nums">
-                                    আপনার অংশ: {formatBDT(orderShare, langCode)}
+                                    নিট প্রাপ্য: {formatBDT(entry.sellerNetAmount, langCode)}
                                   </span>
                                 </div>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#757575] tabular-nums">
+                                  <span>মোট: {formatBDT(entry.grossAmount, langCode)}</span>
+                                  <span>কমিশন ({entry.commissionRate}%): -{formatBDT(entry.commissionAmount, langCode)}</span>
+                                  {entry.trackingCode && (
+                                    <span className="font-mono">ট্র্যাকিং: {entry.trackingCode}</span>
+                                  )}
+                                  {entry.payoutTxnId && (
+                                    <span className="font-mono font-bold text-[#047857]">
+                                      {entry.payoutMethod} TxnID: {entry.payoutTxnId}
+                                    </span>
+                                  )}
+                                </div>
+                                {entry.disputeLocked && entry.disputeReason && (
+                                  <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-2.5 py-1.5">
+                                    লকের কারণ: {entry.disputeReason}
+                                  </p>
+                                )}
                               </div>
                             );
                           })}

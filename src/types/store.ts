@@ -365,6 +365,8 @@ export interface OpsAdminConfig {
     delivered: string;
   };
   defaultCourierName: string;
+  // প্ল্যাটফর্ম কমিশনের ডিফল্ট হার (%) — উদাহরণ: ১০%
+  defaultCommissionRate?: number;
 }
 
 export interface PurchaseEntry {
@@ -426,6 +428,64 @@ export interface AdminNoteItem {
   category: AdminNoteCategory;
   done: boolean;
   createdByUid: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+// ===== সেলার লেজার ও পেআউট সিস্টেম (আসল টাকা ওয়েবসাইটে থাকবে না, শুধু হিসাব থাকবে) =====
+
+export type SellerLedgerShipmentStatus =
+  | 'pending'
+  | 'ready-to-ship'
+  | 'in-transit'
+  | 'delivered'
+  | 'returned'
+  | 'cancelled';
+
+export type SellerLedgerPayoutStatus =
+  | 'awaiting-delivery'
+  | 'holding'
+  | 'disputed'
+  | 'ready-for-payout'
+  | 'paid';
+
+export type PayoutMethod = 'bKash' | 'Nagad' | 'Bank' | 'Rocket';
+
+export interface SellerLedgerEntry {
+  // ডুপ্লিকেট পেমেন্ট ঠেকাতে ID সবসময় `${orderDocId}__${sellerId}` ফরম্যাটে থাকে
+  id: string;
+  orderDocId: string;
+  orderId: string;
+  sellerId: string;
+  sellerName: string;
+  customerName: string;
+  customerPhone: string;
+  // মোট পণ্যের দাম, কমিশন (যেমন ১০%) এবং সেলারের নিট প্রাপ্য টাকা
+  grossAmount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  sellerNetAmount: number;
+  // Steadfast কুরিয়ার ও শিপমেন্ট তথ্য
+  shipmentStatus: SellerLedgerShipmentStatus;
+  courierName: string;
+  trackingCode: string;
+  consignmentId: string;
+  pickupAddress: string;
+  shippedAtMs?: number;
+  // ডেলিভারির পর ৭ দিনের রিটার্ন পিরিয়ড হিসাব
+  deliveredAtMs?: number;
+  holdUntilMs?: number;
+  // রিটার্ন বা অভিযোগ থাকলে অ্যাডমিন এই লক চালু করে পেমেন্ট আটকে রাখবেন
+  disputeLocked: boolean;
+  disputeReason?: string;
+  disputeLockedAtMs?: number;
+  // পেআউট অবস্থা ও বাইরের ব্যাংক/বিকাশ ট্রানজেকশন আইডি (TxnID)
+  payoutStatus: SellerLedgerPayoutStatus;
+  payoutTxnId?: string;
+  payoutMethod?: PayoutMethod;
+  payoutNote?: string;
+  paidAtMs?: number;
+  paidByUid?: string;
   createdAtMs?: number;
   updatedAtMs?: number;
 }

@@ -42,11 +42,15 @@ import type {
   OrderStatus,
   OrderTimelineEvent,
   OrderTrackingRecord,
+  PayoutMethod,
   Product,
   PurchaseEntry,
   QuizAdminItem,
   QuizPublic,
   SearchSynonymEntry,
+  SellerLedgerEntry,
+  SellerLedgerPayoutStatus,
+  SellerLedgerShipmentStatus,
   SellerProfile,
   SellerPromoCode,
   SellerStatus,
@@ -3411,6 +3415,8 @@ export const DEFAULT_OPS_ADMIN_CONFIG: OpsAdminConfig = {
   defaultCodPercent: 1,
   telegramEnabled: true,
   defaultCourierName: 'Steadfast',
+  // ডিফল্ট প্ল্যাটফর্ম কমিশন ১০%
+  defaultCommissionRate: 10,
   smsTemplates: {
     received: 'আসসালামু আলাইকুম {name}, আপনার অর্ডার #{orderId} গৃহীত হয়েছে। মোট বিল ৳{total}।',
     shipped: 'আপনার অর্ডার #{orderId} কুরিয়ারে পাঠানো হয়েছে। ট্র্যাকিং কোড: {tracking}।',
@@ -3494,6 +3500,10 @@ export function subscribeOpsAdminConfig(
             defaultCodPercent: typeof d.defaultCodPercent === 'number' ? d.defaultCodPercent : 1,
             telegramEnabled: d.telegramEnabled !== false,
             defaultCourierName: String(d.defaultCourierName || 'Steadfast'),
+            defaultCommissionRate:
+              typeof d.defaultCommissionRate === 'number'
+                ? Math.max(0, Math.min(50, d.defaultCommissionRate))
+                : 10,
             smsTemplates: {
               received: String(tpl.received || DEFAULT_OPS_ADMIN_CONFIG.smsTemplates.received),
               shipped: String(tpl.shipped || DEFAULT_OPS_ADMIN_CONFIG.smsTemplates.shipped),
@@ -3513,6 +3523,7 @@ export async function saveOpsAdminConfig(cfg: OpsAdminConfig): Promise<void> {
       defaultCourierCost: Math.max(0, Math.min(5000, Math.round(Number(cfg.defaultCourierCost) || 0))),
       defaultPackagingCost: Math.max(0, Math.min(5000, Math.round(Number(cfg.defaultPackagingCost) || 0))),
       defaultCodPercent: Math.max(0, Math.min(20, Number(cfg.defaultCodPercent) || 0)),
+      defaultCommissionRate: Math.max(0, Math.min(50, Number(cfg.defaultCommissionRate ?? 10) || 0)),
       telegramEnabled: Boolean(cfg.telegramEnabled),
       defaultCourierName: (cfg.defaultCourierName || 'Steadfast').trim().slice(0, 60),
       smsTemplates: {
@@ -3726,4 +3737,505 @@ export async function seedDefaultConnectionNotesAdmin(
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'adminNotes');
   }
+}
+
+// =========================================================
+// সেলার লেজার ও পেআউট সিস্টেম (আসল টাকা ওয়েবসাইটে জমা থাকে না)
+// ১. কমিশন (ডিফল্ট ১০%) কেটে সেলারের নিট প্রাপ্য টাকা হিসাব হয়
+// ২. ডেলিভারির পর ৭ দিনের রিটার্ন পিরিয়ড কাউন্টডাউন চলে
+// ৩. অভিযোগ থাকলে Dispute Lock দিয়ে পেমেন্ট আটকানো যায়
+// ৪. Paid করে দিলে স্থায়ীভাবে লক থাকে — দুবার টাকা দেওয়া অসম্ভব
+// =========================================================
+
+export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function makeSellerLedgerId(orderDocId: string, sellerId: string): string {
+  return `${sanitizeId(orderDocId)}__${sanitizeId(sellerId)}`;
+}
+
+// কমিশন (যেমন ১০%) কেটে সেলারের নিট প্রাপ্য টাকা বের করার ফাংশন
+export function calculateLedgerAmounts(
+  grossAmount: number,
+  commissionRate: number,
+): { grossAmount: number; commissionRate: number; commissionAmount: number; sellerNetAmount: number } {
+  const safeGross = Math.max(0, Math.round(Number(grossAmount) || 0));
+  const safeRate = Math.max(0, Math.min(50, Number(commissionRate) || 0));
+  const commissionAmount = Math.round((safeGross * safeRate) / 100);
+  const sellerNetAmount = Math.max(0, safeGross - commissionAmount);
+  return {
+    grossAmount: safeGross,
+    commissionRate: safeRate,
+    commissionAmount,
+    sellerNetAmount,
+  };
+}
+
+// বর্তমান সময় অনুযায়ী অর্ডারটি এখন ৭ দিনের হোল্ডে নাকি টাকা পাওয়ার যোগ্য তা নির্ধারণ করে
+export function computeEffectiveLedgerStatus(
+  entry: SellerLedgerEntry,
+  nowMs: number = Date.now(),
+): SellerLedgerPayoutStatus {
+  if (entry.payoutStatus === 'paid') return 'paid';
+  if (entry.disputeLocked || entry.payoutStatus === 'disputed') return 'disputed';
+  if (entry.holdUntilMs && entry.holdUntilMs > 0) {
+    return nowMs >= entry.holdUntilMs ? 'ready-for-payout' : 'holding';
+  }
+  return entry.payoutStatus || 'awaiting-delivery';
+}
+
+function mapSellerLedgerDoc(docId: string, data: Record<string, unknown>): SellerLedgerEntry {
+  const createdTs = data.createdAt as { toMillis?: () => number } | undefined;
+  const updatedTs = data.updatedAt as { toMillis?: () => number } | undefined;
+  const rawShip = String(data.shipmentStatus || 'pending');
+  const shipmentStatus: SellerLedgerShipmentStatus =
+    rawShip === 'pending' ||
+    rawShip === 'ready-to-ship' ||
+    rawShip === 'in-transit' ||
+    rawShip === 'delivered' ||
+    rawShip === 'returned' ||
+    rawShip === 'cancelled'
+      ? rawShip
+      : 'pending';
+  const rawPayout = String(data.payoutStatus || 'awaiting-delivery');
+  const payoutStatus: SellerLedgerPayoutStatus =
+    rawPayout === 'awaiting-delivery' ||
+    rawPayout === 'holding' ||
+    rawPayout === 'disputed' ||
+    rawPayout === 'ready-for-payout' ||
+    rawPayout === 'paid'
+      ? rawPayout
+      : 'awaiting-delivery';
+  const rawMethod = String(data.payoutMethod || '');
+  const payoutMethod: PayoutMethod | undefined =
+    rawMethod === 'bKash' || rawMethod === 'Nagad' || rawMethod === 'Bank' || rawMethod === 'Rocket'
+      ? rawMethod
+      : undefined;
+
+  return {
+    id: String(data.id || docId),
+    orderDocId: String(data.orderDocId || ''),
+    orderId: String(data.orderId || ''),
+    sellerId: String(data.sellerId || ''),
+    sellerName: String(data.sellerName || ''),
+    customerName: String(data.customerName || ''),
+    customerPhone: String(data.customerPhone || ''),
+    grossAmount: Number(data.grossAmount) || 0,
+    commissionRate: Number(data.commissionRate) || 0,
+    commissionAmount: Number(data.commissionAmount) || 0,
+    sellerNetAmount: Number(data.sellerNetAmount) || 0,
+    shipmentStatus,
+    courierName: String(data.courierName || 'Steadfast'),
+    trackingCode: String(data.trackingCode || ''),
+    consignmentId: String(data.consignmentId || ''),
+    pickupAddress: String(data.pickupAddress || ''),
+    shippedAtMs: typeof data.shippedAtMs === 'number' ? data.shippedAtMs : undefined,
+    deliveredAtMs: typeof data.deliveredAtMs === 'number' ? data.deliveredAtMs : undefined,
+    holdUntilMs: typeof data.holdUntilMs === 'number' ? data.holdUntilMs : undefined,
+    disputeLocked: Boolean(data.disputeLocked),
+    disputeReason: typeof data.disputeReason === 'string' ? data.disputeReason : undefined,
+    disputeLockedAtMs: typeof data.disputeLockedAtMs === 'number' ? data.disputeLockedAtMs : undefined,
+    payoutStatus,
+    payoutTxnId: typeof data.payoutTxnId === 'string' ? data.payoutTxnId : undefined,
+    payoutMethod,
+    payoutNote: typeof data.payoutNote === 'string' ? data.payoutNote : undefined,
+    paidAtMs: typeof data.paidAtMs === 'number' ? data.paidAtMs : undefined,
+    paidByUid: typeof data.paidByUid === 'string' ? data.paidByUid : undefined,
+    createdAtMs: createdTs?.toMillis ? createdTs.toMillis() : 0,
+    updatedAtMs: updatedTs?.toMillis ? updatedTs.toMillis() : 0,
+  };
+}
+
+// অ্যাডমিন প্যানেলের জন্য সব সেলারের লেজার রিয়েল-টাইমে লোড করা
+export function subscribeSellerLedgersAdmin(
+  onData: (entries: SellerLedgerEntry[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const path = 'sellerLedgers';
+  const q = query(collection(db, path), limit(500));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snap.docs
+            .map((d) => mapSellerLedgerDoc(d.id, d.data() as Record<string, unknown>))
+            .sort((a, b) => (b.updatedAtMs || b.shippedAtMs || 0) - (a.updatedAtMs || a.shippedAtMs || 0));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+// সেলারের নিজের প্যানেলের জন্য শুধু তার নিজস্ব লেজার রেকর্ড লোড করা
+export function subscribeMySellerLedgers(
+  sellerUid: string,
+  onData: (entries: SellerLedgerEntry[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const safeUid = sanitizeId(sellerUid);
+  const path = 'sellerLedgers';
+  const q = query(collection(db, path), where('sellerId', '==', safeUid), limit(300));
+  return subscribeWithRetry(
+    OperationType.LIST,
+    path,
+    (resetRetry, onStreamError, isDisposed) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          if (isDisposed()) return;
+          resetRetry();
+          const list = snap.docs
+            .map((d) => mapSellerLedgerDoc(d.id, d.data() as Record<string, unknown>))
+            .sort((a, b) => (b.updatedAtMs || b.shippedAtMs || 0) - (a.updatedAtMs || a.shippedAtMs || 0));
+          onData(list);
+        },
+        onStreamError,
+      ),
+    onError,
+  );
+}
+
+// সেলার "Ready to Ship" বাটনে ক্লিক করলে লেজার তৈরি বা শিপমেন্ট তথ্য আপডেট করা
+export async function upsertSellerLedgerOnReadyToShip(input: {
+  orderDocId: string;
+  orderId: string;
+  sellerId: string;
+  sellerName: string;
+  customerName: string;
+  customerPhone: string;
+  grossAmount: number;
+  commissionRate: number;
+  courierName: string;
+  trackingCode: string;
+  consignmentId: string;
+  pickupAddress: string;
+}): Promise<string> {
+  const ledgerId = makeSellerLedgerId(input.orderDocId, input.sellerId);
+  const ref = doc(db, 'sellerLedgers', ledgerId);
+  const amounts = calculateLedgerAmounts(input.grossAmount, input.commissionRate);
+  const nowMs = Date.now();
+
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const existing = snap.data() as Record<string, unknown>;
+      // আগে থেকে Paid বা Dispute Lock থাকলে আর পরিবর্তন করা যাবে না
+      if (existing.payoutStatus === 'paid' || existing.disputeLocked === true) {
+        return ledgerId;
+      }
+      await updateDoc(ref, {
+        shipmentStatus: 'ready-to-ship',
+        courierName: (input.courierName || 'Steadfast').slice(0, 60),
+        trackingCode: (input.trackingCode || '').slice(0, 100),
+        consignmentId: (input.consignmentId || '').slice(0, 100),
+        pickupAddress: (input.pickupAddress || '').slice(0, 300),
+        shippedAtMs: nowMs,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        id: ledgerId,
+        orderDocId: sanitizeId(input.orderDocId),
+        orderId: input.orderId.trim().slice(0, 64),
+        sellerId: sanitizeId(input.sellerId),
+        sellerName: input.sellerName.trim().slice(0, 140),
+        customerName: input.customerName.trim().slice(0, 140),
+        customerPhone: input.customerPhone.trim().slice(0, 32),
+        grossAmount: amounts.grossAmount,
+        commissionRate: amounts.commissionRate,
+        commissionAmount: amounts.commissionAmount,
+        sellerNetAmount: amounts.sellerNetAmount,
+        shipmentStatus: 'ready-to-ship',
+        courierName: (input.courierName || 'Steadfast').slice(0, 60),
+        trackingCode: (input.trackingCode || '').slice(0, 100),
+        consignmentId: (input.consignmentId || '').slice(0, 100),
+        pickupAddress: (input.pickupAddress || '').slice(0, 300),
+        shippedAtMs: nowMs,
+        disputeLocked: false,
+        payoutStatus: 'awaiting-delivery',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return ledgerId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `sellerLedgers/${ledgerId}`);
+  }
+}
+
+// অ্যাডমিন কোনো অর্ডারের জন্য ম্যানুয়ালি লেজার তৈরি করতে চাইলে
+export async function createLedgerFromOrderAdmin(input: {
+  order: StoredOrder;
+  sellerId: string;
+  sellerName: string;
+  commissionRate: number;
+}): Promise<string> {
+  const { order, sellerId, sellerName, commissionRate } = input;
+  const ledgerId = makeSellerLedgerId(order.docId, sellerId);
+  const gross = order.items
+    .filter((i) => i.sellerId === sellerId)
+    .reduce((sum, i) => sum + (Number(i.lineTotal) || 0), 0);
+  const amounts = calculateLedgerAmounts(gross, commissionRate);
+
+  try {
+    const ref = doc(db, 'sellerLedgers', ledgerId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) return ledgerId;
+    await setDoc(ref, {
+      id: ledgerId,
+      orderDocId: sanitizeId(order.docId),
+      orderId: order.orderId.trim().slice(0, 64),
+      sellerId: sanitizeId(sellerId),
+      sellerName: sellerName.trim().slice(0, 140),
+      customerName: (order.customerName || '').trim().slice(0, 140),
+      customerPhone: (order.phone || '').trim().slice(0, 32),
+      grossAmount: amounts.grossAmount,
+      commissionRate: amounts.commissionRate,
+      commissionAmount: amounts.commissionAmount,
+      sellerNetAmount: amounts.sellerNetAmount,
+      shipmentStatus: order.status === 'সম্পন্ন' ? 'delivered' : 'pending',
+      courierName: (order.courierName || 'Steadfast').slice(0, 60),
+      trackingCode: (order.trackingCode || '').slice(0, 100),
+      consignmentId: '',
+      pickupAddress: '',
+      disputeLocked: false,
+      payoutStatus: 'awaiting-delivery',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return ledgerId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `sellerLedgers/${ledgerId}`);
+  }
+}
+
+// Steadfast ডেলিভারি সিগন্যাল (Webhook) এলে ৭ দিনের রিটার্ন পিরিয়ড কাউন্টডাউন শুরু করা
+export async function recordLedgerDeliveryAndStartHold(
+  ledgerId: string,
+  deliveredAtMs: number = Date.now(),
+  shipmentStatus: SellerLedgerShipmentStatus = 'delivered',
+): Promise<void> {
+  const ref = doc(db, 'sellerLedgers', ledgerId);
+  const holdUntilMs = deliveredAtMs + SEVEN_DAYS_MS;
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const data = snap.data() as Record<string, unknown>;
+    // আগে থেকে Paid হয়ে থাকলে কোনো পরিবর্তন হবে না
+    if (data.payoutStatus === 'paid') return;
+
+    if (shipmentStatus === 'returned' || shipmentStatus === 'cancelled') {
+      await updateDoc(ref, {
+        shipmentStatus,
+        disputeLocked: true,
+        disputeReason:
+          shipmentStatus === 'returned'
+            ? 'কুরিয়ার থেকে পার্সেল রিটার্ন হিসেবে মার্ক হয়েছে।'
+            : 'কুরিয়ার থেকে অর্ডার বাতিল হিসেবে মার্ক হয়েছে।',
+        disputeLockedAtMs: Date.now(),
+        payoutStatus: 'disputed',
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const isLocked = Boolean(data.disputeLocked);
+    await updateDoc(ref, {
+      shipmentStatus: 'delivered',
+      deliveredAtMs,
+      holdUntilMs,
+      payoutStatus: isLocked ? 'disputed' : 'holding',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `sellerLedgers/${ledgerId}`);
+  }
+}
+
+// ৭ দিনের মধ্যে রিটার্ন/অভিযোগ হলে অ্যাডমিন এই ফাংশন দিয়ে অর্ডার লক/আনলক করবেন
+export async function toggleLedgerDisputeLock(
+  ledgerId: string,
+  lock: boolean,
+  reason: string,
+): Promise<void> {
+  const ref = doc(db, 'sellerLedgers', ledgerId);
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('লেজার রেকর্ড পাওয়া যায়নি।');
+    const data = snap.data() as Record<string, unknown>;
+    if (data.payoutStatus === 'paid') {
+      throw new Error('এই অর্ডারের টাকা ইতোমধ্যে পরিশোধ করা হয়েছে, লক করা যাবে না।');
+    }
+
+    if (lock) {
+      await updateDoc(ref, {
+        disputeLocked: true,
+        disputeReason: reason.trim().slice(0, 500) || 'কাস্টমারের রিটার্ন বা অভিযোগ পর্যালোচনাধীন।',
+        disputeLockedAtMs: Date.now(),
+        payoutStatus: 'disputed',
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const holdUntilMs = typeof data.holdUntilMs === 'number' ? data.holdUntilMs : 0;
+      const nextStatus: SellerLedgerPayoutStatus =
+        holdUntilMs > 0
+          ? Date.now() >= holdUntilMs
+            ? 'ready-for-payout'
+            : 'holding'
+          : 'awaiting-delivery';
+      await updateDoc(ref, {
+        disputeLocked: false,
+        disputeReason: '',
+        payoutStatus: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `sellerLedgers/${ledgerId}`);
+  }
+}
+
+// ৭ দিন শেষ হলে বাইরে ব্যাংক/বিকাশে টাকা পাঠিয়ে TxnID বসিয়ে স্থায়ীভাবে Paid করা
+export async function markSellerLedgerPaid(input: {
+  ledgerId: string;
+  txnId: string;
+  method: PayoutMethod;
+  note?: string;
+  adminUid: string;
+}): Promise<void> {
+  const cleanTxn = input.txnId.trim().slice(0, 120);
+  if (cleanTxn.length < 4) {
+    throw new Error('সঠিক ট্রানজেকশন আইডি (TxnID) লিখুন (কমপক্ষে ৪ অক্ষর)।');
+  }
+
+  const ref = doc(db, 'sellerLedgers', input.ledgerId);
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('লেজার রেকর্ড পাওয়া যায়নি।');
+    const data = snap.data() as Record<string, unknown>;
+    // ডাবল পেমেন্ট রোধ: UI এবং Firestore Rule — দুই জায়গাতেই এই নিরাপত্তা আছে
+    if (data.payoutStatus === 'paid') {
+      throw new Error('এই অর্ডারের টাকা ইতোমধ্যে পরিশোধ করা হয়েছে (ডাবল পেমেন্ট ব্লক করা হয়েছে)।');
+    }
+    if (data.disputeLocked === true) {
+      throw new Error('অর্ডারটি অভিযোগের কারণে লক আছে! আগে লক খুলুন।');
+    }
+
+    await updateDoc(ref, {
+      payoutStatus: 'paid',
+      payoutTxnId: cleanTxn,
+      payoutMethod: input.method,
+      payoutNote: (input.note || '').trim().slice(0, 300),
+      paidAtMs: Date.now(),
+      paidByUid: sanitizeId(input.adminUid),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `sellerLedgers/${input.ledgerId}`);
+  }
+}
+
+// সব সেলার লেজার হিসাব এক ক্লিকে CSV ফাইল হিসেবে ডাউনলোড (বাংলা লেখার জন্য UTF-8 BOM সহ)
+export function exportSellerLedgersCsv(
+  entries: SellerLedgerEntry[],
+  lang: 'bn' | 'en' = 'bn',
+): void {
+  const escapeCell = (val: string | number | undefined): string => {
+    const s = String(val ?? '');
+    if (s.includes('"') || s.includes(',') || s.includes('\n')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+
+  const headers =
+    lang === 'bn'
+      ? [
+          'অর্ডার আইডি',
+          'সেলার নাম',
+          'ক্রেতার নাম',
+          'ক্রেতার ফোন',
+          'মোট দাম (টাকা)',
+          'কমিশন হার (%)',
+          'কমিশন (টাকা)',
+          'সেলার নিট প্রাপ্য (টাকা)',
+          'শিপমেন্ট অবস্থা',
+          'ট্র্যাকিং কোড',
+          'ডেলিভারি তারিখ',
+          '৭ দিন পূর্ণ হওয়ার তারিখ',
+          'ডিসপিউট লক',
+          'লকের কারণ',
+          'পেআউট অবস্থা',
+          'পেমেন্ট মাধ্যম',
+          'TxnID',
+          'পরিশোধের তারিখ',
+        ]
+      : [
+          'Order ID',
+          'Seller Name',
+          'Customer Name',
+          'Customer Phone',
+          'Gross Amount (BDT)',
+          'Commission Rate (%)',
+          'Commission Amount (BDT)',
+          'Seller Net Payable (BDT)',
+          'Shipment Status',
+          'Tracking Code',
+          'Delivered At',
+          '7-Day Hold Ends',
+          'Dispute Locked',
+          'Dispute Reason',
+          'Payout Status',
+          'Payout Method',
+          'TxnID',
+          'Paid At',
+        ];
+
+  const fmtDate = (ms?: number) => (ms ? new Date(ms).toLocaleString('en-GB') : '');
+
+  const rows = entries.map((e) => {
+    const effStatus = computeEffectiveLedgerStatus(e);
+    return [
+      e.orderId,
+      e.sellerName,
+      e.customerName,
+      e.customerPhone,
+      e.grossAmount,
+      e.commissionRate,
+      e.commissionAmount,
+      e.sellerNetAmount,
+      e.shipmentStatus,
+      e.trackingCode,
+      fmtDate(e.deliveredAtMs),
+      fmtDate(e.holdUntilMs),
+      e.disputeLocked ? (lang === 'bn' ? 'হ্যাঁ (লক)' : 'YES') : lang === 'bn' ? 'না' : 'NO',
+      e.disputeReason || '',
+      effStatus,
+      e.payoutMethod || '',
+      e.payoutTxnId || '',
+      fmtDate(e.paidAtMs),
+    ]
+      .map(escapeCell)
+      .join(',');
+  });
+
+  // \uFEFF (UTF-8 BOM) যোগ করা হয় যাতে Microsoft Excel-এ বাংলা লেখা না ভাঙে
+  const csvContent = '\uFEFF' + [headers.map(escapeCell).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `mallika-seller-ledger-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

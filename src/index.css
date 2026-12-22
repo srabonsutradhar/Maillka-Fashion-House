@@ -33,6 +33,7 @@
 
   button, a, input, select, textarea {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   /* Prevent iOS Safari auto-zoom when tapping form fields */

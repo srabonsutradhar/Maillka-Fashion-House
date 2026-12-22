@@ -1638,6 +1638,307 @@ ${JSON.stringify(catalogSummary, null, 2)}
     }
   });
 
+  // =========================================================
+  // সেলার Ready to Ship + Steadfast কুরিয়ার API + Webhook সিঙ্ক
+  // Render বা AI Studio-তে শুধু Environment Variable বসালেই লাইভ কাজ করবে
+  // =========================================================
+  const WEBHOOK_QUEUE_FILE = path.resolve(UPLOADS_DIR, '.steadfast-webhook-events.json');
+  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+  interface SteadfastWebhookEvent {
+    id: string;
+    invoice: string;
+    consignmentId: string;
+    trackingCode: string;
+    status: 'delivered' | 'returned' | 'cancelled';
+    rawStatus: string;
+    deliveredAtMs: number;
+    holdUntilMs: number;
+    receivedAtMs: number;
+    acked: boolean;
+  }
+
+  function loadWebhookEvents(): SteadfastWebhookEvent[] {
+    try {
+      if (!WEBHOOK_QUEUE_FILE.startsWith(UPLOADS_DIR + path.sep)) return [];
+      if (!fs.existsSync(WEBHOOK_QUEUE_FILE)) return [];
+      const raw = fs.readFileSync(WEBHOOK_QUEUE_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as SteadfastWebhookEvent[]).slice(-200) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveWebhookEvents(events: SteadfastWebhookEvent[]): void {
+    try {
+      if (!WEBHOOK_QUEUE_FILE.startsWith(UPLOADS_DIR + path.sep)) return;
+      const tmp = `${WEBHOOK_QUEUE_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(events.slice(-200), null, 2), 'utf8');
+      fs.renameSync(tmp, WEBHOOK_QUEUE_FILE);
+    } catch {
+      // লোকাল ডিস্ক রাইট ব্যর্থ হলেও সার্ভার ক্র্যাশ করবে না
+    }
+  }
+
+  // সেলার/অ্যাডমিনের Ready-to-Ship রিকোয়েস্টের রেট লিমিট
+  const sellerShipRateLimiter = createRateLimiter(30, 60_000);
+  const webhookRateLimiter = createRateLimiter(120, 60_000);
+
+  // ১. সেলার তার প্যানেল থেকে "Ready to Ship" বাটনে ক্লিক করলে এই API কল হয়
+  app.post('/api/seller/ready-to-ship', sellerShipRateLimiter, async (req, res) => {
+    const authCheck = await verifyAdminOrSellerIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ ok: false, error: authCheck.error });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      orderId?: unknown;
+      recipientName?: unknown;
+      recipientPhone?: unknown;
+      recipientAddress?: unknown;
+      pickupAddress?: unknown;
+      sellerName?: unknown;
+      codAmount?: unknown;
+      note?: unknown;
+    };
+
+    const rawInvoice = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+    const invoice = rawInvoice.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+    const recipientName = typeof body.recipientName === 'string' ? body.recipientName.trim().slice(0, 100) : '';
+    const recipientPhone = normalizePhoneDigits(typeof body.recipientPhone === 'string' ? body.recipientPhone : '');
+    const recipientAddress = typeof body.recipientAddress === 'string' ? body.recipientAddress.trim().slice(0, 250) : '';
+    const pickupAddress = typeof body.pickupAddress === 'string' ? body.pickupAddress.trim().slice(0, 200) : '';
+    const sellerName = typeof body.sellerName === 'string' ? body.sellerName.trim().slice(0, 80) : '';
+    const codAmount = Math.max(0, Math.round(Number(body.codAmount) || 0));
+    const userNote = typeof body.note === 'string' ? body.note.trim().slice(0, 140) : '';
+
+    if (!invoice || !recipientName || recipientPhone.length < 10 || recipientAddress.length < 5) {
+      res.status(400).json({
+        ok: false,
+        error: 'অর্ডার আইডি, ক্রেতার নাম, সঠিক ফোন ও ডেলিভারি ঠিকানা আবশ্যক।',
+      });
+      return;
+    }
+
+    // পিকআপ ঠিকানা নোটের ভেতর যোগ করা হয় যাতে Steadfast রাইডার সেলারের ঠিকানা থেকে পার্সেল নিতে পারে
+    const combinedNote = [
+      sellerName ? `Seller: ${sellerName}` : '',
+      pickupAddress ? `Pickup: ${pickupAddress}` : '',
+      userNote,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, 240);
+
+    const apiKey = (process.env.STEADFAST_API_KEY || '').trim();
+    const secretKey = (process.env.STEADFAST_SECRET_KEY || '').trim();
+    const defaultCommissionPercent = Math.max(
+      0,
+      Math.min(50, Number(process.env.DEFAULT_COMMISSION_PERCENT ?? 10) || 10),
+    );
+
+    // যদি Render/সার্ভারে এখনো Steadfast API কী না বসানো থাকে, তবুও পেন্ডিং রেফারেন্স দিয়ে নিরাপদে লেজার তৈরি হবে
+    if (!apiKey || !secretKey) {
+      res.json({
+        ok: true,
+        configured: false,
+        mode: 'pending-manual',
+        courierName: 'Steadfast',
+        consignmentId: '',
+        trackingCode: `PENDING-${invoice}`,
+        defaultCommissionPercent,
+        message:
+          'সার্ভারে Steadfast API কী এখনো সেট করা হয়নি। অর্ডারটি Ready to Ship হিসেবে লেজারে সেভ হয়েছে।',
+      });
+      return;
+    }
+
+    try {
+      const uniqueInvoice = `${invoice}-${authCheck.uid.slice(0, 6)}`.slice(0, 48);
+      const resp = await fetch('https://portal.packzy.com/api/v1/create_order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Api-Key': apiKey,
+          'Secret-Key': secretKey,
+        },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          invoice: uniqueInvoice,
+          recipient_name: recipientName,
+          recipient_phone: recipientPhone,
+          recipient_address: recipientAddress,
+          cod_amount: codAmount,
+          note: combinedNote,
+        }),
+      });
+      const json = (await resp.json()) as {
+        status?: number;
+        message?: string;
+        consignment?: { consignment_id?: number | string; tracking_code?: string; status?: string };
+      };
+      if (!resp.ok || (json.status && json.status !== 200)) {
+        res.status(502).json({
+          ok: false,
+          configured: true,
+          error: json.message || 'Steadfast কুরিয়ার বুকিং ব্যর্থ হয়েছে।',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        configured: true,
+        mode: 'steadfast-live',
+        courierName: 'Steadfast',
+        consignmentId: String(json.consignment?.consignment_id || ''),
+        trackingCode: String(
+          json.consignment?.tracking_code || json.consignment?.consignment_id || `SF-${invoice}`,
+        ),
+        defaultCommissionPercent,
+        message: 'Steadfast কুরিয়ারে পার্সেল বুকিং সফল হয়েছে! রাইডার সেলারের ঠিকানা থেকে পণ্য সংগ্রহ করবেন।',
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        error: 'Steadfast সার্ভারের সাথে সংযোগ করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+      });
+    }
+  });
+
+  // ২. Steadfast ডেলিভারি সিগন্যাল (Webhook): প্রোডাক্ট ডেলিভারি হলেই ৭ দিনের কাউন্টডাউন শুরু
+  app.post('/api/webhooks/steadfast', webhookRateLimiter, (req, res) => {
+    const configuredToken = (process.env.STEADFAST_WEBHOOK_TOKEN || '').trim();
+    if (!configuredToken) {
+      // টোকেন সেট না থাকলে নিরাপত্তার জন্য ওয়েবহুক বন্ধ রাখা হয় (fail-closed)
+      res.status(503).json({ ok: false, error: 'Webhook token is not configured on server.' });
+      return;
+    }
+
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+    const altHeader = typeof req.headers['x-webhook-token'] === 'string' ? req.headers['x-webhook-token'].trim() : '';
+    const providedToken = bearerToken || altHeader;
+
+    const expectedHash = crypto.createHash('sha256').update(configuredToken).digest();
+    const providedHash = crypto.createHash('sha256').update(providedToken).digest();
+    if (!providedToken || !crypto.timingSafeEqual(expectedHash, providedHash)) {
+      res.status(401).json({ ok: false, error: 'Unauthorized webhook request.' });
+      return;
+    }
+
+    const payload = (req.body || {}) as {
+      invoice?: unknown;
+      consignment_id?: unknown;
+      consignmentId?: unknown;
+      tracking_code?: unknown;
+      trackingCode?: unknown;
+      status?: unknown;
+    };
+
+    const rawInvoice = String(payload.invoice || '').trim().slice(0, 64);
+    const rawConsignment = String(payload.consignment_id ?? payload.consignmentId ?? '').trim().slice(0, 64);
+    const rawTracking = String(payload.tracking_code ?? payload.trackingCode ?? '').trim().slice(0, 80);
+    const rawStatus = String(payload.status || '').trim().toLowerCase().slice(0, 40);
+
+    if (!rawInvoice && !rawConsignment && !rawTracking) {
+      res.status(400).json({ ok: false, error: 'Missing invoice or tracking reference.' });
+      return;
+    }
+
+    let normalizedStatus: 'delivered' | 'returned' | 'cancelled' | null = null;
+    if (
+      rawStatus === 'delivered' ||
+      rawStatus === 'delivered_approval_pending' ||
+      rawStatus === 'partial_delivered' ||
+      rawStatus === 'partial_delivered_approval_pending'
+    ) {
+      normalizedStatus = 'delivered';
+    } else if (rawStatus === 'cancelled' || rawStatus === 'cancelled_approval_pending') {
+      normalizedStatus = 'cancelled';
+    } else if (rawStatus === 'returned' || rawStatus === 'return' || rawStatus === 'hold') {
+      normalizedStatus = 'returned';
+    }
+
+    if (!normalizedStatus) {
+      // অন্যান্য অন্তর্বর্তী স্ট্যাটাস (যেমন in_review, pending) শুধু গ্রহণ করে ২০0 ফেরত দিই
+      res.json({ ok: true, ignored: true, rawStatus });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const events = loadWebhookEvents();
+    const event: SteadfastWebhookEvent = {
+      id: `wh-${nowMs.toString(36)}-${crypto.randomBytes(4).toString('hex')}`,
+      invoice: rawInvoice,
+      consignmentId: rawConsignment,
+      trackingCode: rawTracking,
+      status: normalizedStatus,
+      rawStatus,
+      deliveredAtMs: nowMs,
+      holdUntilMs: nowMs + SEVEN_DAYS_MS,
+      receivedAtMs: nowMs,
+      acked: false,
+    };
+    events.push(event);
+    saveWebhookEvents(events);
+
+    res.json({
+      ok: true,
+      eventId: event.id,
+      status: normalizedStatus,
+      holdUntilMs: normalizedStatus === 'delivered' ? event.holdUntilMs : null,
+    });
+  });
+
+  // ৩. অ্যাডমিন প্যানেল থেকে পেন্ডিং Steadfast ডেলিভারি সিগন্যাল সিঙ্ক করার API
+  app.get('/api/admin/webhook-events', adminCheckRateLimiter, async (req, res) => {
+    const authCheck = await verifyAdminIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ ok: false, error: authCheck.error });
+      return;
+    }
+    const events = loadWebhookEvents();
+    res.json({
+      ok: true,
+      webhookConfigured: Boolean((process.env.STEADFAST_WEBHOOK_TOKEN || '').trim()),
+      steadfastConfigured: Boolean(
+        (process.env.STEADFAST_API_KEY || '').trim() &&
+          (process.env.STEADFAST_SECRET_KEY || '').trim(),
+      ),
+      pendingEvents: events.filter((e) => !e.acked),
+      recentCount: events.length,
+    });
+  });
+
+  app.post('/api/admin/webhook-events/ack', adminCheckRateLimiter, async (req, res) => {
+    const authCheck = await verifyAdminIdToken(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(403).json({ ok: false, error: authCheck.error });
+      return;
+    }
+    const body = (req.body || {}) as { eventIds?: unknown };
+    const ids = Array.isArray(body.eventIds)
+      ? new Set(body.eventIds.filter((x): x is string => typeof x === 'string'))
+      : new Set<string>();
+    if (ids.size === 0) {
+      res.json({ ok: true, updated: 0 });
+      return;
+    }
+    const events = loadWebhookEvents();
+    let updated = 0;
+    for (const ev of events) {
+      if (ids.has(ev.id) && !ev.acked) {
+        ev.acked = true;
+        updated += 1;
+      }
+    }
+    saveWebhookEvents(events);
+    res.json({ ok: true, updated });
+  });
+
   // Return clean 404 JSON for unknown /api/* endpoints in both dev and production
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

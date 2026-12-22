@@ -104,6 +104,7 @@ import {
   subscribePublishedReviews,
   subscribePurchaseEntriesAdmin,
   subscribeSearchSynonyms,
+  subscribeSellerLedgersAdmin,
   subscribeUserCoinsWallet,
   subscribeUserCoupons,
   subscribeUserOrders,
@@ -131,6 +132,7 @@ import type {
   QuizAdminItem,
   QuizPublic,
   SearchSynonymEntry,
+  SellerLedgerEntry,
   SellerProfile,
   SellerPromoCode,
   StaffRole,
@@ -283,6 +285,7 @@ export default function App() {
   const [opsPublic, setOpsPublic] = useState<OpsPublicConfig>(DEFAULT_OPS_PUBLIC_CONFIG);
   const [opsAdmin, setOpsAdmin] = useState<OpsAdminConfig>(DEFAULT_OPS_ADMIN_CONFIG);
   const [adminNotes, setAdminNotes] = useState<AdminNoteItem[]>([]);
+  const [sellerLedgers, setSellerLedgers] = useState<SellerLedgerEntry[]>([]);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -689,6 +692,15 @@ export default function App() {
           setAdminNotes([]);
         };
 
+    const unsubSellerLedgers = isFullAdminUser
+      ? subscribeSellerLedgersAdmin(
+          (list) => setSellerLedgers(list),
+          (err) => console.warn('Seller ledgers subscription issue:', err.message),
+        )
+      : () => {
+          setSellerLedgers([]);
+        };
+
     return () => {
       unsubAllProducts();
       unsubDraftDesign();
@@ -706,6 +718,7 @@ export default function App() {
       unsubAdminAds();
       unsubOpsAdmin();
       unsubAdminNotes();
+      unsubSellerLedgers();
     };
   }, [authReady, userUid, userEmailVerified, isAdmin, staffRole]);
 
@@ -2165,6 +2178,7 @@ export default function App() {
               storeName={localizedDesign.storeName}
               campaigns={publicCampaigns}
               quizzes={liveQuizzes}
+              commissionRate={opsAdmin.defaultCommissionRate ?? 10}
               onSelectSeller={(sid) => {
                 setSelectedSellerId(sid);
                 setIsSellerCenterOpen(false);
@@ -2204,6 +2218,7 @@ export default function App() {
               opsPublic={opsPublic}
               opsAdmin={opsAdmin}
               adminNotes={adminNotes}
+              sellerLedgers={sellerLedgers}
               onPreviewDesign={setPreviewDesign}
               onBackToProfile={() => {
                 setIsAdminOpen(false);

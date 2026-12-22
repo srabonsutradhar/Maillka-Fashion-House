@@ -716,11 +716,13 @@ service cloud.firestore {
     function isValidOpsAdminConfig(data) {
       return data.keys().hasOnly([
           'defaultCourierCost', 'defaultPackagingCost', 'defaultCodPercent',
-          'telegramEnabled', 'smsTemplates', 'defaultCourierName', 'updatedAt'
+          'telegramEnabled', 'smsTemplates', 'defaultCourierName',
+          'defaultCommissionRate', 'updatedAt'
         ])
         && (!('defaultCourierCost' in data) || (data.defaultCourierCost is number && data.defaultCourierCost >= 0 && data.defaultCourierCost <= 5000))
         && (!('defaultPackagingCost' in data) || (data.defaultPackagingCost is number && data.defaultPackagingCost >= 0 && data.defaultPackagingCost <= 5000))
         && (!('defaultCodPercent' in data) || (data.defaultCodPercent is number && data.defaultCodPercent >= 0 && data.defaultCodPercent <= 20))
+        && (!('defaultCommissionRate' in data) || (data.defaultCommissionRate is number && data.defaultCommissionRate >= 0 && data.defaultCommissionRate <= 50))
         && (!('telegramEnabled' in data) || data.telegramEnabled is bool)
         && (!('smsTemplates' in data) || data.smsTemplates is map)
         && (!('defaultCourierName' in data) || (data.defaultCourierName is string && data.defaultCourierName.size() <= 60))
@@ -742,6 +744,65 @@ service cloud.firestore {
         && data.category in ['connection', 'todo', 'general']
         && data.done is bool
         && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // ডুপ্লিকেট পেমেন্ট ঠেকাতে সেলার লেজার ID অবশ্যই `${orderDocId}__${sellerId}` হবে
+    function isValidLedgerId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 200
+        && id.matches('^[a-zA-Z0-9_\\-]+__[a-zA-Z0-9_\\-]+$');
+    }
+
+    // সেলার লেজার ডেটার কঠোর ভ্যালিডেশন (কমিশন ও নিট টাকার হিসাবসহ)
+    function isValidSellerLedger(data, ledgerId) {
+      return data.keys().hasAll([
+          'id', 'orderDocId', 'orderId', 'sellerId', 'sellerName',
+          'grossAmount', 'commissionRate', 'commissionAmount', 'sellerNetAmount',
+          'shipmentStatus', 'disputeLocked', 'payoutStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'orderDocId', 'orderId', 'sellerId', 'sellerName',
+          'customerName', 'customerPhone',
+          'grossAmount', 'commissionRate', 'commissionAmount', 'sellerNetAmount',
+          'shipmentStatus', 'courierName', 'trackingCode', 'consignmentId', 'pickupAddress',
+          'shippedAtMs', 'deliveredAtMs', 'holdUntilMs',
+          'disputeLocked', 'disputeReason', 'disputeLockedAtMs',
+          'payoutStatus', 'payoutTxnId', 'payoutMethod', 'payoutNote', 'paidAtMs', 'paidByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidLedgerId(data.id) && data.id == ledgerId
+        && isValidId(data.orderDocId)
+        && data.orderId is string && data.orderId.size() >= 2 && data.orderId.size() <= 64
+        && isValidId(data.sellerId)
+        && data.id == data.orderDocId + '__' + data.sellerId
+        && data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 140
+        && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 140))
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 32))
+        && data.grossAmount is number && data.grossAmount >= 0 && data.grossAmount <= 10000000
+        && data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50
+        && data.commissionAmount is number && data.commissionAmount >= 0 && data.commissionAmount <= data.grossAmount + 1
+        && data.sellerNetAmount is number && data.sellerNetAmount >= 0 && data.sellerNetAmount <= data.grossAmount + 1
+        && (data.commissionAmount + data.sellerNetAmount) >= data.grossAmount - 2
+        && (data.commissionAmount + data.sellerNetAmount) <= data.grossAmount + 2
+        && data.shipmentStatus in ['pending', 'ready-to-ship', 'in-transit', 'delivered', 'returned', 'cancelled']
+        && (!('courierName' in data) || (data.courierName is string && data.courierName.size() <= 60))
+        && (!('trackingCode' in data) || (data.trackingCode is string && data.trackingCode.size() <= 100))
+        && (!('consignmentId' in data) || (data.consignmentId is string && data.consignmentId.size() <= 100))
+        && (!('pickupAddress' in data) || (data.pickupAddress is string && data.pickupAddress.size() <= 300))
+        && (!('shippedAtMs' in data) || (data.shippedAtMs is number && data.shippedAtMs >= 0))
+        && (!('deliveredAtMs' in data) || (data.deliveredAtMs is number && data.deliveredAtMs >= 0))
+        && (!('holdUntilMs' in data) || (data.holdUntilMs is number && data.holdUntilMs >= 0))
+        && data.disputeLocked is bool
+        && (!('disputeReason' in data) || (data.disputeReason is string && data.disputeReason.size() <= 500))
+        && (!('disputeLockedAtMs' in data) || (data.disputeLockedAtMs is number && data.disputeLockedAtMs >= 0))
+        && data.payoutStatus in ['awaiting-delivery', 'holding', 'disputed', 'ready-for-payout', 'paid']
+        && (!('payoutTxnId' in data) || (data.payoutTxnId is string && data.payoutTxnId.size() <= 120))
+        && (!('payoutMethod' in data) || data.payoutMethod in ['bKash', 'Nagad', 'Bank', 'Rocket'])
+        && (!('payoutNote' in data) || (data.payoutNote is string && data.payoutNote.size() <= 300))
+        && (!('paidAtMs' in data) || (data.paidAtMs is number && data.paidAtMs >= 0))
+        && (!('paidByUid' in data) || (data.paidByUid is string && data.paidByUid.size() <= 128))
         && data.createdAt is timestamp
         && data.updatedAt == request.time;
     }
@@ -1206,6 +1267,71 @@ service cloud.firestore {
           'title', 'content', 'category', 'done', 'updatedAt'
         ]);
       allow delete: if isValidId(noteId) && isFullAdmin();
+    }
+
+    // সেলার লেজার ও পেআউট: একবার 'paid' হয়ে গেলে স্থায়ীভাবে লক থাকবে (ডাবল পেমেন্ট অসম্ভব)
+    match /sellerLedgers/{ledgerId} {
+      allow get: if isValidLedgerId(ledgerId) && (
+        isAdmin()
+        || (isVerifiedUser() && existing().sellerId == request.auth.uid)
+      );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && resource.data.sellerId == request.auth.uid);
+      allow create: if isValidLedgerId(ledgerId)
+        && isValidSellerLedger(incoming(), ledgerId)
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (
+            isApprovedSeller()
+            && incoming().sellerId == request.auth.uid
+            && incoming().payoutStatus == 'awaiting-delivery'
+            && incoming().disputeLocked == false
+            && !('payoutTxnId' in incoming())
+            && !('paidAtMs' in incoming())
+          )
+        );
+      allow update: if isValidLedgerId(ledgerId)
+        && isValidSellerLedger(incoming(), ledgerId)
+        && existing().payoutStatus != 'paid'
+        && incoming().id == existing().id
+        && incoming().orderDocId == existing().orderDocId
+        && incoming().orderId == existing().orderId
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isFullAdmin()
+            && (
+              incoming().payoutStatus != 'paid'
+              || (
+                existing().disputeLocked == false
+                && incoming().disputeLocked == false
+                && ('payoutTxnId' in incoming()) && incoming().payoutTxnId.size() >= 4
+                && ('payoutMethod' in incoming())
+                && ('paidAtMs' in incoming())
+                && ('paidByUid' in incoming()) && incoming().paidByUid == request.auth.uid
+              )
+            )
+          )
+          || (
+            isApprovedSeller()
+            && existing().sellerId == request.auth.uid
+            && existing().disputeLocked == false
+            && incoming().disputeLocked == false
+            && incoming().payoutStatus == existing().payoutStatus
+            && incoming().grossAmount == existing().grossAmount
+            && incoming().commissionRate == existing().commissionRate
+            && incoming().commissionAmount == existing().commissionAmount
+            && incoming().sellerNetAmount == existing().sellerNetAmount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'shipmentStatus', 'courierName', 'trackingCode', 'consignmentId',
+              'pickupAddress', 'shippedAtMs', 'updatedAt'
+            ])
+          )
+        );
+      // আর্থিক অডিট নিরাপত্তার জন্য লেজার রেকর্ড মুছে ফেলা সম্পূর্ণ নিষিদ্ধ
+      allow delete: if false;
     }
   }
 }
