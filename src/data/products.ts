@@ -43,7 +43,7 @@ export const DEFAULT_DESIGN_SETTINGS: StoreDesignSettings = {
   seoDescription:
     'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, kids clothing & toys, electronics, beauty, bags, and bedsheets at Mallika Fashion House A to Z.',
   seoKeywords:
-    'Mallika Fashion House A to Z, Mallika Fashion House, মল্লিকা ফ্যাশন হাউস A to Z, online shopping Bangladesh, Daraz style marketplace, Dhakai Jamdani saree, three piece Bangladesh, kids wear, electronics, Panjabi',
+    'Mallika Fashion House A to Z, Mallika Fashion House, online shopping Bangladesh, Daraz style marketplace, Dhakai Jamdani saree, three piece Bangladesh, kids wear, electronics, Panjabi',
   googleSiteVerification: '',
   googleVerificationFile: '',
 };

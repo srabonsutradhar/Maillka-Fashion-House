@@ -59,15 +59,15 @@ export function AdminAccessTab({
   const validateNewEmailInput = (): string | null => {
     const clean = normalizeAdminEmail(newEmail);
     if (!clean) {
-      onError('অনুগ্রহ করে নতুন অ্যাডমিন জিমেইল ঠিকানা লিখুন।');
+      onError('Please enter a new admin Gmail address.');
       return null;
     }
     if (!isValidAdminEmailFormat(clean)) {
-      onError('সঠিক জিমেইল / ইমেইল ঠিকানা দিন (যেমন: buyer@gmail.com)।');
+      onError('Enter a valid Gmail / email address (e.g.: buyer@gmail.com)।');
       return null;
     }
     if (normalizedMain && clean === normalizedMain) {
-      onError('এই জিমেইলটি ইতোমধ্যেই মেইন ওনার হিসেবে স্থায়ী অ্যাক্সেসে আছে।');
+      onError('This Gmail already has permanent access as the main owner.');
       return null;
     }
     return clean;
@@ -79,7 +79,7 @@ export function AdminAccessTab({
     if (!clean) return;
 
     if (delegatedAdmins.some((a) => a.email === clean)) {
-      onError('এই জিমেইলটি ইতোমধ্যেই অ্যাডমিন তালিকায় যুক্ত করা আছে।');
+      onError('This Gmail is already added to the admin list.');
       return;
     }
 
@@ -98,11 +98,11 @@ export function AdminAccessTab({
       setNote('');
       setConfirmReplace(false);
       onSuccess(
-        `"${clean}" (${selectedRole}) হিসেবে যুক্ত হয়েছে!`,
+        `"${clean}" (${selectedRole}) has been added as!`,
       );
     } catch (err) {
       onError(
-        err instanceof Error ? err.message : 'নতুন অ্যাডমিন জিমেইল যোগ করা যায়নি।',
+        err instanceof Error ? err.message : 'New admin Gmail could not be added.',
       );
     } finally {
       setSubmittingMode(null);
@@ -131,13 +131,13 @@ export function AdminAccessTab({
       setNote('');
       setConfirmReplace(false);
       onSuccess(
-        `অ্যাডমিন জিমেইল পরিবর্তন করে "${clean}" সেট করা হয়েছে! মেইন ওনার অ্যাক্সেসও পূর্বের মতো বহাল আছে।`,
+        `Admin Gmail changed to "${clean}" has been set! Main owner access remains unchanged.`,
       );
     } catch (err) {
       onError(
         err instanceof Error
           ? err.message
-          : 'অ্যাডমিন জিমেইল পরিবর্তন করা যায়নি।',
+          : 'Admin Gmail could not be changed.',
       );
     } finally {
       setSubmittingMode(null);
@@ -155,10 +155,10 @@ export function AdminAccessTab({
     try {
       await removeAdminEmailFromFirestore(email);
       setConfirmRemoveEmail(null);
-      onSuccess(`"${email}" কে অ্যাডমিন তালিকা থেকে সরানো হয়েছে।`);
+      onSuccess(`"${email}" has been removed from the admin list.`);
     } catch (err) {
       onError(
-        err instanceof Error ? err.message : 'অ্যাডমিন জিমেইল সরানো যায়নি।',
+        err instanceof Error ? err.message : 'Admin Gmail could not be removed.',
       );
     } finally {
       setRemovingEmail(null);
@@ -172,19 +172,19 @@ export function AdminAccessTab({
         <div>
           <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#7A1C32]" />
-            <span>অ্যাডমিন জিমেইল ও মালিকানা অ্যাক্সেস</span>
+            <span>Admin Gmail and ownership access</span>
           </h3>
           <p className="text-sm text-[#57534E] mt-1 max-w-2xl leading-relaxed">
-            আপনার আগের মেইন জিমেইলটি স্থায়ীভাবে মাস্টার অ্যাক্সেসে থাকবে। পেজটি কারও কাছে বিক্রি করলে বা ম্যানেজার নিয়োগ দিলে নিচে তার জিমেইল যোগ বা পরিবর্তন করুন—তাহলে তিনি এই অ্যাডমিন প্যানেলের সব কাজ করতে পারবেন।
+            Your previous main Gmail will retain permanent master access. If you sell this page or appoint a manager, add or change their Gmail below—they will then have full access to this admin panel.
           </p>
         </div>
 
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E5DEC9] text-xs font-medium text-[#1C1917]">
           <UserCheck className="w-4 h-4 text-[#166534] shrink-0" />
           <span>
-            লগইন:{' '}
+            Sign In:{' '}
             <strong className="font-semibold">{user.email || 'Admin'}</strong>
-            {isCurrentMainOwner ? ' (মেইন ওনার)' : ' (অ্যাডমিন)'}
+                                    {isCurrentMainOwner ? ' (Main owner)' : ' (Admin)'}
           </span>
         </div>
       </div>
@@ -197,10 +197,10 @@ export function AdminAccessTab({
         >
           <div className="pb-3 border-b border-[#EFE8DC]">
             <h4 className="text-base font-bold text-[#1C1917]">
-              নতুন অ্যাডমিন জিমেইল যোগ / পরিবর্তন করুন
+              Add / change new admin Gmail
             </h4>
             <p className="text-xs text-[#57534E] mt-1">
-              যোগ করা জিমেইল দিয়ে Google সাইন-ইন করলেই পণ্য, দাম, ছবি, ঠিকানা, থিম, কুইজ ও অর্ডার সব কিছু কন্ট্রোল করা যাবে।
+              using the added Gmail Google Upon signing in, you can control everything including products, prices, images, addresses, themes, quizzes, and orders.
             </p>
           </div>
 
@@ -210,7 +210,7 @@ export function AdminAccessTab({
               className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] mb-2"
             >
               <MailPlus className="w-4 h-4 text-[#7A1C32]" />
-              <span>নতুন অ্যাডমিনের জিমেইল ঠিকানা</span>
+              <span>New admin's Gmail address</span>
             </label>
             <input
               id="admin-email-input"
@@ -222,7 +222,7 @@ export function AdminAccessTab({
                 setNewEmail(e.target.value);
                 setConfirmReplace(false);
               }}
-              placeholder="যেমন: newbuyer@gmail.com"
+              placeholder="e.g.: newbuyer@gmail.com"
               className="w-full px-4 py-3 text-base text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
@@ -232,7 +232,7 @@ export function AdminAccessTab({
               htmlFor="admin-note-input"
               className="block text-sm font-semibold text-[#1C1917] mb-2"
             >
-              পরিচয় বা নোট (ঐচ্ছিক)
+              Identity or note (optional))
             </label>
             <input
               id="admin-note-input"
@@ -240,7 +240,7 @@ export function AdminAccessTab({
               maxLength={80}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="যেমন: নতুন ক্রেতা / স্টোর ম্যানেজার"
+              placeholder="e.g., New customer / Store manager"
               className="w-full px-4 py-3 text-sm text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
@@ -250,7 +250,7 @@ export function AdminAccessTab({
               htmlFor="admin-role-select"
               className="block text-sm font-semibold text-[#1C1917] mb-2"
             >
-              টিম রোল ও অনুমতি
+              Team roles and permissions
             </label>
             <select
               id="admin-role-select"
@@ -258,9 +258,9 @@ export function AdminAccessTab({
               onChange={(e) => setSelectedRole(e.target.value as StaffRole)}
               className="w-full px-4 py-3 text-sm text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
             >
-              <option value="administrator">অ্যাডমিনিস্ট্রেটর (সম্পূর্ণ অ্যাক্সেস)</option>
-              <option value="admin">অ্যাডমিন (দোকান, অর্ডার ও হিসাব)</option>
-              <option value="moderator">মডারেটর (শুধু অর্ডার ও পণ্য — লাভ/খরচ/ব্যাকআপ লুকানো)</option>
+              <option value="administrator">Administrator (Full access))</option>
+              <option value="admin">Admin (Store, orders, and accounting))</option>
+              <option value="moderator">Moderator (Orders and products only — profit/expenses/backup hidden))</option>
             </select>
           </div>
 
@@ -273,8 +273,8 @@ export function AdminAccessTab({
               <MailPlus className="w-4 h-4 shrink-0" />
               <span>
                 {submittingMode === 'add'
-                  ? 'যুক্ত হচ্ছে...'
-                  : 'নতুন অ্যাডমিন জিমেইল যোগ করুন'}
+                  ? 'Adding...'
+                  : 'Add new admin Gmail'}
               </span>
             </button>
 
@@ -292,10 +292,10 @@ export function AdminAccessTab({
                 <RefreshCw className="w-4 h-4 shrink-0" />
                 <span>
                   {submittingMode === 'replace'
-                    ? 'পরিবর্তন হচ্ছে...'
+                    ? 'Changing...'
                     : confirmReplace
-                      ? 'নিশ্চিত করে পরিবর্তন করুন'
-                      : 'আগেরটি সরিয়ে এটি পরিবর্তন করুন'}
+                      ? 'Confirm and change'
+                      : 'Remove the previous one and replace it with this'}
                 </span>
               </button>
             )}
@@ -303,7 +303,7 @@ export function AdminAccessTab({
 
           {confirmReplace && (
             <p className="text-xs text-[#92400E] bg-[#FEF3C7] border border-[#FDE68A] px-3.5 py-2.5 rounded-xl">
-              দ্বিতীয়বার ক্লিক করলে আগে যোগ করা অ্যাডমিন জিমেইলগুলো সরে গিয়ে নতুন জিমেইলটি সেট হবে। মেইন ওনারের স্থায়ী অ্যাক্সেস সবসময় অক্ষুণ্ণ থাকবে।
+              Clicking a second time will remove previously added admin Gmails and set the new Gmail. The main owner's permanent access will always remain intact.
             </p>
           )}
         </form>
@@ -313,10 +313,10 @@ export function AdminAccessTab({
           <div className="bg-[#171310] text-[#F5EFE6] border border-[#2F2721] rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <span className="text-sm font-semibold text-[#D4AF37]">
-                সক্রিয় অ্যাডমিন তালিকা
+                Active admin list
               </span>
               <span className="text-xs text-[#A89E91]">
-                মোট {1 + delegatedAdmins.length} জন
+                Total {1 + delegatedAdmins.length} people
               </span>
             </div>
 
@@ -325,24 +325,24 @@ export function AdminAccessTab({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D4AF37]">
                   <Crown className="w-3.5 h-3.5 shrink-0" />
-                  <span>মেইন ওনার (স্থায়ী অ্যাক্সেস)</span>
+                  <span>Main Owner (Permanent access))</span>
                 </span>
                 <span className="px-2 py-0.5 text-[10px] font-semibold bg-[#D4AF37]/20 text-[#FDE68A] rounded">
-                  সুরক্ষিত
+                  Protected
                 </span>
               </div>
               <p className="text-sm font-semibold text-white break-all">
-                {normalizedMain || (isCurrentMainOwner ? user.email : 'প্রাইমারি ওনার জিমেইল')}
+                {normalizedMain || (isCurrentMainOwner ? user.email : 'Primary owner Gmail')}
               </p>
               <p className="text-xs text-[#C7BEB2]">
-                এই অ্যাকাউন্টটি স্থায়ীভাবে মাস্টার অ্যাডমিন থাকবে এবং ডিলিট করা যাবে না।
+                This account will permanently remain the master admin and cannot be deleted.
               </p>
             </div>
 
             {/* Delegated / Added Admin Gmails */}
             {delegatedAdmins.length === 0 ? (
               <div className="p-4 rounded-xl bg-white/5 border border-white/10 text-xs text-[#C7BEB2] leading-relaxed">
-                এখনো আলাদা কোনো অ্যাডমিন জিমেইল যোগ করা হয়নি। পেজটি কারও কাছে বিক্রি করলে বা কাউকে দায়িত্ব দিতে চাইলে বাঁ পাশের ফর্ম থেকে তার জিমেইল যোগ করুন।
+                No separate admin Gmail has been added yet. If you are selling this page or handing over responsibilities, add their Gmail from the form on the left.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -362,11 +362,11 @@ export function AdminAccessTab({
                           </span>
                         </div>
                         <p className="text-xs text-[#C7BEB2]">
-                          {adminItem.note || 'স্টোর স্টাফ'}
+                          {adminItem.note || 'Store staff'}
                           {adminItem.createdAtText
-                            ? ` · যুক্ত: ${adminItem.createdAtText}`
+                            ? ` · Added: ${adminItem.createdAtText}`
                             : ''}
-                          {isSelf ? ' · (আপনি)' : ''}
+                          {isSelf ? ' · (You)' : ''}
                         </p>
                         <select
                           value={adminItem.role}
@@ -375,8 +375,8 @@ export function AdminAccessTab({
                               adminItem.email,
                               e.target.value as StaffRole,
                             )
-                              .then(() => onSuccess(`${adminItem.email}-এর রোল আপডেট হয়েছে।`))
-                              .catch((err) => onError(err instanceof Error ? err.message : 'রোল পরিবর্তন ব্যর্থ'))
+                              .then(() => onSuccess(`${adminItem.email}-'s role has been updated.`))
+                              .catch((err) => onError(err instanceof Error ? err.message : 'Role change failed'))
                           }
                           className="mt-1 px-2 py-1 text-[11px] font-semibold bg-[#2B241E] text-[#FDE68A] border border-white/15 rounded-lg"
                         >
@@ -390,7 +390,7 @@ export function AdminAccessTab({
                         type="button"
                         disabled={removingEmail === adminItem.email}
                         onClick={() => void handleRemoveEmail(adminItem.email)}
-                        title="অ্যাডমিন অ্যাক্সেস সরান"
+                        title="Remove admin access"
                         className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                           isConfirming
                             ? 'bg-[#DC2626] text-white hover:bg-[#B91C1C]'
@@ -400,10 +400,10 @@ export function AdminAccessTab({
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>
                           {removingEmail === adminItem.email
-                            ? 'সরছে...'
+                            ? 'Removing...'
                             : isConfirming
-                              ? 'নিশ্চিত?'
-                              : 'সরান'}
+                              ? 'Confirm?'
+                              : 'Remove'}
                         </span>
                       </button>
                     </div>
@@ -416,15 +416,15 @@ export function AdminAccessTab({
           {/* 3-Step Handover Quick Guide */}
           <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-2.5">
             <p className="text-xs font-bold text-[#7A1C32]">
-              ক্রেতা কীভাবে অ্যাডমিন প্যানেল ব্যবহার করবেন?
+              How customers can use the admin panel?
             </p>
             <ol className="text-xs text-[#57534E] space-y-1.5 list-decimal list-inside leading-relaxed">
-              <li>ক্রেতার সঠিক জিমেইলটি এখানে যোগ বা পরিবর্তন করুন।</li>
+              <li>Add or update the customer's correct Gmail here.</li>
               <li>
-                ক্রেতা ওয়েবসাইটের <strong>Profile & Quiz</strong> থেকে Google দিয়ে ওই জিমেইলে সাইন-ইন করবেন।
+                The customer signs in with that Gmail using the website's <strong>Profile & Quiz</strong> from Google .
               </li>
               <li>
-                লগইন করা মাত্রই প্রোফাইলের ভেতর <strong>অ্যাডমিন প্যানেল</strong> ওপেন হয়ে যাবে এবং তিনি সব কিছু কন্ট্রোল করতে পারবেন।
+                As soon as they log in, inside their profile the <strong>Admin Panel</strong> will open, allowing them to control everything.
               </li>
             </ol>
           </div>

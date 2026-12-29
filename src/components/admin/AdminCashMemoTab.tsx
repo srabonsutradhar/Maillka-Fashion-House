@@ -36,7 +36,7 @@ interface AdminCashMemoTabProps {
 type PaymentMark = 'cod' | 'paid' | 'partial';
 
 const DEFAULT_MEMO_NOTE =
-  'বিক্রিত পণ্য পরিবর্তনযোগ্য হলে ৩ দিনের মধ্যে অক্ষত অবস্থায় ক্যাশ মেমোসহ যোগাযোগ করুন। মল্লিকা ফ্যাশন হাউস থেকে কেনাকাটার জন্য আন্তরিক ধন্যবাদ।';
+  'If purchased items are exchangeable, please contact us within 3 days with the items intact and cash memo. Thank you sincerely for shopping at Mallika Fashion House.';
 
 function normalizeOrderQuery(input: string): string {
   return input.trim().replace(/^#+/, '').toLowerCase();
@@ -152,14 +152,14 @@ export function AdminCashMemoTab({
     onError('');
     const cleaned = orderInput.trim();
     if (!cleaned) {
-      onError('ক্যাশ মেমো তৈরি করতে অনুগ্রহ করে অর্ডার নং লিখুন।');
+      onError('Please enter the order number to generate the cash memo.');
       return;
     }
     setActiveQuery(cleaned);
     setSelectedDocId('');
     const found = findMatchingOrders(orders, cleaned);
     if (found.length === 0) {
-      onError(`"${cleaned}" নম্বরে কোনো অর্ডার খুঁজে পাওয়া যায়নি।`);
+      onError(`"${cleaned}" No order found for this number.`);
     } else {
       const target = found[0];
       setPaymentMark(target.status === 'সম্পন্ন' ? 'paid' : 'cod');
@@ -223,12 +223,12 @@ export function AdminCashMemoTab({
       pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, imgHeight, undefined, 'FAST');
       const safeOrderSlug = activeOrder.orderId.replace(/[^a-zA-Z0-9_-]/g, '');
       pdf.save(`mallika-cash-memo-${safeOrderSlug || 'order'}.pdf`);
-      onSuccess(`অর্ডার #${activeOrder.orderId}-এর ক্যাশ মেমো PDF ডাউনলোড হয়েছে।`);
+      onSuccess(`Order #${activeOrder.orderId}-'s cash memo PDF has been downloaded.`);
     } catch (err) {
       onError(
         err instanceof Error
-          ? `ক্যাশ মেমো PDF তৈরি করা যায়নি: ${err.message}`
-          : 'ক্যাশ মেমো PDF ডাউনলোড করতে সমস্যা হয়েছে।',
+          ? `Cash memo PDF could not be generated: ${err.message}`
+          : 'Cash memo PDF There was an issue downloading.',
       );
     } finally {
       setExportingPdf(false);
@@ -239,8 +239,8 @@ export function AdminCashMemoTab({
   const signatureInkClass = getSignatureInkClass(signatureSettings.inkColor);
   const trimmedSignatureName = signatureSettings.nameText.trim();
   const trimmedDesignation =
-    signatureSettings.designation.trim() || 'স্বত্বাধিকারী / অনুমোদিত স্বাক্ষরকারী';
-  const todayPrintDateBn = new Date().toLocaleDateString('bn-BD', { dateStyle: 'medium' });
+    signatureSettings.designation.trim() || 'Proprietor / Authorized Signatory';
+  const todayPrintDateBn = new Date().toLocaleDateString('en-US', { dateStyle: 'medium' });
 
   const advancePaid = useMemo(() => {
     if (!activeOrder) return 0;
@@ -257,10 +257,10 @@ export function AdminCashMemoTab({
 
   const paymentStatusBadge =
     paymentMark === 'paid'
-      ? { label: 'পরিশোধিত · PAID', classes: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]' }
+      ? { label: 'Paid · PAID', classes: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]' }
       : paymentMark === 'partial'
-        ? { label: 'আংশিক পরিশোধিত · PARTIAL', classes: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]' }
-        : { label: 'ক্যাশ অন ডেলিভারি · COD', classes: 'bg-[#FDF2F4] text-[#7A1C32] border-[#FBCFE8]' };
+        ? { label: 'Partially Paid · PARTIAL', classes: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]' }
+        : { label: 'Cash on Delivery · COD', classes: 'bg-[#FDF2F4] text-[#7A1C32] border-[#FBCFE8]' };
 
   const renderCashMemoDocument = (forPdf: boolean) => {
     if (!activeOrder) return null;
@@ -286,13 +286,13 @@ export function AdminCashMemoTab({
               </div>
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#9A6E1C]">
-                  ক্যাশ মেমো ও বিক্রয় রশিদ · Cash Memo
+                  Cash Memo and Sales Receipt · Cash Memo
                 </p>
                 <h2 className="text-2xl font-bold text-[#1C1917] mt-0.5">{storeName}</h2>
                 <p className="text-xs text-[#57534E] mt-1">{storeAddress}</p>
                 <p className="text-xs text-[#57534E] tabular-nums mt-0.5">
-                  মোবাইল: {storePhone}
-                  {storeEmail ? ` · ইমেইল: ${storeEmail}` : ''}
+                  Mobile: {storePhone}
+                  {storeEmail ? ` · Email: ${storeEmail}` : ''}
                 </p>
               </div>
             </div>
@@ -302,12 +302,12 @@ export function AdminCashMemoTab({
                 CASH MEMO / INVOICE
               </div>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums">
-                অর্ডার নং: #{activeOrder.orderId}
+                Order No: #{activeOrder.orderId}
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                মেমো নং: CM-{activeOrder.orderId}
+                Memo No.: CM-{activeOrder.orderId}
               </p>
-              <p className="text-xs text-[#57534E]">তারিখ: {activeOrder.createdAt}</p>
+              <p className="text-xs text-[#57534E]">Date: {activeOrder.createdAt}</p>
               <div>
                 <span
                   className={`inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-md border ${paymentStatusBadge.classes}`}
@@ -322,7 +322,7 @@ export function AdminCashMemoTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-[#FAF8F4] border border-[#E5DEC9] space-y-1.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A1C32]">
-                ক্রেতার তথ্য (Bill To)
+                Customer Information (Bill To)
               </p>
               <p className="text-base font-bold text-[#1C1917]">{activeOrder.customerName}</p>
               <p className="text-xs text-[#57534E] flex items-center gap-1.5 tabular-nums">
@@ -337,31 +337,31 @@ export function AdminCashMemoTab({
               </p>
               {activeOrder.deliveryNote && (
                 <p className="text-[11px] text-[#78716C] pt-1 border-t border-[#E5DEC9]">
-                  ডেলিভারি নোট: {activeOrder.deliveryNote}
+                  Delivery Note: {activeOrder.deliveryNote}
                 </p>
               )}
             </div>
 
             <div className="p-4 rounded-xl bg-[#FAF8F4] border border-[#E5DEC9] space-y-1.5 text-xs">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A1C32]">
-                অর্ডার ও পেমেন্ট তথ্য
+                Order and Payment Details
               </p>
               <div className="flex justify-between gap-2 pt-0.5">
-                <span className="text-[#57534E]">অর্ডার স্ট্যাটাস:</span>
+                <span className="text-[#57534E]">Order Status:</span>
                 <span className="font-bold text-[#1C1917]">{activeOrder.status}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#57534E]">পেমেন্ট মাধ্যম:</span>
+                <span className="text-[#57534E]">Payment Method:</span>
                 <span className="font-semibold text-[#1C1917]">{activeOrder.paymentMethod}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#57534E]">মোট আইটেম ও পরিমাণ:</span>
+                <span className="text-[#57534E]">Total Items and Quantity:</span>
                 <span className="font-semibold tabular-nums">
-                  {activeOrder.items.length.toLocaleString('bn-BD')} ধরন ({totalPieces.toLocaleString('bn-BD')} পিস)
+                  {activeOrder.items.length.toLocaleString('en-US')} Type ({totalPieces.toLocaleString('en-US')} pcs)
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#57534E]">মেমো প্রিন্ট তারিখ:</span>
+                <span className="text-[#57534E]">Memo Print Date:</span>
                 <span className="font-semibold tabular-nums">{todayPrintDateBn}</span>
               </div>
             </div>
@@ -372,11 +372,11 @@ export function AdminCashMemoTab({
             <table className="w-full text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                  <th className="py-2.5 px-3 text-center border border-[#D9CDB8] w-12">ক্র.</th>
-                  <th className="py-2.5 px-3 text-left border border-[#D9CDB8]">পণ্যের বিবরণ</th>
-                  <th className="py-2.5 px-3 text-center border border-[#D9CDB8] w-20">পরিমাণ</th>
-                  <th className="py-2.5 px-3 text-right border border-[#D9CDB8] w-28">একক দর</th>
-                  <th className="py-2.5 px-3 text-right border border-[#D9CDB8] w-32">মোট মূল্য</th>
+                  <th className="py-2.5 px-3 text-center border border-[#D9CDB8] w-12">No..</th>
+                  <th className="py-2.5 px-3 text-left border border-[#D9CDB8]">Product Description</th>
+                  <th className="py-2.5 px-3 text-center border border-[#D9CDB8] w-20">Qty</th>
+                  <th className="py-2.5 px-3 text-right border border-[#D9CDB8] w-28">Unit Price</th>
+                  <th className="py-2.5 px-3 text-right border border-[#D9CDB8] w-32">Total Price</th>
                 </tr>
               </thead>
               <tbody>
@@ -391,16 +391,16 @@ export function AdminCashMemoTab({
                       className={idx % 2 === 1 ? 'bg-[#FAF8F4]' : 'bg-white'}
                     >
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-center tabular-nums font-medium text-[#57534E]">
-                        {(idx + 1).toLocaleString('bn-BD')}
+                        {(idx + 1).toLocaleString('en-US')}
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9]">
-                        <p className="font-semibold text-[#1C1917]">{item.name || 'পণ্য'}</p>
+                        <p className="font-semibold text-[#1C1917]">{item.name || 'Product'}</p>
                         <p className="text-[11px] text-[#78716C]">
-                          সাইজ: {item.size || 'স্ট্যান্ডার্ড'} · রঙ: {item.colorName || 'ডিফল্ট'}
+                          Size: {item.size || 'Standard'} · Color: {item.colorName || 'Default'}
                         </p>
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-center tabular-nums font-semibold">
-                        {qty.toLocaleString('bn-BD')}
+                        {qty.toLocaleString('en-US')}
                       </td>
                       <td className="py-2.5 px-3 border border-[#E5DEC9] text-right tabular-nums text-[#57534E]">
                         {formatBDT(unitPrice, 'bn')}
@@ -418,7 +418,7 @@ export function AdminCashMemoTab({
           {/* Totals & Note Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start pt-1">
             <div className="sm:col-span-6 p-4 rounded-xl bg-[#FAF8F4] border border-[#E5DEC9] space-y-1.5">
-              <p className="text-xs font-bold text-[#7A1C32]">শর্তাবলি ও বিশেষ নোট</p>
+              <p className="text-xs font-bold text-[#7A1C32]">Terms and Special Notes</p>
               <p className="text-xs text-[#57534E] leading-relaxed">
                 {memoNote.trim() || DEFAULT_MEMO_NOTE}
               </p>
@@ -427,7 +427,7 @@ export function AdminCashMemoTab({
             <div className="sm:col-span-6 rounded-xl border border-[#D9CDB8] overflow-hidden">
               <div className="divide-y divide-[#EFE9DF] text-xs sm:text-sm">
                 <div className="px-4 py-2.5 flex items-center justify-between">
-                  <span className="text-[#57534E]">পণ্যের উপমোট (Subtotal)</span>
+                  <span className="text-[#57534E]">Subtotal (Subtotal)</span>
                   <span className="font-semibold tabular-nums">
                     {formatBDT(activeOrder.subtotal, 'bn')}
                   </span>
@@ -436,7 +436,7 @@ export function AdminCashMemoTab({
                 {activeOrder.discountAmount && activeOrder.discountAmount > 0 ? (
                   <div className="px-4 py-2.5 flex items-center justify-between text-[#166534] bg-[#F0FDF4]">
                     <span>
-                      কুপন ছাড়{activeOrder.couponCode ? ` (${activeOrder.couponCode})` : ''}
+                      Coupon Discount{activeOrder.couponCode ? ` (${activeOrder.couponCode})` : ''}
                     </span>
                     <span className="font-semibold tabular-nums">
                       -{formatBDT(activeOrder.discountAmount, 'bn')}
@@ -445,16 +445,16 @@ export function AdminCashMemoTab({
                 ) : null}
 
                 <div className="px-4 py-2.5 flex items-center justify-between">
-                  <span className="text-[#57534E]">ডেলিভারি চার্জ</span>
+                  <span className="text-[#57534E]">Delivery Fee</span>
                   <span className="font-semibold tabular-nums">
                     {activeOrder.deliveryFee === 0
-                      ? 'ফ্রি ডেলিভারি'
+                      ? 'Free Delivery'
                       : formatBDT(activeOrder.deliveryFee, 'bn')}
                   </span>
                 </div>
 
                 <div className="px-4 py-3 flex items-center justify-between bg-[#FDF2F4] text-[#7A1C32]">
-                  <span className="font-bold text-sm sm:text-base">সর্বমোট বিল</span>
+                  <span className="font-bold text-sm sm:text-base">Grand Total</span>
                   <span className="font-bold text-base sm:text-lg tabular-nums">
                     {formatBDT(activeOrder.total, 'bn')}
                   </span>
@@ -463,13 +463,13 @@ export function AdminCashMemoTab({
                 {(paymentMark === 'paid' || paymentMark === 'partial') && (
                   <>
                     <div className="px-4 py-2 flex items-center justify-between text-[#166534]">
-                      <span>পরিশোধিত / অগ্রিম জমা</span>
+                      <span>Paid / Advance Deposit</span>
                       <span className="font-semibold tabular-nums">
                         {formatBDT(advancePaid, 'bn')}
                       </span>
                     </div>
                     <div className="px-4 py-2.5 flex items-center justify-between bg-[#FAF8F4] font-bold">
-                      <span>বাকি প্রদেয় (Due)</span>
+                      <span>Due Balance (Due)</span>
                       <span
                         className={`tabular-nums ${
                           dueAmount === 0 ? 'text-[#166534]' : 'text-[#92400E]'
@@ -491,7 +491,7 @@ export function AdminCashMemoTab({
             <div className="w-[190px] text-center">
               <div className="h-[42px]" />
               <div className="border-t border-[#78716C] pt-1">
-                <p className="text-[11px] font-bold text-[#1C1917]">ক্রেতার স্বাক্ষর</p>
+                <p className="text-[11px] font-bold text-[#1C1917]">Customer Signature</p>
                 <p className="text-[9px] text-[#78716C]">{activeOrder.customerName}</p>
               </div>
             </div>
@@ -519,9 +519,9 @@ export function AdminCashMemoTab({
 
           <div className="mt-4 pt-2.5 border-t border-[#E5DEC9] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#78716C]">
             <span>
-              {storeName} — অফিশিয়াল ক্যাশ মেমো · অর্ডার #{activeOrder.orderId}
+              {storeName} — Official Cash Memo · Order #{activeOrder.orderId}
             </span>
-            <span>ধন্যবাদ ও আবার আসবেন</span>
+            <span>Thank You, Please Visit Again</span>
           </div>
         </div>
       </div>
@@ -535,10 +535,10 @@ export function AdminCashMemoTab({
         <div>
           <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
             <Receipt className="w-5 h-5 text-[#7A1C32]" />
-            <span>ক্যাশ মেমো তৈরি ও PDF ডাউনলোড</span>
+            <span>Cash Memo Generation and PDF Download</span>
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            যেকোনো অর্ডার নং (যেমন: MFH-1024 বা 1024) লিখুন — সাথে সাথে ওই অর্ডারের পূর্ণাঙ্গ ক্যাশ মেমো তৈরি হবে এবং PDF ডাউনলোড করতে পারবেন।
+            Enter any order number (e.g.: MFH-1024 or 1024) to instantly generate the complete cash memo for that order and PDF download it.
           </p>
         </div>
 
@@ -555,10 +555,10 @@ export function AdminCashMemoTab({
           )}
           <span>
             {exportingPdf
-              ? 'ক্যাশ মেমো PDF তৈরি হচ্ছে...'
+              ? 'Cash memo PDF Generating...'
               : activeOrder
-                ? `ক্যাশ মেমো PDF ডাউনলোড (#${activeOrder.orderId})`
-                : 'ক্যাশ মেমো PDF ডাউনলোড'}
+                ? `Cash memo PDF Download (#${activeOrder.orderId})`
+                : 'Cash memo PDF Download'}
           </span>
         </button>
       </div>
@@ -572,8 +572,8 @@ export function AdminCashMemoTab({
               type="text"
               value={orderInput}
               onChange={(e) => setOrderInput(e.target.value)}
-              placeholder="অর্ডার নং লিখুন (যেমন: MFH-1024, 1024, বা ক্রেতার ফোন)..."
-              aria-label="অর্ডার নং"
+              placeholder="Enter order number (e.g.: MFH-1024, 1024, or customer phone)..."
+              aria-label="Order No"
               className="w-full pl-10 pr-4 py-3 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
@@ -582,7 +582,7 @@ export function AdminCashMemoTab({
             className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] bg-[#171310] hover:bg-[#7A1C32] text-white text-sm font-semibold rounded-xl transition-colors shrink-0 cursor-pointer"
           >
             <Receipt className="w-4 h-4" />
-            <span>মেমো তৈরি করুন</span>
+            <span>Generate Memo</span>
           </button>
         </form>
 
@@ -590,7 +590,7 @@ export function AdminCashMemoTab({
         {matchingOrders.length > 1 && (
           <div className="pt-1 space-y-2">
             <p className="text-xs font-semibold text-[#7A1C32]">
-              একাধিক অর্ডার পাওয়া গেছে — নির্দিষ্ট অর্ডারটি বেছে নিন:
+              Multiple orders found — please select the specific order:
             </p>
             <div className="flex flex-wrap gap-2">
               {matchingOrders.slice(0, 8).map((o) => {
@@ -618,7 +618,7 @@ export function AdminCashMemoTab({
         {recentOrders.length > 0 && (
           <div className="pt-2 border-t border-[#EFE9DF] space-y-2">
             <p className="text-xs font-semibold text-[#57534E]">
-              সাম্প্রতিক অর্ডার থেকে সরাসরি মেমো তৈরি করুন:
+              Generate memo directly from recent orders:
             </p>
             <div className="flex flex-wrap gap-2">
               {recentOrders.map((o) => {
@@ -653,10 +653,10 @@ export function AdminCashMemoTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-sm font-bold text-[#1C1917] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#166534]" />
-                <span>ক্যাশ মেমো সেটিংস ও সিগনেচার</span>
+                <span>Cash Memo Settings and Signature</span>
               </h4>
               <span className="text-xs text-[#78716C]">
-                অর্ডার #{activeOrder.orderId} · {activeOrder.customerName}
+                Order #{activeOrder.orderId} · {activeOrder.customerName}
               </span>
             </div>
 
@@ -665,14 +665,14 @@ export function AdminCashMemoTab({
               <div className="space-y-3">
                 <div>
                   <span className="block text-xs font-semibold text-[#57534E] mb-1.5">
-                    মেমোতে পেমেন্ট স্ট্যাটাস
+                    Payment Status on Memo
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {(
                       [
-                        { key: 'cod', label: 'ক্যাশ অন ডেলিভারি (COD)' },
-                        { key: 'paid', label: 'সম্পূর্ণ পরিশোধিত (PAID)' },
-                        { key: 'partial', label: 'আংশিক অগ্রিম পরিশোধিত' },
+                        { key: 'cod', label: 'Cash on Delivery (COD)' },
+                        { key: 'paid', label: 'Fully Paid (PAID)' },
+                        { key: 'partial', label: 'Partially Paid in Advance' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -697,7 +697,7 @@ export function AdminCashMemoTab({
                       htmlFor="cash-memo-advance-input"
                       className="block text-xs font-semibold text-[#57534E] mb-1"
                     >
-                      অগ্রিম পরিশোধিত টাকা (৳)
+                      Advance Paid Amount (৳)
                     </label>
                     <input
                       id="cash-memo-advance-input"
@@ -716,7 +716,7 @@ export function AdminCashMemoTab({
                     htmlFor="cash-memo-note-input"
                     className="block text-xs font-semibold text-[#57534E] mb-1"
                   >
-                    মেমোর নিচের নোট / শর্তাবলি
+                    Bottom Note / Terms on Memo
                   </label>
                   <input
                     id="cash-memo-note-input"
@@ -734,7 +734,7 @@ export function AdminCashMemoTab({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#1C1917] flex items-center gap-1.5">
                     <PenTool className="w-3.5 h-3.5 text-[#7A1C32]" />
-                    <span>বিক্রেতার সিগনেচার (কিবোর্ড)</span>
+                    <span>Seller Signature (Keyboard)</span>
                   </span>
                   <div className="flex items-center gap-2">
                     {trimmedSignatureName && (
@@ -746,7 +746,7 @@ export function AdminCashMemoTab({
                         className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#57534E] bg-white border border-[#DED6C8] rounded-md cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        <span>মুছুন</span>
+                        <span>Delete</span>
                       </button>
                     )}
                     <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1917] cursor-pointer">
@@ -761,7 +761,7 @@ export function AdminCashMemoTab({
                         }
                         className="w-3.5 h-3.5 accent-[#7A1C32] cursor-pointer"
                       />
-                      <span>দেখান</span>
+                      <span>Show</span>
                     </label>
                   </div>
                 </div>
@@ -777,9 +777,9 @@ export function AdminCashMemoTab({
                           nameText: e.target.value,
                         }))
                       }
-                      placeholder="সিগনেচারের নাম লিখুন..."
+                      placeholder="Enter Signature Name..."
                       maxLength={45}
-                      aria-label="ক্যাশ মেমো সিগনেচার নাম"
+                      aria-label="Cash Memo Signature Name"
                       className="px-3 py-2 text-xs font-medium bg-white border border-[#DED6C8] rounded-lg text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
                     />
                     <input
@@ -791,9 +791,9 @@ export function AdminCashMemoTab({
                           designation: e.target.value,
                         }))
                       }
-                      placeholder="পদবি (যেমন: স্বত্বাধিকারী)"
+                      placeholder="Designation (e.g., Proprietor)"
                       maxLength={60}
-                      aria-label="ক্যাশ মেমো পদবি"
+                      aria-label="Cash Memo Designation"
                       className="px-3 py-2 text-xs font-medium bg-white border border-[#DED6C8] rounded-lg text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
                     />
                   </div>
@@ -803,9 +803,9 @@ export function AdminCashMemoTab({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(
                       [
-                        { key: 'classic', label: 'ক্লাসিক' },
-                        { key: 'brush', label: 'ব্রাশ' },
-                        { key: 'modern', label: 'মডার্ন' },
+                        { key: 'classic', label: 'Classic' },
+                        { key: 'brush', label: 'Brush' },
+                        { key: 'modern', label: 'Modern' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -835,7 +835,7 @@ export function AdminCashMemoTab({
           {/* Live On-Screen Cash Memo Preview */}
           <div className="space-y-2">
             <p className="text-xs font-semibold text-[#57534E] px-1">
-              লাইভ ক্যাশ মেমো প্রিভিউ — PDF ডাউনলোড করলে ঠিক এই ফরম্যাটে A4 পেজে সেভ হবে
+              Live Cash Memo Preview — PDF Upon downloading, it will be saved in this exact format A4 on the page
             </p>
             {renderCashMemoDocument(false)}
           </div>
@@ -853,15 +853,15 @@ export function AdminCashMemoTab({
           <ShoppingBag className="w-9 h-9 mx-auto text-[#A89E91]" />
           <p className="text-base font-bold text-[#1C1917]">
             {orders.length === 0
-              ? 'এখনো কোনো অর্ডার আসেনি'
+              ? 'No orders received yet'
               : activeQuery
-                ? `"${activeQuery}" অর্ডার নং-এ কোনো অর্ডার পাওয়া যায়নি`
-                : 'উপরে অর্ডার নং দিন অথবা সাম্প্রতিক অর্ডার থেকে বাছাই করুন'}
+                ? `"${activeQuery}" No order found for this order number`
+                : 'Enter the order number above or select from recent orders'}
           </p>
           <p className="text-sm text-[#57534E]">
             {orders.length === 0
-              ? 'ক্রেতারা ওয়েবসাইট থেকে অর্ডার করলে এখানে অর্ডার নং দিয়ে ক্যাশ মেমো তৈরি করতে পারবেন।'
-              : 'উদাহরণ: অর্ডার তালিকার #MFH-1024 থেকে শুধু 1024 বা পুরো MFH-1024 লিখে "মেমো তৈরি করুন" চাপুন।'}
+              ? 'When customers place orders from the website, you can enter the order number here to generate a cash memo.'
+              : 'Example: From the order list #MFH-1024 simply enter 1024 or the full MFH-1024 and click "Generate Memo".'}
           </p>
         </div>
       )}

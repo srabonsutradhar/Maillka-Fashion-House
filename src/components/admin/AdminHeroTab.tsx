@@ -23,10 +23,10 @@ export function AdminHeroTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold text-[#1C1917]">
-            হিরো সেকশন শিরোনাম, বিবরণ ও ব্যানার ছবি
+            Hero Section Title, Description & Banner Image
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            ওয়েবসাইটের হোমপেজের প্রথম অংশে থাকা বড় শিরোনাম, সাব-টাইটেল এবং মূল ছবি এখান থেকে আলাদাভাবে পরিবর্তন করুন।
+            Modify the primary heading, subtitle, and main image on the homepage header separately from here.
           </p>
         </div>
 
@@ -36,7 +36,7 @@ export function AdminHeroTab({
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#57534E] hover:text-[#1C1917] bg-white border border-[#DED6C8] hover:bg-[#FAF7F2] rounded-xl transition-colors cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
-          <span>হিরো রিসেট</span>
+          <span>Reset Hero</span>
         </button>
       </div>
 
@@ -45,7 +45,7 @@ export function AdminHeroTab({
         <div className="xl:col-span-7 bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-5">
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-2">
-              ওপরের ছোট ট্যাগ লাইন (Eyebrow)
+              Top Small Tagline (Eyebrow)
             </label>
             <input
               type="text"
@@ -58,7 +58,7 @@ export function AdminHeroTab({
 
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-2">
-              প্রধান হিরো শিরোনাম (Hero Title)
+              Main Hero Title (Hero Title)
             </label>
             <input
               type="text"
@@ -71,7 +71,7 @@ export function AdminHeroTab({
 
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-2">
-              হিরো বিবরণ (Hero Subtitle)
+              Hero Description (Hero Subtitle)
             </label>
             <textarea
               rows={4}
@@ -87,17 +87,17 @@ export function AdminHeroTab({
         <div className="xl:col-span-5 bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-5">
           <div>
             <h4 className="text-base font-bold text-[#1C1917]">
-              হিরো ব্যানার ছবি
+              Hero Banner Image
             </h4>
             <p className="text-sm text-[#57534E] mt-0.5">
-              মোবাইল গ্যালারি, ক্যামেরা বা স্টুডিওর ছবি থেকে বাছাই করুন
+              Select from mobile gallery, camera, or studio photos
             </p>
           </div>
 
           <div className="aspect-4/3 w-full rounded-xl overflow-hidden border border-[#DED6C8] bg-[#EFE9DF]">
             <ResilientImage
               src={designForm.heroImage}
-              alt="হিরো ব্যানার প্রিভিউ"
+              alt="Hero Banner Preview"
               className="w-full h-full object-cover"
             />
           </div>
@@ -109,7 +109,7 @@ export function AdminHeroTab({
               ) : (
                 <Upload className="w-4 h-4" />
               )}
-              <span>গ্যালারি থেকে আপলোড</span>
+              <span>Upload from Gallery</span>
               <input
                 type="file"
                 accept="image/*"
@@ -123,7 +123,7 @@ export function AdminHeroTab({
 
             <label className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#FAF8F4] hover:bg-[#EFE9DF] text-[#1C1917] border border-[#DED6C8] text-sm font-semibold rounded-xl transition-colors cursor-pointer">
               <Camera className="w-4 h-4" />
-              <span>ক্যামেরা</span>
+              <span>Camera</span>
               <input
                 type="file"
                 accept="image/*"
@@ -139,7 +139,7 @@ export function AdminHeroTab({
 
           <div>
             <p className="text-xs font-semibold text-[#78716C] mb-2">
-              অথবা স্টুডিও কালেকশন থেকে নির্বাচন করুন:
+              Or select from studio collection:
             </p>
             <div className="grid grid-cols-5 gap-2">
               {AVAILABLE_STUDIO_IMAGES.slice(0, 5).map((img) => {

@@ -46,9 +46,9 @@ export function AdminIncompleteOrdersTab({
     setBusyId(item.id);
     try {
       await updateIncompleteOrderStatus(item.id, 'contacted');
-      onSuccess('যোগাযোগ সম্পন্ন হিসেবে চিহ্নিত হয়েছে।');
+      onSuccess('Marked as contact completed.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'আপডেট করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not be updated.');
     } finally {
       setBusyId(null);
     }
@@ -63,9 +63,9 @@ export function AdminIncompleteOrdersTab({
           : [
               {
                 productId: 'recovered-item',
-                name: item.itemsSummary.slice(0, 100) || 'কার্ট পণ্য',
-                size: 'স্ট্যান্ডার্ড',
-                colorName: 'ডিফল্ট',
+                name: item.itemsSummary.slice(0, 100) || 'Cart Items',
+                size: 'Standard',
+                colorName: 'Default',
                 quantity: 1,
                 unitPrice: Math.max(1, item.cartTotal),
                 lineTotal: Math.max(1, item.cartTotal),
@@ -80,19 +80,19 @@ export function AdminIncompleteOrdersTab({
           : baseFee;
 
       const created = await createManualOrderAdmin({
-        customerName: item.customerName || 'ক্রেতা',
+        customerName: item.customerName || 'Customer',
         phone: item.phone,
         area: item.area,
-        address: item.address || 'ফোনে ঠিকানা নিশ্চিত করা হয়েছে',
+        address: item.address || 'Address confirmed via phone',
         deliveryFee,
         source: 'incomplete-recovery',
         status: 'নতুন অর্ডার',
         items,
       });
       await updateIncompleteOrderStatus(item.id, 'converted');
-      onSuccess(`অর্ডার #${created.orderId} সফলভাবে তৈরি হয়েছে!`);
+      onSuccess(`Order #${created.orderId} Successfully created!`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'অর্ডারে রূপান্তর করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not convert to order.');
     } finally {
       setBusyId(null);
     }
@@ -102,9 +102,9 @@ export function AdminIncompleteOrdersTab({
     setBusyId(id);
     try {
       await deleteIncompleteOrder(id);
-      onSuccess('ইনকমপ্লিট ড্রাফট মুছে ফেলা হয়েছে।');
+      onSuccess('Incomplete draft deleted.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'মুছে ফেলা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not delete.');
     } finally {
       setBusyId(null);
     }
@@ -114,10 +114,10 @@ export function AdminIncompleteOrdersTab({
     <div className="space-y-6">
       <div>
         <h3 className="text-xl font-bold text-[#1C1917]">
-          ইনকমপ্লিট অর্ডার (অসম্পূর্ণ চেকআউট)
+          Incomplete Orders (Incomplete Checkout))
         </h3>
         <p className="text-sm text-[#57534E] mt-1">
-          যারা মোবাইল নম্বর দিয়েও অর্ডার সম্পন্ন করেননি, তাদের সাথে কল বা WhatsApp-এ যোগাযোগ করে অর্ডারে রূপান্তর করুন।
+          Follow up with customers who entered their mobile number but did not complete the order via call or WhatsApp-to convert them into orders.
         </p>
       </div>
 
@@ -134,12 +134,12 @@ export function AdminIncompleteOrdersTab({
             }`}
           >
             {st === 'all'
-              ? `সব (${incompleteOrders.length})`
+              ? `All (${incompleteOrders.length})`
               : st === 'open'
-                ? `নতুন (${incompleteOrders.filter((i) => i.status === 'open').length})`
+                ? `New (${incompleteOrders.filter((i) => i.status === 'open').length})`
                 : st === 'contacted'
-                  ? `যোগাযোগ করা হয়েছে (${incompleteOrders.filter((i) => i.status === 'contacted').length})`
-                  : `রূপান্তরিত (${incompleteOrders.filter((i) => i.status === 'converted').length})`}
+                  ? `Contacted (${incompleteOrders.filter((i) => i.status === 'contacted').length})`
+                  : `Converted (${incompleteOrders.filter((i) => i.status === 'converted').length})`}
           </button>
         ))}
       </div>
@@ -148,10 +148,10 @@ export function AdminIncompleteOrdersTab({
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-12 text-center space-y-2">
           <ShoppingCart className="w-8 h-8 mx-auto text-[#A89E91]" />
           <p className="text-base font-bold text-[#1C1917]">
-            কোনো ইনকমপ্লিট অর্ডার নেই
+            No incomplete orders
           </p>
           <p className="text-sm text-[#57534E]">
-            কোনো ক্রেতা চেকআউটে নম্বর লিখে অর্ডার শেষ না করলে এখানে তালিকা দেখা যাবে।
+            If a customer enters their number at checkout but does not finish the order, the list will appear here.
           </p>
         </div>
       ) : (
@@ -164,7 +164,7 @@ export function AdminIncompleteOrdersTab({
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-[#1C1917]">
-                    {item.customerName || 'নামহীন ক্রেতা'}
+                    {item.customerName || 'Unnamed Customer'}
                   </span>
                   <span className="font-mono text-sm font-semibold text-[#7A1C32] tabular-nums">
                     {item.phone}
@@ -179,10 +179,10 @@ export function AdminIncompleteOrdersTab({
                     }`}
                   >
                     {item.status === 'converted'
-                      ? 'রূপান্তরিত'
+                      ? 'Converted'
                       : item.status === 'contacted'
-                        ? 'যোগাযোগ করা হয়েছে'
-                        : 'বাকি আছে'}
+                        ? 'Contacted'
+                        : 'Pending'}
                   </span>
                   {item.createdAtText && (
                     <span className="text-xs text-[#78716C]">{item.createdAtText}</span>
@@ -190,7 +190,7 @@ export function AdminIncompleteOrdersTab({
                 </div>
                 <p className="text-sm text-[#57534E] truncate">{item.itemsSummary}</p>
                 <p className="text-xs text-[#78716C]">
-                  {item.area === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে'}
+                                        {item.area === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka'}
                   {item.address ? ` • ${item.address}` : ''}
                   {' • '}
                   <strong className="text-[#1C1917] tabular-nums">
@@ -205,12 +205,12 @@ export function AdminIncompleteOrdersTab({
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-[#FAF8F4] border border-[#DED6C8] text-[#1C1917] hover:bg-[#EFE9DF]"
                 >
                   <Phone className="w-3.5 h-3.5" />
-                  কল
+                  Call
                 </a>
                 <a
                   href={buildWhatsappLink(
                     item.phone,
-                    `আসসালামু আলাইকুম! Mallika Fashion House থেকে বলছি। আপনি "${item.itemsSummary}" পণ্যটি কার্টে রেখেছিলেন। অর্ডারটি কি কনফার্ম করতে চান?`,
+                    `Assalamu Alaikum! Mallika Fashion House Calling from. You "${item.itemsSummary}" You left this item in your cart. Would you like to confirm this order??`,
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -227,7 +227,7 @@ export function AdminIncompleteOrdersTab({
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    যোগাযোগ শেষ
+                    Contact Ended
                   </button>
                 )}
                 {item.status !== 'converted' && (
@@ -237,14 +237,14 @@ export function AdminIncompleteOrdersTab({
                     onClick={() => void handleConvertToOrder(item)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#7A1C32] text-white hover:bg-[#5E1425] disabled:opacity-50 cursor-pointer"
                   >
-                    অর্ডারে রূপান্তর
+                    Convert to Order
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={busyId === item.id}
                   onClick={() => void handleDelete(item.id)}
-                  aria-label="মুছে ফেলুন"
+                  aria-label="Delete"
                   className="p-2 text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-xl cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />

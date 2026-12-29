@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatBDT } from '../../data/products';
+import { getOrderStatusLabel } from '../../lib/orderStatus';
 import { normalizePhoneKey } from '../../lib/orderTracking';
 import {
   createManualOrderAdmin,
@@ -205,20 +206,20 @@ export function AdminOrdersTab({
   const getFraudBadge = (phone: string) => {
     const k = normalizePhoneKey(phone);
     if (blockedSet.has(k)) {
-      return { label: 'ব্লকড নম্বর', cls: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]' };
+      return { label: 'Blocked Numbers', cls: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]' };
     }
     const stat = phoneHistory.get(k);
     if (!stat || stat.delivered + stat.failed === 0) {
-      return { label: 'নতুন ক্রেতা', cls: 'bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]' };
+      return { label: 'New Customer', cls: 'bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]' };
     }
     const pct = Math.round((stat.delivered / (stat.delivered + stat.failed)) * 100);
     if (pct >= 80) {
-      return { label: `নিরাপদ (${pct}%)`, cls: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]' };
+      return { label: `Secure (${pct}%)`, cls: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]' };
     }
     if (pct >= 50) {
-      return { label: `সাবধান (${pct}%)`, cls: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]' };
+      return { label: `Caution (${pct}%)`, cls: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]' };
     }
-    return { label: `ঝুঁকিপূর্ণ (${pct}%)`, cls: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]' };
+    return { label: `High risk (${pct}%)`, cls: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]' };
   };
 
   const activeOrders = useMemo(() => orders.filter((o) => !o.deletedAtMs), [orders]);
@@ -284,9 +285,9 @@ export function AdminOrdersTab({
   const handleUpdateOrderStatus = async (order: StoredOrder, status: OrderStatus) => {
     try {
       await updateOrderStatusInFirestore(order.docId, status, order.trackingHash, order.timeline);
-      onSuccess(`অর্ডার #${order.orderId} → "${status}" হিসেবে আপডেট হয়েছে।`);
+      onSuccess(`Order #${order.orderId} → "${status}" Updated as.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'অর্ডার স্ট্যাটাস আপডেট করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to update order status.');
     }
   };
 
@@ -306,15 +307,15 @@ export function AdminOrdersTab({
           address: d.address,
           deliveryNote: d.deliveryNote,
           timeline: [
-            { atMs: Date.now(), label: 'অর্ডারের বিস্তারিত তথ্য আপডেট হয়েছে' },
+            { atMs: Date.now(), label: 'Order details updated' },
             ...(order.timeline || []),
           ],
         },
         order.trackingHash,
       );
-      onSuccess(`অর্ডার #${order.orderId}-এর বিস্তারিত তথ্য সংরক্ষিত হয়েছে।`);
+      onSuccess(`Order #${order.orderId}-Details saved.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'তথ্য সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to save information.');
     }
   };
 
@@ -330,7 +331,7 @@ export function AdminOrdersTab({
       <body>
         <div style="border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:8px;">
           <div style="font-size:16px;font-weight:bold;">${escapePrintHtml(storeName)}</div>
-          <div style="font-size:11px;">হটলাইন: ${escapePrintHtml(storePhone)}</div>
+          <div style="font-size:11px;">Hotline: ${escapePrintHtml(storePhone)}</div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <div>
@@ -343,14 +344,14 @@ export function AdminOrdersTab({
           </div>
         </div>
         <div style="padding:8px;background:#f4f4f4;border:1px solid #ccc;margin-bottom:8px;">
-          <div style="font-size:11px;font-weight:bold;">ক্রেতা (RECIPIENT):</div>
+          <div style="font-size:11px;font-weight:bold;">Customer (RECIPIENT):</div>
           <div style="font-size:14px;font-weight:bold;margin-top:2px;">${escapePrintHtml(order.customerName)}</div>
           <div style="font-size:13px;font-weight:bold;">${escapePrintHtml(order.phone)}</div>
           <div style="font-size:12px;margin-top:3px;">${escapePrintHtml(order.areaLabel)}: ${escapePrintHtml(order.address)}</div>
         </div>
-        ${order.courierName || order.trackingCode ? `<div style="font-size:11px;margin-bottom:6px;"><strong>কুরিয়ার:</strong> ${escapePrintHtml(order.courierName || '-')} | <strong>ট্র্যাকিং:</strong> ${escapePrintHtml(order.trackingCode || '-')}</div>` : ''}
+        ${order.courierName || order.trackingCode ? `<div style="font-size:11px;margin-bottom:6px;"><strong>Courier:</strong> ${escapePrintHtml(order.courierName || '-')} | <strong>Tracking:</strong> ${escapePrintHtml(order.trackingCode || '-')}</div>` : ''}
         <div style="border-top:1px dashed #666;padding-top:6px;">
-          <div style="font-size:11px;font-weight:bold;margin-bottom:4px;">পণ্যসমূহ:</div>
+          <div style="font-size:11px;font-weight:bold;margin-bottom:4px;">Products:</div>
           ${itemsHtml}
         </div>
       </body></html>`;
@@ -360,27 +361,27 @@ export function AdminOrdersTab({
   const handleMoveToTrash = async (order: StoredOrder) => {
     try {
       await updateOrderDetailsAdmin(order.docId, { deletedAtMs: Date.now() }, order.trackingHash);
-      onSuccess(`অর্ডার #${order.orderId} ট্র্যাশে পাঠানো হয়েছে (৩০ দিন পর পর্যন্ত রিস্টোর করা যাবে)।`);
+      onSuccess(`Order #${order.orderId} Moved to trash (restorable up to 30 days).`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ট্র্যাশে পাঠানো যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to move to trash.');
     }
   };
 
   const handleRestoreOrder = async (order: StoredOrder) => {
     try {
       await updateOrderDetailsAdmin(order.docId, { deletedAtMs: null }, order.trackingHash);
-      onSuccess(`অর্ডার #${order.orderId} পুনরায় ফিরিয়ে আনা হয়েছে।`);
+      onSuccess(`Order #${order.orderId} Restored successfully.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'রিস্টোর করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to restore.');
     }
   };
 
   const handleDeletePermanent = async (order: StoredOrder) => {
     try {
       await deleteOrderPermanentlyAdmin(order.docId, order.trackingHash);
-      onSuccess(`অর্ডার #${order.orderId} স্থায়ীভাবে মুছে ফেলা হয়েছে।`);
+      onSuccess(`Order #${order.orderId} Permanently deleted.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'মুছে ফেলা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not delete.');
     }
   };
 
@@ -408,14 +409,14 @@ export function AdminOrdersTab({
     a.download = `mallika-orders-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    onSuccess('অর্ডার তালিকা CSV ফরম্যাটে ডাউনলোড হয়েছে।');
+    onSuccess('Order list CSV Downloaded in format.');
   };
 
   const handleCreateManualOrder = async (e: FormEvent) => {
     e.preventDefault();
     const chosen = products.find((p) => p.id === mProductId) || products[0];
     if (!mName.trim() || !mPhone.trim() || !mAddress.trim() || !chosen) {
-      onError('নাম, ফোন, ঠিকানা ও পণ্য নির্বাচন করুন।');
+      onError('Select name, phone, address, and product.');
       return;
     }
     setCreatingManual(true);
@@ -441,8 +442,8 @@ export function AdminOrdersTab({
           {
             productId: chosen.id,
             name: chosen.name,
-            size: chosen.sizes[0] || 'স্ট্যান্ডার্ড',
-            colorName: chosen.colors[0]?.name || 'ডিফল্ট',
+            size: chosen.sizes[0] || 'Standard',
+            colorName: chosen.colors[0]?.name || 'Default',
             quantity: qty,
             unitPrice: chosen.price,
             unitCost: chosen.costPrice,
@@ -456,9 +457,9 @@ export function AdminOrdersTab({
       setMNote('');
       setMQty(1);
       setShowManualModal(false);
-      onSuccess(`ম্যানুয়াল অর্ডার #${created.orderId} সফলভাবে তৈরি হয়েছে!`);
+      onSuccess(`Manual order #${created.orderId} Successfully created!`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ম্যানুয়াল অর্ডার তৈরি করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to create manual order.');
     } finally {
       setCreatingManual(false);
     }
@@ -469,10 +470,10 @@ export function AdminOrdersTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold text-[#1C1917]">
-            অর্ডার ম্যানেজমেন্ট ও কুরিয়ার বুকিং
+            Order management and courier booking
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            ৮টি স্ট্যাটাস, ফ্রড চেক স্কোর, কুরিয়ার বুকিং, ৪×৬ লেবেল প্রিন্ট ও প্রতি অর্ডারের লাভ হিসাব করুন।
+            8 statuses, fraud check score, courier booking, 4x6 label printing, and per-order profit calculation.
           </p>
         </div>
 
@@ -482,7 +483,7 @@ export function AdminOrdersTab({
             onClick={() => setShowManualModal(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#171310] hover:bg-[#7A1C32] rounded-xl cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> নতুন অর্ডার
+            <Plus className="w-4 h-4" /> New Order
           </button>
           <button
             type="button"
@@ -497,7 +498,7 @@ export function AdminOrdersTab({
               onClick={() => onOpenCashMemo()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1C1917] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DED6C8] rounded-xl cursor-pointer"
             >
-              <Receipt className="w-3.5 h-3.5 text-[#7A1C32]" /> ক্যাশ মেমো
+              <Receipt className="w-3.5 h-3.5 text-[#7A1C32]" /> Cash memo
             </button>
           )}
           {onOpenMonthlyReport && !isModerator && (
@@ -506,7 +507,7 @@ export function AdminOrdersTab({
               onClick={onOpenMonthlyReport}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#7A1C32] hover:bg-[#5E1425] rounded-xl cursor-pointer"
             >
-              <TrendingUp className="w-3.5 h-3.5" /> মাসিক হিসাব
+              <TrendingUp className="w-3.5 h-3.5" /> Monthly statement
             </button>
           )}
         </div>
@@ -519,7 +520,7 @@ export function AdminOrdersTab({
             <ShoppingBag className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-[#78716C]">লাইভ পণ্য</p>
+            <p className="text-xs text-[#78716C]">Live Products</p>
             <p className="text-lg font-bold text-[#1C1917] tabular-nums">
               {kpis.liveProducts} / {products.length}
             </p>
@@ -530,8 +531,8 @@ export function AdminOrdersTab({
             <Package className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-[#78716C]">নতুন অর্ডার</p>
-            <p className="text-lg font-bold text-[#1C1917] tabular-nums">{kpis.newOrders}টি</p>
+            <p className="text-xs text-[#78716C]">New Order</p>
+            <p className="text-lg font-bold text-[#1C1917] tabular-nums">{kpis.newOrders}items</p>
           </div>
         </div>
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] flex items-center gap-3">
@@ -539,7 +540,7 @@ export function AdminOrdersTab({
             <TrendingUp className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-[#78716C]">মোট বিক্রয়</p>
+            <p className="text-xs text-[#78716C]">Total sales</p>
             <p className="text-lg font-bold text-[#1C1917] tabular-nums truncate">
               {formatBDT(kpis.totalRevenue, 'bn')}
             </p>
@@ -550,8 +551,8 @@ export function AdminOrdersTab({
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-[#78716C]">সক্রিয় কুইজ</p>
-            <p className="text-lg font-bold text-[#1C1917] tabular-nums">{kpis.activeQuizzes}টি</p>
+            <p className="text-xs text-[#78716C]">Active quiz</p>
+            <p className="text-lg font-bold text-[#1C1917] tabular-nums">{kpis.activeQuizzes}items</p>
           </div>
         </div>
       </div>
@@ -568,7 +569,7 @@ export function AdminOrdersTab({
                 : 'bg-[#FAF8F4] text-[#57534E] border-[#DED6C8]'
             }`}
           >
-            সব ({activeOrders.length})
+            All ({activeOrders.length})
           </button>
           {ORDER_STATUSES.map((st) => {
             const count = activeOrders.filter((o) => o.status === st).length;
@@ -583,7 +584,7 @@ export function AdminOrdersTab({
                     : 'bg-[#FAF8F4] text-[#57534E] border-[#DED6C8]'
                 }`}
               >
-                {st} ({count})
+                {getOrderStatusLabel(st)} ({count})
               </button>
             );
           })}
@@ -596,7 +597,7 @@ export function AdminOrdersTab({
                 : 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
             }`}
           >
-            <Trash2 className="w-3 h-3" /> ট্র্যাশ ({trashOrders.length})
+            <Trash2 className="w-3 h-3" /> Trash ({trashOrders.length})
           </button>
         </div>
 
@@ -606,7 +607,7 @@ export function AdminOrdersTab({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="অর্ডার আইডি, নাম, ফোন বা ট্র্যাকিং কোড খুঁজুন..."
+            placeholder="Search by order ID, name, phone, or tracking code..."
             className="w-full pl-10 pr-4 py-2 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
           />
         </div>
@@ -616,7 +617,7 @@ export function AdminOrdersTab({
       {filteredOrders.length === 0 ? (
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-12 text-center space-y-2">
           <Package className="w-8 h-8 mx-auto text-[#A89E91]" />
-          <p className="text-base font-semibold text-[#1C1917]">কোনো অর্ডার পাওয়া যায়নি</p>
+          <p className="text-base font-semibold text-[#1C1917]">No orders found</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -650,12 +651,12 @@ export function AdminOrdersTab({
                         STATUS_BADGE_STYLE[order.status] || 'bg-[#F2F0EC] text-[#57534E]'
                       }`}
                     >
-                      {order.status}
+                      {getOrderStatusLabel(order.status)}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-lg border ${fraud.cls}`}
                     >
-                      {fraud.label.includes('ঝুঁকি') || fraud.label.includes('ব্লক') ? (
+                      {fraud.label.includes('Risk') || fraud.label.includes('Block') ? (
                         <ShieldAlert className="w-3 h-3" />
                       ) : (
                         <CheckCircle2 className="w-3 h-3" />
@@ -669,14 +670,14 @@ export function AdminOrdersTab({
                     <a
                       href={`tel:${order.phone}`}
                       className="p-2 rounded-xl bg-[#FAF8F4] border border-[#DED6C8] text-[#1C1917] hover:bg-[#EFE9DF]"
-                      title="কল করুন"
+                      title="Call"
                     >
                       <Phone className="w-3.5 h-3.5" />
                     </a>
                     <a
                       href={buildWhatsappUrl(
                         order.phone,
-                        `আসসালামু আলাইকুম ${order.customerName}, আপনার অর্ডার #${order.orderId} (${order.status}) সম্পর্কে Mallika Fashion House থেকে যোগাযোগ করছি।`,
+                        `Assalamu Alaikum ${order.customerName}, we are reaching out from Mallika Fashion House regarding your order #${order.orderId} (${getOrderStatusLabel(order.status)}).`,
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -689,9 +690,9 @@ export function AdminOrdersTab({
                       type="button"
                       onClick={() => handlePrintParcelLabel(order)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] bg-[#FAF8F4] border border-[#DED6C8] rounded-xl cursor-pointer"
-                      title="৪×৬ পার্সেল লেবেল প্রিন্ট"
+                      title="4x6 parcel label print"
                     >
-                      <Printer className="w-3.5 h-3.5" /> লেবেল
+                      <Printer className="w-3.5 h-3.5" /> Label
                     </button>
                     {onOpenCashMemo && (
                       <button
@@ -699,7 +700,7 @@ export function AdminOrdersTab({
                         onClick={() => onOpenCashMemo(order.orderId)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#7A1C32] bg-[#FDF2F4] border border-[#FBCFE8] rounded-xl cursor-pointer"
                       >
-                        <Receipt className="w-3.5 h-3.5" /> মেমো
+                        <Receipt className="w-3.5 h-3.5" /> Invoice
                       </button>
                     )}
 
@@ -710,7 +711,7 @@ export function AdminOrdersTab({
                           onClick={() => void handleRestoreOrder(order)}
                           className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-[#166534] text-white rounded-xl cursor-pointer"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" /> রিস্টোর
+                          <RotateCcw className="w-3.5 h-3.5" /> Restore
                         </button>
                         {!isModerator && (
                           <button
@@ -718,7 +719,7 @@ export function AdminOrdersTab({
                             onClick={() => void handleDeletePermanent(order)}
                             className="px-2.5 py-1.5 text-xs font-bold bg-[#991B1B] text-white rounded-xl cursor-pointer"
                           >
-                            স্থায়ী মুছুন
+                            Delete permanently
                           </button>
                         )}
                       </div>
@@ -732,7 +733,7 @@ export function AdminOrdersTab({
                       >
                         {ORDER_STATUSES.map((st) => (
                           <option key={st} value={st}>
-                            {st}
+                            {getOrderStatusLabel(st)}
                           </option>
                         ))}
                       </select>
@@ -772,13 +773,13 @@ export function AdminOrdersTab({
                     {order.discountAmount && order.discountAmount > 0 ? (
                       <div className="flex justify-between text-[#166534] font-semibold">
                         <span className="inline-flex items-center gap-1">
-                          <Tag className="w-3 h-3" /> কুপন ({order.couponCode})
+                          <Tag className="w-3 h-3" /> Coupon ({order.couponCode})
                         </span>
                         <span className="tabular-nums">-{formatBDT(order.discountAmount, 'bn')}</span>
                       </div>
                     ) : null}
                     <div className="pt-1.5 border-t border-[#EFE9DF] flex justify-between text-sm font-bold text-[#7A1C32]">
-                      <span>মোট বিল</span>
+                      <span>Total Bill</span>
                       <span className="tabular-nums">{formatBDT(order.total, 'bn')}</span>
                     </div>
                   </div>
@@ -792,7 +793,7 @@ export function AdminOrdersTab({
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7A1C32] cursor-pointer"
                   >
                     {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    <span>{isExpanded ? 'বিস্তারিত বন্ধ করুন' : 'কুরিয়ার, লাভ, নোট ও টাইমলাইন'}</span>
+                    <span>{isExpanded ? 'Hide details' : 'Courier, profit, notes, and timeline'}</span>
                   </button>
 
                   {statusFilter !== 'trash' && (
@@ -801,7 +802,7 @@ export function AdminOrdersTab({
                       onClick={() => void handleMoveToTrash(order)}
                       className="inline-flex items-center gap-1 text-xs text-[#991B1B] hover:underline cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> ট্র্যাশে পাঠান
+                      <Trash2 className="w-3.5 h-3.5" /> Move to trash
                     </button>
                   )}
                 </div>
@@ -811,7 +812,7 @@ export function AdminOrdersTab({
                   <div className="p-4 rounded-xl bg-[#FAF8F4] border border-[#E5DEC9] space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">কুরিয়ার নাম</label>
+                        <label className="block font-semibold text-[#57534E] mb-1">Courier name</label>
                         <input
                           type="text"
                           value={d.courierName}
@@ -820,17 +821,17 @@ export function AdminOrdersTab({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">ট্র্যাকিং কোড</label>
+                        <label className="block font-semibold text-[#57534E] mb-1">Tracking code</label>
                         <input
                           type="text"
                           value={d.trackingCode}
                           onChange={(e) => setDraftField(order, 'trackingCode', e.target.value)}
-                          placeholder="যেমন: SF-123456"
+                          placeholder="e.g.: SF-123456"
                           className="w-full px-3 py-2 bg-white border border-[#DED6C8] rounded-lg font-mono"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">ওজন (কেজি)</label>
+                        <label className="block font-semibold text-[#57534E] mb-1">Weight (kg)</label>
                         <input
                           type="number"
                           step="0.1"
@@ -844,7 +845,7 @@ export function AdminOrdersTab({
                     {!isModerator && (
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs items-end">
                         <div>
-                          <label className="block font-semibold text-[#57534E] mb-1">কুরিয়ার খরচ (৳)</label>
+                          <label className="block font-semibold text-[#57534E] mb-1">Courier charge (৳)</label>
                           <input
                             type="number"
                             value={d.courierCost}
@@ -853,7 +854,7 @@ export function AdminOrdersTab({
                           />
                         </div>
                         <div>
-                          <label className="block font-semibold text-[#57534E] mb-1">প্যাকেজিং খরচ (৳)</label>
+                          <label className="block font-semibold text-[#57534E] mb-1">Packaging Cost (৳)</label>
                           <input
                             type="number"
                             value={d.packagingCost}
@@ -862,7 +863,7 @@ export function AdminOrdersTab({
                           />
                         </div>
                         <div>
-                          <label className="block font-semibold text-[#57534E] mb-1">COD চার্জ (৳)</label>
+                          <label className="block font-semibold text-[#57534E] mb-1">COD Charge (৳)</label>
                           <input
                             type="number"
                             value={d.codCharge}
@@ -871,7 +872,7 @@ export function AdminOrdersTab({
                           />
                         </div>
                         <div className={`p-2 rounded-lg border text-center ${orderProfit >= 0 ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#166534]' : 'bg-[#FEE2E2] border-[#FCA5A5] text-[#991B1B]'}`}>
-                          <span className="block text-[10px] font-semibold">আনুমানিক লাভ</span>
+                          <span className="block text-[10px] font-semibold">Estimated profit</span>
                           <span className="text-sm font-bold tabular-nums">
                             {formatBDT(orderProfit, 'bn')}
                           </span>
@@ -881,7 +882,7 @@ export function AdminOrdersTab({
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">ঠিকানা (এডিটযোগ্য)</label>
+                        <label className="block font-semibold text-[#57534E] mb-1">Address (editable)</label>
                         <input
                           type="text"
                           value={d.address}
@@ -890,12 +891,12 @@ export function AdminOrdersTab({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">টিম ইন্টারনাল নোট</label>
+                        <label className="block font-semibold text-[#57534E] mb-1">Internal team note</label>
                         <input
                           type="text"
                           value={d.internalNote}
                           onChange={(e) => setDraftField(order, 'internalNote', e.target.value)}
-                          placeholder="যেমন: কল করে কনফার্ম করা হয়েছে"
+                          placeholder="e.g., Confirmed via phone"
                           className="w-full px-3 py-2 bg-white border border-[#DED6C8] rounded-lg"
                         />
                       </div>
@@ -907,20 +908,20 @@ export function AdminOrdersTab({
                         onClick={() => void handleSaveOrderDetails(order)}
                         className="px-4 py-2 bg-[#7A1C32] text-white text-xs font-bold rounded-xl cursor-pointer"
                       >
-                        আপডেট সংরক্ষণ করুন
+                        Save updates
                       </button>
                     </div>
 
                     {order.timeline && order.timeline.length > 0 && (
                       <div className="pt-2 border-t border-[#E5DEC9] space-y-1">
                         <p className="text-[11px] font-bold text-[#78716C] flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> অ্যাক্টিভিটি টাইমলাইন
+                          <Clock className="w-3 h-3" /> Activity timeline
                         </p>
                         {order.timeline.slice(0, 6).map((ev, i) => (
                           <div key={i} className="flex justify-between text-[11px] text-[#57534E]">
                             <span>• {ev.label}</span>
                             <span className="tabular-nums text-[#78716C]">
-                              {new Date(ev.atMs).toLocaleString('bn-BD', { dateStyle: 'short', timeStyle: 'short' })}
+                              {new Date(ev.atMs).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}
                             </span>
                           </div>
                         ))}
@@ -947,7 +948,7 @@ export function AdminOrdersTab({
             className="w-full max-w-md bg-white rounded-2xl p-5 space-y-3 shadow-2xl"
           >
             <div className="flex items-center justify-between pb-2 border-b border-[#E5DEC9]">
-              <h4 className="text-base font-bold text-[#1C1917]">ম্যানুয়াল অর্ডার এন্ট্রি</h4>
+              <h4 className="text-base font-bold text-[#1C1917]">Manual order entry</h4>
               <button type="button" onClick={() => setShowManualModal(false)} className="cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
@@ -957,7 +958,7 @@ export function AdminOrdersTab({
               required
               value={mName}
               onChange={(e) => setMName(e.target.value)}
-              placeholder="ক্রেতার নাম *"
+              placeholder="Customer Name *"
               className="w-full px-3 py-2 text-sm border border-[#DED6C8] rounded-xl"
             />
             <input
@@ -965,7 +966,7 @@ export function AdminOrdersTab({
               required
               value={mPhone}
               onChange={(e) => setMPhone(e.target.value)}
-              placeholder="মোবাইল নম্বর *"
+              placeholder="Mobile Number *"
               className="w-full px-3 py-2 text-sm border border-[#DED6C8] rounded-xl"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -974,8 +975,8 @@ export function AdminOrdersTab({
                 onChange={(e) => setMArea(e.target.value === 'outside' ? 'outside' : 'dhaka')}
                 className="px-3 py-2 text-sm border border-[#DED6C8] rounded-xl"
               >
-                <option value="dhaka">ঢাকার ভেতরে</option>
-                <option value="outside">ঢাকার বাইরে</option>
+                <option value="dhaka">Inside Dhaka</option>
+                <option value="outside">Outside Dhaka</option>
               </select>
               <input
                 type="number"
@@ -983,7 +984,7 @@ export function AdminOrdersTab({
                 max={50}
                 value={mQty}
                 onChange={(e) => setMQty(Number(e.target.value) || 1)}
-                placeholder="পরিমাণ"
+                placeholder="Qty"
                 className="px-3 py-2 text-sm border border-[#DED6C8] rounded-xl tabular-nums"
               />
             </div>
@@ -1003,14 +1004,14 @@ export function AdminOrdersTab({
               required
               value={mAddress}
               onChange={(e) => setMAddress(e.target.value)}
-              placeholder="সম্পূর্ণ ঠিকানা *"
+              placeholder="Complete address *"
               className="w-full px-3 py-2 text-sm border border-[#DED6C8] rounded-xl"
             />
             <input
               type="text"
               value={mNote}
               onChange={(e) => setMNote(e.target.value)}
-              placeholder="নোট (ঐচ্ছিক)"
+              placeholder="Note (optional)"
               className="w-full px-3 py-2 text-sm border border-[#DED6C8] rounded-xl"
             />
             <button
@@ -1018,7 +1019,7 @@ export function AdminOrdersTab({
               disabled={creatingManual}
               className="w-full py-2.5 bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-bold rounded-xl cursor-pointer"
             >
-              {creatingManual ? 'তৈরি হচ্ছে...' : 'অর্ডার তৈরি করুন'}
+              {creatingManual ? 'Creating...' : 'Create order'}
             </button>
           </form>
         </div>

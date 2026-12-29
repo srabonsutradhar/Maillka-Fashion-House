@@ -33,15 +33,15 @@ const CATEGORY_META: Record<
   { label: string; badgeClass: string }
 > = {
   connection: {
-    label: 'পরে কানেক্ট করতে হবে',
+    label: 'To be connected later',
     badgeClass: 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]',
   },
   todo: {
-    label: 'কাজের তালিকা',
+    label: 'Task List',
     badgeClass: 'bg-[#DBEAFE] text-[#1E40AF] border-[#BFDBFE]',
   },
   general: {
-    label: 'সাধারণ নোট',
+    label: 'General Notes',
     badgeClass: 'bg-[#F3EFE6] text-[#57534E] border-[#E5DEC9]',
   },
 };
@@ -87,7 +87,7 @@ export function AdminNotesTab({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (title.trim().length < 2) {
-      onError('নোটের শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে।');
+      onError('Note title must be at least 2 characters.');
       return;
     }
     setSaving(true);
@@ -105,10 +105,10 @@ export function AdminNotesTab({
       );
       resetForm();
       onSuccess(
-        editingId ? 'নোট আপডেট করা হয়েছে।' : 'নতুন নোট সংরক্ষিত হয়েছে।',
+        editingId ? 'Note updated.' : 'New note saved.',
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'নোট সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to save note.');
     } finally {
       setSaving(false);
     }
@@ -125,10 +125,10 @@ export function AdminNotesTab({
     try {
       await toggleAdminNoteDone(note.id, !note.done);
       onSuccess(
-        !note.done ? 'নোটটি সম্পন্ন হিসেবে চিহ্নিত হয়েছে।' : 'নোটটি আবার বাকি তালিকায় নেওয়া হয়েছে।',
+        !note.done ? 'Note marked as completed.' : 'Note moved back to pending list.',
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'আপডেট করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not be updated.');
     }
   };
 
@@ -136,9 +136,9 @@ export function AdminNotesTab({
     try {
       await deleteAdminNote(note.id);
       if (editingId === note.id) resetForm();
-      onSuccess('নোটটি মুছে ফেলা হয়েছে।');
+      onSuccess('Note deleted.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'মুছে ফেলা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not delete.');
     }
   };
 
@@ -148,12 +148,12 @@ export function AdminNotesTab({
       const existingIds = new Set(notes.map((n) => n.id));
       const added = await seedDefaultConnectionNotesAdmin(user.uid, existingIds);
       if (added > 0) {
-        onSuccess(`${added}টি ডিফল্ট কানেকশন রিমাইন্ডার নোট যোগ হয়েছে।`);
+        onSuccess(`${added}Default connection reminder notes added.`);
       } else {
-        onSuccess('সব ডিফল্ট কানেকশন নোট আগেই যোগ করা আছে।');
+        onSuccess('All default connection notes are already added.');
       }
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ডিফল্ট নোট যোগ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to add default notes.');
     } finally {
       setSeeding(false);
     }
@@ -165,10 +165,10 @@ export function AdminNotesTab({
         <div>
           <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
             <NotebookPen className="w-5 h-5 text-[#7A1C32]" />
-            <span>নোট ও রিমাইন্ডার (পরে কানেক্ট করার তালিকা)</span>
+            <span>Notes and Reminders (Pending Connection List)</span>
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            যেসব API, ট্র্যাকিং বা সেটআপ পরে যুক্ত করতে চান সেগুলো এখানে লিখে রাখুন। কাজ শেষ হলে টিক দিয়ে সম্পন্ন চিহ্নিত করতে পারবেন।
+            Items to API, Note down tracking or setup items you wish to add later here. Mark tasks as complete by ticking them when finished.
           </p>
         </div>
 
@@ -182,8 +182,8 @@ export function AdminNotesTab({
             <RotateCcw className="w-3.5 h-3.5" />
             <span>
               {seeding
-                ? 'যোগ হচ্ছে...'
-                : `ডিফল্ট কানেকশন নোট যোগ করুন (${missingDefaultsCount})`}
+                ? 'Adding...'
+                : `Add Default Connection Notes (${missingDefaultsCount})`}
             </span>
           </button>
         )}
@@ -193,7 +193,7 @@ export function AdminNotesTab({
       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FFF8EB] border border-[#F5DDA7] text-xs text-[#78350F]">
         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
         <p className="leading-relaxed">
-          <strong>নিরাপত্তা পরামর্শ:</strong> এখানে শুধু মনে রাখার জন্য কী কানেক্ট করতে হবে তা লিখে রাখুন। আসল গোপন API কী, Bot Token বা পাসওয়ার্ড কখনো নোটের ভেতর পেস্ট করবেন না।
+          <strong>Security Advice:</strong> Keep reminders of what needs to be connected only. Actual secret API keys, Bot Token or passwords should never be pasted inside notes.
         </p>
       </div>
 
@@ -204,7 +204,7 @@ export function AdminNotesTab({
       >
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-[#1C1917]">
-            {editingId ? 'নোট সম্পাদনা করুন' : 'নতুন নোট বা রিমাইন্ডার লিখুন'}
+                        {editingId ? 'Edit Note' : 'Write New Note or Reminder'}
           </h4>
           {editingId && (
             <button
@@ -213,7 +213,7 @@ export function AdminNotesTab({
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
-              <span>বাতিল</span>
+              <span>Cancel</span>
             </button>
           )}
         </div>
@@ -224,7 +224,7 @@ export function AdminNotesTab({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="শিরোনাম (যেমন: Telegram Bot যোগ করতে হবে) *"
+            placeholder="Title (e.g.: Telegram Bot Must be added) *"
             className="md:col-span-2 px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
           />
           <select
@@ -232,9 +232,9 @@ export function AdminNotesTab({
             onChange={(e) => setCategory(e.target.value as AdminNoteCategory)}
             className="px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl cursor-pointer focus:outline-none focus:border-[#7A1C32]"
           >
-            <option value="connection">পরে কানেক্ট করতে হবে</option>
-            <option value="todo">কাজের তালিকা</option>
-            <option value="general">সাধারণ নোট</option>
+            <option value="connection">To be connected later</option>
+            <option value="todo">Task List</option>
+            <option value="general">General Notes</option>
           </select>
         </div>
 
@@ -242,7 +242,7 @@ export function AdminNotesTab({
           rows={3}
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder="বিস্তারিত নোট লিখুন (যেমন: কোথা থেকে কী সংগ্রহ করতে হবে, কোন পেজে যোগ করবেন)..."
+          placeholder="Write detailed notes (e.g., source of collection, page to add to)..."
           className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
         />
 
@@ -254,10 +254,10 @@ export function AdminNotesTab({
           <Plus className="w-4 h-4" />
           <span>
             {saving
-              ? 'সংরক্ষণ হচ্ছে...'
+              ? 'Saving...'
               : editingId
-                ? 'পরিবর্তন সেভ করুন'
-                : 'নোট সংরক্ষণ করুন'}
+                ? 'Save Changes'
+                : 'Save Note'}
           </span>
         </button>
       </form>
@@ -266,9 +266,9 @@ export function AdminNotesTab({
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            { key: 'all', label: `সব (${notes.length})` },
-            { key: 'pending', label: `বাকি (${pendingCount})` },
-            { key: 'done', label: `সম্পন্ন (${doneCount})` },
+            { key: 'all', label: `All (${notes.length})` },
+            { key: 'pending', label: `Due (${pendingCount})` },
+            { key: 'done', label: `Completed (${doneCount})` },
           ] as const
         ).map((tab) => (
           <button
@@ -291,7 +291,7 @@ export function AdminNotesTab({
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-8 text-center space-y-3">
           <Link2 className="w-8 h-8 mx-auto text-[#A8A29E]" />
           <p className="text-sm font-semibold text-[#1C1917]">
-            এই তালিকায় কোনো নোট নেই।
+            No notes in this list.
           </p>
           {notes.length === 0 && (
             <button
@@ -300,7 +300,7 @@ export function AdminNotesTab({
               onClick={() => void handleSeedDefaults()}
               className="px-4 py-2 text-xs font-semibold bg-[#7A1C32] text-white rounded-xl cursor-pointer"
             >
-              পেন্ডিং কানেকশনগুলোর নোট অটো-যোগ করুন
+              Auto-add notes for pending connections
             </button>
           )}
         </div>
@@ -354,8 +354,8 @@ export function AdminNotesTab({
                       )}
                       {note.updatedAtMs ? (
                         <p className="text-[11px] text-[#9CA3AF] tabular-nums">
-                          আপডেট:{' '}
-                          {new Date(note.updatedAtMs).toLocaleString('bn-BD', {
+                          Update:{' '}
+                          {new Date(note.updatedAtMs).toLocaleString('en-US', {
                             dateStyle: 'medium',
                             timeStyle: 'short',
                           })}
@@ -368,7 +368,7 @@ export function AdminNotesTab({
                     <button
                       type="button"
                       onClick={() => handleStartEdit(note)}
-                      aria-label="সম্পাদনা করুন"
+                      aria-label="Edit"
                       className="p-2 text-[#57534E] hover:text-[#7A1C32] hover:bg-[#FAF8F4] rounded-lg cursor-pointer"
                     >
                       <Edit3 className="w-4 h-4" />
@@ -376,7 +376,7 @@ export function AdminNotesTab({
                     <button
                       type="button"
                       onClick={() => void handleDelete(note)}
-                      aria-label="মুছে ফেলুন"
+                      aria-label="Delete"
                       className="p-2 text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-lg cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />

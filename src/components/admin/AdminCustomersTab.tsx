@@ -103,13 +103,13 @@ export function AdminCustomersTab({
     try {
       if (blockedSet.has(c.phoneKey)) {
         await removeBlockedPhoneAdmin(c.phoneKey);
-        onSuccess(`${c.phone} আনব্লক করা হয়েছে।`);
+        onSuccess(`${c.phone} has been unblocked.`);
       } else {
-        await addBlockedPhoneAdmin(c.phone, 'CRM থেকে ব্লক করা হয়েছে');
-        onSuccess(`${c.phone} ব্লকলিস্টে যুক্ত করা হয়েছে।`);
+        await addBlockedPhoneAdmin(c.phone, 'CRM Blocked from');
+        onSuccess(`${c.phone} Added to blacklist.`);
       }
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not be changed.');
     } finally {
       setBusyKey(null);
     }
@@ -121,10 +121,10 @@ export function AdminCustomersTab({
         <div>
           <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
             <Users className="w-5 h-5 text-[#7A1C32]" />
-            <span>কাস্টমার তালিকা ও CRM</span>
+            <span>Customer List and CRM</span>
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            মোবাইল নম্বর অনুযায়ী প্রতিটি ক্রেতার মোট অর্ডার, ডেলিভারি সফলতার হার ও VIP স্ট্যাটাস দেখুন।
+            View total orders, delivery success rate, and VIP status for each customer by mobile number.
           </p>
         </div>
 
@@ -134,7 +134,7 @@ export function AdminCustomersTab({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="নাম বা ফোন নম্বর খুঁজুন..."
+            placeholder="Search by name or phone number..."
             className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#DED6C8] rounded-xl focus:outline-none focus:border-[#7A1C32]"
           />
         </div>
@@ -142,20 +142,20 @@ export function AdminCustomersTab({
 
       {filtered.length === 0 ? (
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-12 text-center text-sm text-[#57534E]">
-          কোনো কাস্টমার পাওয়া যায়নি।
+          No customers found.
         </div>
       ) : (
         <div className="overflow-x-auto bg-white border border-[#E5DEC9] rounded-2xl">
           <table className="w-full text-left text-sm">
             <thead className="bg-[#FAF8F4] border-b border-[#E5DEC9] text-xs font-bold text-[#57534E]">
               <tr>
-                <th className="px-4 py-3">ক্রেতা</th>
-                <th className="px-4 py-3">অর্ডার</th>
-                <th className="px-4 py-3">ডেলিভারি / বাতিল</th>
-                <th className="px-4 py-3">সফলতা</th>
-                <th className="px-4 py-3">মোট খরচ</th>
-                <th className="px-4 py-3">সর্বশেষ অর্ডার</th>
-                {!isModerator && <th className="px-4 py-3 text-right">অ্যাকশন</th>}
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Order</th>
+                <th className="px-4 py-3">Delivery / Cancelled</th>
+                <th className="px-4 py-3">Success</th>
+                <th className="px-4 py-3">Total Cost</th>
+                <th className="px-4 py-3">Latest Order</th>
+                {!isModerator && <th className="px-4 py-3 text-right">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFE9DF]">
@@ -175,7 +175,7 @@ export function AdminCustomersTab({
                         )}
                         {isBlocked && (
                           <span className="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#991B1B] text-[10px] font-bold">
-                            ব্লকড
+                            Blocked
                           </span>
                         )}
                       </div>
@@ -187,7 +187,7 @@ export function AdminCustomersTab({
                         {c.phone}
                       </a>
                     </td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">{c.totalOrders}টি</td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">{c.totalOrders}items</td>
                     <td className="px-4 py-3 tabular-nums">
                       <span className="text-[#166534] font-semibold">{c.delivered}</span>
                       {' / '}
@@ -224,11 +224,11 @@ export function AdminCustomersTab({
                         >
                           {isBlocked ? (
                             <>
-                              <ShieldCheck className="w-3.5 h-3.5" /> আনব্লক
+                              <ShieldCheck className="w-3.5 h-3.5" /> Unblock
                             </>
                           ) : (
                             <>
-                              <Ban className="w-3.5 h-3.5" /> ব্লক
+                              <Ban className="w-3.5 h-3.5" /> Block
                             </>
                           )}
                         </button>

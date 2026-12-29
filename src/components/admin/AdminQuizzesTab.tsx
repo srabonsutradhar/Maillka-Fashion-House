@@ -39,18 +39,18 @@ export function AdminQuizzesTab({
 
     const cleanOpts = editingQuiz.options.map((o) => o.trim()).filter(Boolean);
     if (editingQuiz.question.trim().length < 4) {
-      onError('কমপক্ষে ৪ অক্ষরের কুইজ প্রশ্ন লিখুন।');
+      onError('Please write a quiz question with at least 4 characters.');
       return;
     }
     if (cleanOpts.length < 2) {
-      onError('কমপক্ষে ২টি উত্তর অপশন লিখুন।');
+      onError('Please enter at least 2 answer options.');
       return;
     }
 
     const startAtMs = parseDateTimeLocalValue(startInput);
     const endAtMs = parseDateTimeLocalValue(endInput);
     if (startAtMs && endAtMs && endAtMs <= startAtMs) {
-      onError('কুইজ শেষ হওয়ার সময় শুরুর সময়ের পরে হতে হবে।');
+      onError('Quiz end time must be after the start time.');
       return;
     }
 
@@ -69,9 +69,9 @@ export function AdminQuizzesTab({
       setEditingQuiz(null);
       setStartInput('');
       setEndInput('');
-      onSuccess('কুইজ ও কুপন পুরস্কার লাইভ সেভ হয়েছে!');
+      onSuccess('Quiz and coupon reward saved live!');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'কুইজ সেভ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Failed to save quiz.');
     } finally {
       setSavingQuiz(false);
     }
@@ -83,14 +83,14 @@ export function AdminQuizzesTab({
       <div className="bg-white border border-[#E6DFD3] rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-xs">
         <div className="space-y-1">
           <h3 className="text-lg font-bold text-[#1C1917]">
-            ক্রেতাদের কুইজ ও ডিসকাউন্ট কুপন স্টুডিও
+            Customer Quiz and Discount Coupon Studio
           </h3>
           <p className="text-sm text-[#57534E]">
-            এখানে তৈরি করা কুইজ ক্রেতার প্রোফাইলে দেখা যাবে। সঠিক উত্তর দিলে তারা স্বয়ংক্রিয়ভাবে ভেরিফাইড ডিসকাউন্ট কুপন পাবেন।
+            Quizzes created here will appear on the customer profile. Correct answers automatically grant verified discount coupons.
           </p>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#FAF4EC] text-[#7A1C32] border border-[#D4AF37]/40 mt-1">
             <Lock className="w-3 h-3" />
-            <span>প্ল্যাটফর্ম-চালিত — কোনো সেলার এই কুইজ ভাউচার বন্ধ করতে পারবে না</span>
+            <span>Platform-driven — no seller can disable this quiz voucher</span>
           </span>
         </div>
 
@@ -102,18 +102,18 @@ export function AdminQuizzesTab({
                 try {
                   const count = await seedStarterQuizzesIfEmpty(user.uid);
                   if (count > 0) {
-                    onSuccess(`${count}টি নমুনা কুইজ তৈরি হয়েছে।`);
+                    onSuccess(`${count}Sample quizzes created.`);
                   }
                 } catch (err) {
                   onError(
-                    err instanceof Error ? err.message : 'নমুনা কুইজ তৈরি করা যায়নি।',
+                    err instanceof Error ? err.message : 'Failed to create sample quiz.',
                   );
                 }
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold bg-[#FAF4EC] hover:bg-[#EFE6D8] border border-[#D4AF37]/50 text-[#7A1C32] rounded-xl transition-colors cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              <span>নমুনা কুইজ যোগ করুন</span>
+              <span>Add Sample Quiz</span>
             </button>
           )}
           <button
@@ -124,7 +124,7 @@ export function AdminQuizzesTab({
                 question: '',
                 options: ['', '', '', ''],
                 correctOptionIndex: 0,
-                rewardTitle: 'বিশেষ কুইজ পুরস্কার: ৳ ১০০ ছাড়',
+                rewardTitle: 'Special Quiz Reward: ৳ 100 Off',
                 couponCode: `QUIZ${Date.now().toString().slice(-4)}`,
                 discountType: 'fixed',
                 discountValue: 100,
@@ -138,7 +138,7 @@ export function AdminQuizzesTab({
             className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>নতুন কুইজ তৈরি</span>
+            <span>Create New Quiz</span>
           </button>
         </div>
       </div>
@@ -155,7 +155,7 @@ export function AdminQuizzesTab({
                 <Award className="w-4 h-4" />
               </div>
               <h4 className="text-base font-bold text-[#1C1917]">
-                কুইজ ও কুপন পুরস্কার সম্পাদনা
+                Edit Quiz and Coupon Reward
               </h4>
             </div>
             <button
@@ -163,13 +163,13 @@ export function AdminQuizzesTab({
               onClick={() => setEditingQuiz(null)}
               className="px-3 py-1.5 text-sm font-medium text-[#57534E] hover:text-[#1C1917] bg-[#FAF8F4] rounded-lg cursor-pointer"
             >
-              বাতিল করুন
+              Cancel
             </button>
           </div>
 
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-              কুইজের প্রশ্ন *
+              Quiz Question *
             </label>
             <input
               type="text"
@@ -179,14 +179,14 @@ export function AdminQuizzesTab({
               onChange={(e) =>
                 setEditingQuiz({ ...editingQuiz, question: e.target.value })
               }
-              placeholder="যেমন: ঢাকাই জামদানি শাড়ি মূলত কোন অঞ্চলে বোনা হয়?"
+              placeholder="Example: In which region are traditional Jamdani sarees primarily woven?"
               className="w-full px-4 py-3 text-[15px] text-[#1C1917] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
 
           <div className="space-y-2.5">
             <span className="block text-sm font-semibold text-[#1C1917]">
-              উত্তর অপশনসমূহ (পাশের বৃত্তে সঠিক উত্তর চিহ্নিত করুন)
+              Answer Options (select the correct answer in the adjacent circle))
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {editingQuiz.options.map((opt, idx) => (
@@ -208,7 +208,7 @@ export function AdminQuizzesTab({
                         correctOptionIndex: idx,
                       })
                     }
-                    aria-label={`সঠিক উত্তর অপশন ${idx + 1}`}
+                    aria-label={`Correct Answer Option ${idx + 1}`}
                     className="w-4 h-4 ml-1.5 accent-[#166534] cursor-pointer"
                   />
                   <input
@@ -220,7 +220,7 @@ export function AdminQuizzesTab({
                       nextOpts[idx] = e.target.value;
                       setEditingQuiz({ ...editingQuiz, options: nextOpts });
                     }}
-                    placeholder={`অপশন ${idx + 1}${idx < 2 ? ' *' : ' (ঐচ্ছিক)'}`}
+                    placeholder={`Option ${idx + 1}${idx < 2 ? ' *' : ' (Optional)'}`}
                     className="flex-1 px-2.5 py-2 text-sm bg-transparent focus:outline-none"
                   />
                 </div>
@@ -231,7 +231,7 @@ export function AdminQuizzesTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                কুপন কোড (ইংরেজি বড় অক্ষর/সংখ্যা) *
+                Coupon Code (uppercase letters/numbers)) *
               </label>
               <input
                 type="text"
@@ -251,7 +251,7 @@ export function AdminQuizzesTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                পুরস্কারের শিরোনাম *
+                Reward Title *
               </label>
               <input
                 type="text"
@@ -264,7 +264,7 @@ export function AdminQuizzesTab({
                     rewardTitle: e.target.value,
                   })
                 }
-                placeholder="ঐতিহ্য কুপন: ৳ ১৫০ ছাড়"
+                placeholder="Heritage Coupon: ৳ 150 Off"
                 className="w-full px-4 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#7A1C32]"
               />
             </div>
@@ -273,7 +273,7 @@ export function AdminQuizzesTab({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                ডিসকাউন্ট ধরন
+                Discount Type
               </label>
               <select
                 value={editingQuiz.discountType}
@@ -285,13 +285,13 @@ export function AdminQuizzesTab({
                 }
                 className="w-full px-3.5 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
               >
-                <option value="fixed">নির্দিষ্ট টাকা (৳)</option>
-                <option value="percent">শতাংশ (%)</option>
+                <option value="fixed">Fixed Amount (৳)</option>
+                <option value="percent">Percentage (%)</option>
               </select>
             </div>
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                ছাড়ের পরিমাণ ({editingQuiz.discountType === 'percent' ? '%' : '৳'})
+                Discount Value ({editingQuiz.discountType === 'percent' ? '%' : '৳'})
               </label>
               <input
                 type="number"
@@ -310,7 +310,7 @@ export function AdminQuizzesTab({
             </div>
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                সর্বনিম্ন অর্ডার (৳)
+                Minimum Order (৳)
               </label>
               <input
                 type="number"
@@ -332,7 +332,7 @@ export function AdminQuizzesTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                শুরুর তারিখ ও সময় (ঐচ্ছিক)
+                Start Date & Time (Optional))
               </label>
               <input
                 type="datetime-local"
@@ -343,7 +343,7 @@ export function AdminQuizzesTab({
             </div>
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                শেষ হওয়ার তারিখ ও সময় (ঐচ্ছিক)
+                End Date & Time (Optional))
               </label>
               <input
                 type="datetime-local"
@@ -364,7 +364,7 @@ export function AdminQuizzesTab({
                 }
                 className="w-4 h-4 accent-[#7A1C32]"
               />
-              <span>ক্রেতাদের প্রোফাইলে চালু রাখুন</span>
+              <span>Keep active on customer profiles</span>
             </label>
 
             <button
@@ -373,7 +373,7 @@ export function AdminQuizzesTab({
               className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-[#7A1C32] hover:bg-[#5E1425] disabled:opacity-60 text-white text-sm font-semibold rounded-xl cursor-pointer"
             >
               <Globe className="w-4 h-4" />
-              <span>{savingQuiz ? 'সেভ হচ্ছে...' : 'কুইজ সেভ ও লাইভ করুন'}</span>
+                          <span>{savingQuiz ? 'Saving...' : 'Save and Publish Quiz'}</span>
             </button>
           </div>
         </form>
@@ -382,7 +382,7 @@ export function AdminQuizzesTab({
       {/* Quizzes List */}
       {quizzes.length === 0 ? (
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-10 text-center text-sm text-[#57534E]">
-          এখনো কোনো কুইজ তৈরি করা হয়নি। ওপরের &ldquo;নতুন কুইজ তৈরি&rdquo; বা &ldquo;নমুনা কুইজ যোগ করুন&rdquo; বাটনে ক্লিক করুন।
+          No quizzes created yet. Click the &ldquo;Create New Quiz&rdquo; or &ldquo;Add Sample Quiz&rdquo; click the button.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -399,8 +399,8 @@ export function AdminQuizzesTab({
                     </span>
                     <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#166534]">
                       {q.discountType === 'percent'
-                        ? `${q.discountValue}% ছাড়`
-                        : `${formatBDT(q.discountValue, 'bn')} ছাড়`}
+                        ? `${q.discountValue}% Discount`
+                        : `${formatBDT(q.discountValue, 'bn')} Discount`}
                     </span>
                   </div>
                   <span
@@ -415,12 +415,12 @@ export function AdminQuizzesTab({
                     }`}
                   >
                     {getQuizPhase(q) === 'live'
-                      ? 'সক্রিয়'
+                      ? 'Active'
                       : getQuizPhase(q) === 'upcoming'
-                        ? 'আসন্ন'
+                        ? 'Upcoming'
                         : getQuizPhase(q) === 'ended'
-                          ? 'মেয়াদোত্তীর্ণ'
-                          : 'বন্ধ'}
+                          ? 'Expired'
+                          : 'Off'}
                   </span>
                 </div>
 
@@ -429,13 +429,13 @@ export function AdminQuizzesTab({
                 </h4>
 
                 <p className="text-sm text-[#57534E]">
-                  সঠিক উত্তর:{' '}
+                  Correct Answer:{' '}
                   <strong className="text-[#166534]">
                     {q.options[q.correctOptionIndex] || '—'}
                   </strong>
                 </p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#78716C] tabular-nums">
-                  <span>সর্বনিম্ন অর্ডার: {formatBDT(q.minOrderAmount, 'bn')}</span>
+                  <span>Minimum Order: {formatBDT(q.minOrderAmount, 'bn')}</span>
                   {(q.startAtMs || q.endAtMs) && (
                     <span className="inline-flex items-center gap-1">
                       <CalendarClock className="w-3.5 h-3.5 text-[#7A1C32]" />
@@ -464,21 +464,21 @@ export function AdminQuizzesTab({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DFD7CA] rounded-xl cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>এডিট</span>
+                  <span>Edit</span>
                 </button>
                 <button
                   type="button"
                   onClick={async () => {
                     try {
                       await deleteQuizAdmin(q.id);
-                      onSuccess('কুইজটি মুছে ফেলা হয়েছে।');
+                      onSuccess('Quiz has been deleted.');
                     } catch (err) {
                       onError(
-                        err instanceof Error ? err.message : 'কুইজ মুছা যায়নি।',
+                        err instanceof Error ? err.message : 'Failed to delete quiz.',
                       );
                     }
                   }}
-                  aria-label="কুইজ মুছুন"
+                  aria-label="Delete Quiz"
                   className="p-2 text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-xl transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />

@@ -73,7 +73,7 @@ export function SellerPromoCodesCard({
       .toUpperCase()
       .replace(/[^A-Z0-9_-]/g, '');
     if (cleanCode.length < 3 || cleanCode.length > 24) {
-      onError('প্রমো কোড ৩–২৪ অক্ষরের (A-Z, 0-9, -, _) হতে হবে।');
+      onError('Promo code must be 3–24 characters (A-Z, 0-9, -, _) Long.');
       return;
     }
 
@@ -81,8 +81,8 @@ export function SellerPromoCodesCard({
     if (val < 1 || (discountType === 'percent' && val > 60)) {
       onError(
         discountType === 'percent'
-          ? 'শতকরা ছাড় ১% থেকে ৬০%-এর মধ্যে দিন।'
-          : 'ছাড়ের পরিমাণ কমপক্ষে ১ টাকা দিন।',
+          ? 'Enter percentage discount between 1% and 60%.'
+          : 'Set discount amount to at least 1.',
       );
       return;
     }
@@ -91,7 +91,7 @@ export function SellerPromoCodesCard({
     const startAtMs = parseDateTimeLocalValue(startLocal);
     const endAtMs = parseDateTimeLocalValue(endLocal);
     if (startAtMs && endAtMs && endAtMs <= startAtMs) {
-      onError('শেষের সময় শুরুর সময়ের পর হতে হবে।');
+      onError('End time must be after start time.');
       return;
     }
 
@@ -118,12 +118,12 @@ export function SellerPromoCodesCard({
       setMinOrderAmount('500');
       setStartLocal('');
       setEndLocal('');
-      onStatus(`আপনার শপের প্রমো কোড "${cleanCode}" চালু করা হয়েছে!`);
+      onStatus(`Your shop promo code "${cleanCode}" Activated!`);
     } catch (err) {
       onError(
         err instanceof Error
           ? err.message
-          : 'প্রমো কোড সেভ করা যায়নি। এই কোডটি অন্য শপ ব্যবহার করে থাকলে নতুন নাম দিন।',
+          : 'Promo code could not be saved. If this code is already used by another shop, please choose a new name.',
       );
     } finally {
       setSaving(false);
@@ -138,11 +138,11 @@ export function SellerPromoCodesCard({
       await saveSellerPromo({ ...promo, active: !promo.active }, sellerUid);
       onStatus(
         !promo.active
-          ? `প্রমো কোড "${promo.code}" চালু হয়েছে।`
-          : `প্রমো কোড "${promo.code}" বন্ধ রাখা হয়েছে।`,
+          ? `Promo code "${promo.code}" has been activated.`
+          : `Promo code "${promo.code}" Has been disabled.`,
       );
     } catch {
-      onError('প্রমো কোডের অবস্থা পরিবর্তন করা যায়নি।');
+      onError('Promo code status could not be changed.');
     } finally {
       setBusyCode(null);
     }
@@ -154,9 +154,9 @@ export function SellerPromoCodesCard({
     onStatus('');
     try {
       await deleteSellerPromo(promoCode);
-      onStatus(`প্রমো কোড "${promoCode}" মুছে ফেলা হয়েছে।`);
+      onStatus(`Promo code "${promoCode}" Deleted successfully.`);
     } catch {
-      onError('প্রমো কোড মুছে ফেলা যায়নি।');
+      onError('Promo code could not be deleted.');
     } finally {
       setBusyCode(null);
     }
@@ -179,14 +179,14 @@ export function SellerPromoCodesCard({
         <div>
           <h4 className="text-sm font-bold text-[#212121] flex items-center gap-2">
             <TicketPercent className="w-4 h-4 text-[#0F766E]" />
-            <span>আমার শপের প্রমো কোড (সেলার নিয়ন্ত্রিত)</span>
+            <span>My shop promo codes (seller controlled)</span>
           </h4>
           <p className="text-xs text-[#6B7280] mt-1">
-            আপনার শপের ক্রেতাদের জন্য নিজস্ব প্রমো কোড তৈরি করুন। এই ছাড় শুধুমাত্র আপনার শপের পণ্যের ওপর প্রযোজ্য হবে।
+            Create custom promo codes for your shop customers. This discount applies exclusively to your shop's products.
           </p>
         </div>
         <span className="px-2.5 py-1 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4] text-[11px] font-semibold">
-          শুধু আপনার শপে
+          In your shop only
         </span>
       </div>
 
@@ -198,13 +198,13 @@ export function SellerPromoCodesCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-[#374151] mb-1">
-                প্রমো কোড *
+                Promo code *
               </label>
               <input
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="যেমন: SHOP50"
+                placeholder="e.g.: SHOP50"
                 maxLength={24}
                 required
                 className="w-full px-3 py-2 text-xs font-mono uppercase rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
@@ -212,20 +212,20 @@ export function SellerPromoCodesCard({
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[#374151] mb-1">
-                অফারের নাম (ঐচ্ছিক)
+                Offer name (optional)
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="যেমন: ঈদ স্পেশাল ছাড়"
+                placeholder="E.g., Eid Special Discount"
                 maxLength={80}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
               />
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[#374151] mb-1">
-                ছাড়ের ধরন ও পরিমাণ *
+                Discount type and amount *
               </label>
               <div className="flex gap-1.5">
                 <select
@@ -249,7 +249,7 @@ export function SellerPromoCodesCard({
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[#374151] mb-1">
-                ন্যূনতম অর্ডার (৳)
+                Minimum order (৳)
               </label>
               <input
                 type="number"
@@ -265,7 +265,7 @@ export function SellerPromoCodesCard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label className="block text-[11px] font-semibold text-[#374151] mb-1">
-                শুরুর সময় (ঐচ্ছিক)
+                Start time (optional)
               </label>
               <input
                 type="datetime-local"
@@ -276,7 +276,7 @@ export function SellerPromoCodesCard({
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[#374151] mb-1">
-                শেষের সময় (ঐচ্ছিক)
+                End time (optional)
               </label>
               <input
                 type="datetime-local"
@@ -296,7 +296,7 @@ export function SellerPromoCodesCard({
               ) : (
                 <Plus className="w-3.5 h-3.5" />
               )}
-              <span>প্রমো কোড তৈরি করুন</span>
+              <span>Create promo code</span>
             </button>
           </div>
         </form>
@@ -304,7 +304,7 @@ export function SellerPromoCodesCard({
         {promos.length === 0 ? (
           <div className="py-6 text-center text-sm text-[#757575]">
             <Tag className="w-7 h-7 mx-auto mb-1.5 text-[#D1D5DB]" />
-            এখনো আপনার শপের কোনো প্রমো কোড তৈরি করা হয়নি।
+            No promo codes created for your shop yet.
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -323,8 +323,8 @@ export function SellerPromoCodesCard({
                       </span>
                       <span className="text-xs font-bold text-[#1F2937]">
                         {promo.discountType === 'percent'
-                          ? `${promo.discountValue}% ছাড়`
-                          : `${formatBDT(promo.discountValue, langCode)} ছাড়`}
+                          ? `${promo.discountValue}% Discount`
+                          : `${formatBDT(promo.discountValue, langCode)} Discount`}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
@@ -333,12 +333,12 @@ export function SellerPromoCodesCard({
                             : 'bg-[#F3F4F6] text-[#6B7280]'
                         }`}
                       >
-                        {liveNow ? 'চালু' : promo.active ? 'নির্ধারিত সময়ের বাইরে' : 'বন্ধ'}
+                        {liveNow ? 'On' : promo.active ? 'Outside scheduled time' : 'Closed'}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#6B7280]">
                       {promo.title ? `${promo.title} · ` : ''}
-                      ন্যূনতম অর্ডার: {formatBDT(promo.minOrderAmount, langCode)}
+                      Minimum order: {formatBDT(promo.minOrderAmount, langCode)}
                       {(promo.startAtMs || promo.endAtMs)
                         ? ` · ${formatScheduleWindow(promo.startAtMs, promo.endAtMs, langCode)}`
                         : ''}
@@ -356,7 +356,7 @@ export function SellerPromoCodesCard({
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
-                      <span>{copiedCode === promo.code ? 'কপি' : 'কোড'}</span>
+                      <span>{copiedCode === promo.code ? 'Copied' : 'Copy Code'}</span>
                     </button>
                     <button
                       type="button"
@@ -364,13 +364,13 @@ export function SellerPromoCodesCard({
                       onClick={() => void handleToggleActive(promo)}
                       className="px-2.5 py-1.5 rounded-lg border border-[#D1D5DB] text-[11px] font-semibold text-[#374151] hover:bg-[#F3F4F6] cursor-pointer disabled:opacity-60"
                     >
-                      {promo.active ? 'বন্ধ করুন' : 'চালু করুন'}
+                      {promo.active ? 'Disable' : 'Enable'}
                     </button>
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleDelete(promo.code)}
-                      aria-label="প্রমো কোড মুছুন"
+                      aria-label="Delete promo code"
                       className="p-1.5 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer disabled:opacity-60"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

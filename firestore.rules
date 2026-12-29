@@ -748,13 +748,13 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // ডুপ্লিকেট পেমেন্ট ঠেকাতে সেলার লেজার ID অবশ্যই `${orderDocId}__${sellerId}` হবে
+    // Seller ledger ID must always follow `${orderDocId}__${sellerId}` format to prevent duplicate payouts
     function isValidLedgerId(id) {
       return id is string && id.size() >= 5 && id.size() <= 200
         && id.matches('^[a-zA-Z0-9_\\-]+__[a-zA-Z0-9_\\-]+$');
     }
 
-    // সেলার লেজার ডেটার কঠোর ভ্যালিডেশন (কমিশন ও নিট টাকার হিসাবসহ)
+    // Strict validation for seller ledger records (including commission and net payable math)
     function isValidSellerLedger(data, ledgerId) {
       return data.keys().hasAll([
           'id', 'orderDocId', 'orderId', 'sellerId', 'sellerName',
@@ -1269,7 +1269,7 @@ service cloud.firestore {
       allow delete: if isValidId(noteId) && isFullAdmin();
     }
 
-    // সেলার লেজার ও পেআউট: একবার 'paid' হয়ে গেলে স্থায়ীভাবে লক থাকবে (ডাবল পেমেন্ট অসম্ভব)
+    // Seller ledger and payouts: permanently locked once status becomes 'paid' (prevents double payouts)
     match /sellerLedgers/{ledgerId} {
       allow get: if isValidLedgerId(ledgerId) && (
         isAdmin()
@@ -1330,7 +1330,7 @@ service cloud.firestore {
             ])
           )
         );
-      // আর্থিক অডিট নিরাপত্তার জন্য লেজার রেকর্ড মুছে ফেলা সম্পূর্ণ নিষিদ্ধ
+      // Ledger records can never be deleted for financial audit integrity
       allow delete: if false;
     }
   }

@@ -32,19 +32,19 @@ const PHASE_BADGE: Record<
   { label: string; cls: string }
 > = {
   live: {
-    label: 'চলমান (লাইভ)',
+    label: 'Live)',
     cls: 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0]',
   },
   upcoming: {
-    label: 'আসন্ন',
+    label: 'Upcoming',
     cls: 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]',
   },
   ended: {
-    label: 'মেয়াদোত্তীর্ণ',
+    label: 'Expired',
     cls: 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]',
   },
   paused: {
-    label: 'বন্ধ',
+    label: 'Off',
     cls: 'bg-[#F2F0EC] text-[#57534E] border border-[#E6DFD3]',
   },
 };
@@ -91,18 +91,18 @@ export function AdminCampaignsTab({
     if (!editing) return;
 
     if (editing.title.trim().length < 2) {
-      onError('অফার/ক্যাম্পেইনের নাম লিখুন (কমপক্ষে ২ অক্ষর)।');
+      onError('Enter offer/campaign name (minimum 2 characters).');
       return;
     }
 
     const startAtMs = parseDateTimeLocalValue(startInput);
     const endAtMs = parseDateTimeLocalValue(endInput);
     if (!startAtMs || !endAtMs) {
-      onError('শুরু ও শেষ হওয়ার সঠিক তারিখ ও সময় নির্বাচন করুন।');
+      onError('Select the correct start and end date and time.');
       return;
     }
     if (endAtMs <= startAtMs) {
-      onError('শেষ হওয়ার সময় শুরুর সময়ের পরে হতে হবে।');
+      onError('End time must be after the start time.');
       return;
     }
 
@@ -118,9 +118,9 @@ export function AdminCampaignsTab({
         user.uid,
       );
       setEditing(null);
-      onSuccess('বিশেষ ডিসকাউন্ট ক্যাম্পেইন সেভ ও লাইভ হয়েছে!');
+      onSuccess('Special discount campaign saved and published live!');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ক্যাম্পেইন সেভ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Campaign could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -135,10 +135,10 @@ export function AdminCampaignsTab({
         <div className="space-y-1">
           <h3 className="text-lg font-bold text-[#1C1917] flex items-center gap-2">
             <Flame className="w-5 h-5 text-[#F85606]" />
-            <span>বিশেষ ডিসকাউন্ট ক্যাম্পেইন ও সময়-সীমাবদ্ধ অফার</span>
+            <span>Special discount campaigns and time-limited offers</span>
           </h3>
           <p className="text-sm text-[#57534E]">
-            ফ্ল্যাশ সেলের মতো নির্দিষ্ট সময়ের জন্য বিশেষ ছাড় চালু করুন। অন্য স্টোরের সেলাররা চাইলে এই অফারে যোগ দিতে বা বাদ দিতে পারবে।
+            Launch special discounts for specific durations like flash sales. Sellers from other stores can choose to join or opt out of this offer.
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export function AdminCampaignsTab({
           className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>নতুন অফার ক্যাম্পেইন</span>
+          <span>New offer campaign</span>
         </button>
       </div>
 
@@ -157,13 +157,13 @@ export function AdminCampaignsTab({
         <div className="p-4 rounded-xl bg-[#FFF5F0] border border-[#FFD4BF] text-xs text-[#7C2D12] flex items-start gap-2.5">
           <Store className="w-4 h-4 text-[#F85606] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>ডিসকাউন্ট ক্যাম্পেইন (সেলার অপশনাল):</strong> অনুমোদিত সেলাররা তাদের সেলার সেন্টারের <em>&ldquo;অফার ও ভাউচার&rdquo;</em> ট্যাব থেকে অফারে যুক্ত হতে বা নিজের স্টোরে বন্ধ রাখতে পারবে।
+            <strong>Discount campaign (Seller optional)):</strong> Approved sellers can join the offer from their seller center <em>&ldquo;Offers & Vouchers&rdquo;</em> tab or disable it in their own store.
           </p>
         </div>
         <div className="p-4 rounded-xl bg-[#FAF4EC] border border-[#D4AF37]/45 text-xs text-[#5E1425] flex items-start gap-2.5">
           <Lock className="w-4 h-4 text-[#7A1C32] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>কোশ্চেন ভাউচার / কুইজ কুপন (বাধ্যতামূলক):</strong> কুইজ ভাউচার কেবল অ্যাডমিন পরিচালনা করে; কোনো সেলার এই অপশনটি নিজের স্টোরে বন্ধ করতে পারবে না।
+            <strong>Question voucher / Quiz coupon (Mandatory)):</strong> Quiz vouchers are managed exclusively by the admin; no seller can disable this option in their store.
           </p>
         </div>
       </div>
@@ -177,21 +177,21 @@ export function AdminCampaignsTab({
           <div className="flex items-center justify-between border-b border-[#EFE9DF] pb-3">
             <h4 className="text-base font-bold text-[#1C1917] flex items-center gap-2">
               <CalendarClock className="w-4 h-4 text-[#F85606]" />
-              <span>ক্যাম্পেইন তথ্য ও সময়সূচি</span>
+              <span>Campaign information and schedule</span>
             </h4>
             <button
               type="button"
               onClick={() => setEditing(null)}
               className="px-3 py-1.5 text-sm font-medium text-[#57534E] hover:text-[#1C1917] bg-[#FAF8F4] rounded-lg cursor-pointer"
             >
-              বাতিল করুন
+              Cancel
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                অফারের নাম *
+                Offer name *
               </label>
               <input
                 type="text"
@@ -199,14 +199,14 @@ export function AdminCampaignsTab({
                 maxLength={100}
                 value={editing.title}
                 onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                placeholder="যেমন: ঈদ স্পেশাল ফ্ল্যাশ ডিসকাউন্ট"
+                placeholder="e.g., Eid Special Flash Discount"
                 className="w-full px-4 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#F85606]"
               />
             </div>
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                ছোট ব্যাজ লেখা (ঐচ্ছিক)
+                Short badge text (optional))
               </label>
               <input
                 type="text"
@@ -221,14 +221,14 @@ export function AdminCampaignsTab({
 
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-              অফারের সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)
+              Short description of the offer (optional))
             </label>
             <textarea
               rows={2}
               maxLength={240}
               value={editing.description || ''}
               onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-              placeholder="সীমিত সময়ের জন্য অংশগ্রহণকারী সকল স্টোরের পণ্যে বিশেষ ছাড়!"
+              placeholder="Special discount on all participating store products for a limited time!"
               className="w-full px-4 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#F85606]"
             />
           </div>
@@ -236,7 +236,7 @@ export function AdminCampaignsTab({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                ডিসকাউন্ট শতাংশ (%) *
+                Discount percentage (%) *
               </label>
               <input
                 type="number"
@@ -256,7 +256,7 @@ export function AdminCampaignsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                শুরুর তারিখ ও সময় *
+                Start date and time *
               </label>
               <input
                 type="datetime-local"
@@ -269,7 +269,7 @@ export function AdminCampaignsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                শেষ হওয়ার তারিখ ও সময় *
+                End date and time *
               </label>
               <input
                 type="datetime-local"
@@ -290,7 +290,7 @@ export function AdminCampaignsTab({
                   onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
                   className="w-4 h-4 accent-[#F85606]"
                 />
-                <span>ক্যাম্পেইন চালু রাখুন</span>
+                <span>Keep campaign active</span>
               </label>
 
               <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#1C1917] cursor-pointer">
@@ -302,7 +302,7 @@ export function AdminCampaignsTab({
                   }
                   className="w-4 h-4 accent-[#7A1C32]"
                 />
-                <span>অফিসিয়াল স্টোরে প্রযোজ্য</span>
+                <span>Applicable to official store</span>
               </label>
             </div>
 
@@ -312,7 +312,7 @@ export function AdminCampaignsTab({
               className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-[#F85606] hover:bg-[#E04D05] disabled:opacity-60 text-white text-sm font-semibold rounded-xl cursor-pointer"
             >
               <Globe className="w-4 h-4" />
-              <span>{saving ? 'সেভ হচ্ছে...' : 'অফার সেভ ও প্রকাশ করুন'}</span>
+                            <span>{saving ? 'Saving...' : 'Save and publish offer'}</span>
             </button>
           </div>
         </form>
@@ -321,7 +321,7 @@ export function AdminCampaignsTab({
       {/* Campaign List */}
       {campaigns.length === 0 ? (
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-10 text-center text-sm text-[#57534E]">
-          এখনো কোনো বিশেষ ডিসকাউন্ট ক্যাম্পেইন তৈরি হয়নি। ওপরের &ldquo;নতুন অফার ক্যাম্পেইন&rdquo; বাটনে ক্লিক করে শুরু করুন।
+          No special discount campaigns created yet. Click the &ldquo;New offer campaign&rdquo; button above to begin.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -341,7 +341,7 @@ export function AdminCampaignsTab({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#FFF1EA] text-[#F85606] border border-[#FFD4BF] tabular-nums">
-                        -{camp.discountPercent}% ছাড়
+                        -{camp.discountPercent}% Discount
                       </span>
                       {camp.badgeText && (
                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#FAF4EC] text-[#7A1C32]">
@@ -371,14 +371,14 @@ export function AdminCampaignsTab({
                     </span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <Store className="w-3.5 h-3.5 text-[#166534]" />
-                      {optedInCount.toLocaleString('bn-BD')} টি সেলার যুক্ত
+                      {optedInCount.toLocaleString('en-US')} Sellers added
                     </span>
                   </div>
 
                   <p className="text-[11px] text-[#78716C]">
-                    অফিসিয়াল স্টোর:{' '}
+                    Official Store:{' '}
                     <strong className={camp.includeOfficialStore ? 'text-[#166534]' : 'text-[#991B1B]'}>
-                      {camp.includeOfficialStore ? 'চালু' : 'বন্ধ'}
+                                            {camp.includeOfficialStore ? 'Active' : 'Closed'}
                     </strong>
                   </p>
                 </div>
@@ -390,21 +390,21 @@ export function AdminCampaignsTab({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DFD7CA] rounded-xl cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>এডিট</span>
+                    <span>Edit</span>
                   </button>
                   <button
                     type="button"
                     onClick={async () => {
                       try {
                         await deleteCampaignAdmin(camp.id);
-                        onSuccess('ক্যাম্পেইনটি মুছে ফেলা হয়েছে।');
+                        onSuccess('The campaign has been deleted.');
                       } catch (err) {
                         onError(
-                          err instanceof Error ? err.message : 'ক্যাম্পেইন মুছা যায়নি।',
+                          err instanceof Error ? err.message : 'Campaign could not be deleted.',
                         );
                       }
                     }}
-                    aria-label="ক্যাম্পেইন মুছুন"
+                    aria-label="Delete campaign"
                     className="p-2 text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-xl transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />

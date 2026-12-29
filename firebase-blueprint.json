@@ -2,7 +2,7 @@
   "entities": {
     "Product": {
       "title": "Product",
-      "description": "Clothing or home textile item in মল্লিকা ফ্যাশন হাউস catalog with rate, colors, sizes, and publish state.",
+      "description": "Clothing or home textile item in Mallika Fashion House catalog with rate, colors, sizes, and publish state.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -42,7 +42,7 @@
     },
     "StoreDesignSettings": {
       "title": "StoreDesignSettings",
-      "description": "মল্লিকা ফ্যাশন হাউস live storefront design, color palette, moving banners, address, and hero settings.",
+      "description": "Mallika Fashion House live storefront design, color palette, moving banners, address, and hero settings.",
       "type": "object",
       "properties": {
         "storeName": { "type": "string", "minLength": 2, "maxLength": 80 },
@@ -82,7 +82,7 @@
     },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "মল্লিকা ফ্যাশন হাউস customer profile storing saved delivery address and phone for fast repeat checkout.",
+      "description": "Mallika Fashion House customer profile storing saved delivery address and phone for fast repeat checkout.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -98,7 +98,7 @@
     },
     "QuizPublic": {
       "title": "QuizPublic",
-      "description": "মল্লিকা ফ্যাশন হাউস public quiz question and reward metadata (correct answer excluded).",
+      "description": "Mallika Fashion House public quiz question and reward metadata (correct answer excluded).",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -172,7 +172,7 @@
     },
     "CustomerOrder": {
       "title": "CustomerOrder",
-      "description": "মল্লিকা ফ্যাশন হাউস customer order with optional quiz/coin coupon or seller promo discount and PII restricted to owning user and admins.",
+      "description": "Mallika Fashion House customer order with optional quiz/coin coupon or seller promo discount and PII restricted to owning user and admins.",
       "type": "object",
       "properties": {
         "orderId": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -214,7 +214,7 @@
     },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "মল্লিকা ফ্যাশন হাউস admin role record.",
+      "description": "Mallika Fashion House admin role record.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -545,7 +545,7 @@
   "firestore": {
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "মল্লিকা ফ্যাশন হাউস marketplace products editable by admin or owning approved seller."
+      "description": "Mallika Fashion House marketplace products editable by admin or owning approved seller."
     },
     "/sellers/{sellerId}": {
       "schema": { "$ref": "#/entities/Seller" },
@@ -553,7 +553,7 @@
     },
     "/storeSettings/{settingId}": {
       "schema": { "$ref": "#/entities/StoreDesignSettings" },
-      "description": "মল্লিকা ফ্যাশন হাউস storefront design settings (published and draft documents)."
+      "description": "Mallika Fashion House storefront design settings (published and draft documents)."
     },
     "/storeMetrics/{metricId}": {
       "schema": { "$ref": "#/entities/StoreVisitorMetric" },
@@ -585,11 +585,11 @@
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/CustomerOrder" },
-      "description": "মল্লিকা ফ্যাশন হাউস customer checkout orders with PII restricted to owning user and admins."
+      "description": "Mallika Fashion House customer checkout orders with PII restricted to owning user and admins."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "মল্লিকা ফ্যাশন হাউস admin role documents."
+      "description": "Mallika Fashion House admin role documents."
     },
     "/adminEmails/{emailId}": {
       "schema": { "$ref": "#/entities/AdminEmailAccess" },

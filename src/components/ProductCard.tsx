@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, ShoppingBag } from 'lucide-react';
 import { formatBDT, formatCount } from '../data/products';
+import { triggerFlyToCart } from '../lib/flyToCart';
 import type { UITranslationKeys } from '../lib/i18n';
 import type {
   CardImageRatioOption,
@@ -33,6 +34,7 @@ export function ProductCard({
 }: ProductCardProps) {
   const [justAdded, setJustAdded] = useState(false);
   const [secondaryError, setSecondaryError] = useState(false);
+  const imageBtnRef = useRef<HTMLButtonElement | null>(null);
   const secondaryImage = product.galleryImages?.[0];
 
   useEffect(() => {
@@ -49,6 +51,7 @@ export function ProductCard({
       : 0;
 
   const handleQuickAdd = () => {
+    triggerFlyToCart(imageBtnRef.current, product.image);
     onAddToCart(product, product.sizes[0], product.colors[0], 1);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1100);
@@ -66,6 +69,7 @@ export function ProductCard({
     >
       {/* Square Product Image (Classic Daraz Ratio) */}
       <button
+        ref={imageBtnRef}
         type="button"
         onClick={() => onViewDetails(product)}
         className="relative w-full aspect-square overflow-hidden bg-[#F7F7F7] cursor-pointer text-left"

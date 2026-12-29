@@ -65,17 +65,17 @@ const EMPTY_PRODUCT: Product = {
 };
 
 const ADMIN_CATEGORIES: { key: CategoryKey; label: string }[] = [
-  { key: 'all', label: 'সব পণ্য' },
-  { key: 'saree-threepiece', label: 'শাড়ি ও থ্রি-পিস' },
-  { key: 'tshirt-pant', label: 'টি-শার্ট ও প্যান্ট' },
-  { key: 'apparel-orna', label: 'পাঞ্জাবি, কুর্তি ও ওড়না' },
-  { key: 'kids', label: 'বাচ্চাদের জোন' },
-  { key: 'bedsheet', label: 'খাটের চাদর' },
-  { key: 'electronics', label: 'ইলেকট্রনিক্স' },
-  { key: 'accessories', label: 'ব্যাগ ও অ্যাক্সেসরিজ' },
-  { key: 'beauty-care', label: 'বিউটি ও কেয়ার' },
-  { key: 'home-living', label: 'হোম ও লিভিং' },
-  { key: 'other', label: 'অন্যান্য' },
+  { key: 'all', label: 'All Products' },
+  { key: 'saree-threepiece', label: 'Sarees and Three-Pieces' },
+  { key: 'tshirt-pant', label: 'T-shirts and Pants' },
+  { key: 'apparel-orna', label: 'Panjabis, Kurtis, and Dupattas' },
+  { key: 'kids', label: 'Kids Zone' },
+  { key: 'bedsheet', label: 'Bedsheets' },
+  { key: 'electronics', label: 'Electronics' },
+  { key: 'accessories', label: 'Bags and Accessories' },
+  { key: 'beauty-care', label: 'Beauty and Care' },
+  { key: 'home-living', label: 'Home and Living' },
+  { key: 'other', label: 'Others' },
 ];
 
 export function AdminProductsTab({
@@ -147,11 +147,11 @@ export function AdminProductsTab({
     if (!editingProduct) return;
 
     if (!editingProduct.name.trim()) {
-      onError('পণ্যের নাম লিখুন।');
+      onError('Enter product name.');
       return;
     }
     if (Number(editingProduct.price) < 1) {
-      onError('পণ্যের সঠিক মূল্য (৳) লিখুন।');
+      onError('Enter the correct product price (৳).');
       return;
     }
 
@@ -164,11 +164,11 @@ export function AdminProductsTab({
     const updatedProduct: Product = {
       ...editingProduct,
       categoryLabel: catInfo ? catInfo.label : editingProduct.categoryLabel,
-      sizes: parsedSizes.length > 0 ? parsedSizes : ['স্ট্যান্ডার্ড'],
+      sizes: parsedSizes.length > 0 ? parsedSizes : ['Standard'],
       colors:
         editingProduct.colors.length > 0
           ? editingProduct.colors
-          : [{ name: 'ডিফল্ট', hex: '#1C1917' }],
+          : [{ name: 'Default', hex: '#1C1917' }],
     };
 
     setSavingProduct(true);
@@ -178,11 +178,11 @@ export function AdminProductsTab({
       setEditingProduct(null);
       onSuccess(
         publishNow
-          ? 'পণ্যটি সেভ ও লাইভ পাবলিশ হয়েছে — ক্রেতারা এখনই দেখতে পাচ্ছেন।'
-          : 'পণ্যটি ড্রাফট হিসেবে সংরক্ষিত হয়েছে।',
+          ? 'Product saved and published live — visible to customers now.'
+          : 'Product saved as draft.',
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'পণ্য সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Product could not be saved.');
     } finally {
       setSavingProduct(false);
     }
@@ -192,7 +192,7 @@ export function AdminProductsTab({
     const raw = quickRates[product.id];
     const nextPrice = Math.round(Number(raw));
     if (!Number.isFinite(nextPrice) || nextPrice < 1) {
-      onError('সঠিক রেট (১ টাকা বা তার বেশি) লিখুন।');
+      onError('Enter a valid rate (1 or more).');
       return;
     }
     onError('');
@@ -208,10 +208,10 @@ export function AdminProductsTab({
         return copy;
       });
       onSuccess(
-        `"${product.name}"-এর নতুন রেট (${formatBDT(nextPrice, 'bn')}) লাইভ আপডেট হয়েছে।`,
+        `"${product.name}"-New rate for (${formatBDT(nextPrice, 'bn')}) Updated live.`,
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'রেট আপডেট করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to update rate.');
     }
   };
 
@@ -219,7 +219,7 @@ export function AdminProductsTab({
     const raw = quickCostRates[product.id];
     const nextCost = Math.round(Number(raw));
     if (!Number.isFinite(nextCost) || nextCost < 0) {
-      onError('সঠিক কেনা দাম (০ বা তার বেশি) লিখুন।');
+      onError('Enter a valid purchase price (0 or more).');
       return;
     }
     onError('');
@@ -235,10 +235,10 @@ export function AdminProductsTab({
         return copy;
       });
       onSuccess(
-        `"${product.name}"-এর প্রতি পিস কেনা দাম (${formatBDT(nextCost, 'bn')}) সংরক্ষিত হয়েছে।`,
+        `"${product.name}"-Purchase price per piece for (${formatBDT(nextCost, 'bn')}) Saved.`,
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'কেনা দাম আপডেট করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to update purchase price.');
     }
   };
 
@@ -247,11 +247,11 @@ export function AdminProductsTab({
       const count = await publishAllDraftProducts(products, user.uid);
       if (count > 0) {
         onSuccess(
-          `${count.toLocaleString('bn-BD')}টি ড্রাফট পণ্য লাইভ পাবলিশ করা হয়েছে।`,
+          `${count.toLocaleString('en-US')}Draft products published live.`,
         );
       }
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ড্রাফট পাবলিশ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to publish draft.');
     }
   };
 
@@ -259,9 +259,9 @@ export function AdminProductsTab({
     try {
       await deleteProductFromFirestore(productId);
       setConfirmDeleteId(null);
-      onSuccess('পণ্যটি ক্যাটালগ থেকে মুছে ফেলা হয়েছে।');
+      onSuccess('Product removed from catalog.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'পণ্য মুছে ফেলা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to remove product.');
     }
   };
 
@@ -291,11 +291,11 @@ export function AdminProductsTab({
       );
       onSuccess(
         mode === 'main'
-          ? `"${product.name}"-এর মূল ছবি আপডেট ও লাইভ হয়েছে।`
-          : `"${product.name}"-এ নতুন ছবি যুক্ত হয়েছে।`,
+          ? `"${product.name}"-Main image updated and published live.`
+          : `"${product.name}"-New image added.`,
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Image upload failed.');
     } finally {
       setUploadingTarget(null);
     }
@@ -314,9 +314,9 @@ export function AdminProductsTab({
         user.uid,
         product.published !== false,
       );
-      onSuccess('অতিরিক্ত ছবিটি সরানো হয়েছে।');
+      onSuccess('Additional image removed.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ছবিটি সরানো যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to remove image.');
     }
   };
 
@@ -336,10 +336,10 @@ export function AdminProductsTab({
         user.uid,
         product.published !== false,
       );
-      onSuccess('নির্বাচিত ছবিটি মূল ছবি হিসেবে সেট হয়েছে।');
+      onSuccess('Selected image set as main image.');
     } catch (err) {
       onError(
-        err instanceof Error ? err.message : 'মূল ছবি পরিবর্তন করা যায়নি।',
+        err instanceof Error ? err.message : 'Unable to change main image.',
       );
     }
   };
@@ -362,9 +362,9 @@ export function AdminProductsTab({
           galleryImages: [...currentGallery, uploadedUrl].slice(0, 5),
         });
       }
-      onSuccess('মোবাইল থেকে ছবি আপলোড সম্পন্ন হয়েছে।');
+      onSuccess('Image upload from mobile completed.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Image upload failed.');
     } finally {
       setUploadingTarget(null);
     }
@@ -384,7 +384,7 @@ export function AdminProductsTab({
       ...editingProduct,
       colors: [
         ...editingProduct.colors,
-        { name: 'নতুন রঙ', hex: '#1E3A5F' },
+        { name: 'New color', hex: '#1E3A5F' },
       ],
     });
   };
@@ -408,11 +408,11 @@ export function AdminProductsTab({
           <div>
             <h3 className="text-lg font-bold text-[#1C1917]">
               {isNewProduct
-                ? 'নতুন পণ্য যোগ করুন'
-                : 'পণ্য, রেট, ছবি ও কালার এডিট করুন'}
+                ? 'Add new product'
+                : 'Edit product, rate, images, and colors'}
             </h3>
             <p className="text-sm text-[#57534E]">
-              পণ্যটি সেভ করার সাথে সাথে স্টোরের ক্যাটালগে আপডেট হয়ে যাবে
+              Saving the product will instantly update it in the store catalog
             </p>
           </div>
           <button
@@ -420,19 +420,19 @@ export function AdminProductsTab({
             onClick={() => setEditingProduct(null)}
             className="px-4 py-2 text-sm font-semibold text-[#57534E] hover:text-[#1C1917] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DFD7CA] rounded-xl cursor-pointer"
           >
-            তালিকায় ফিরে যান
+            Return to list
           </button>
         </div>
 
         {/* Section 1: Basic Info & Pricing */}
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
           <h4 className="text-base font-bold text-[#1C1917] pb-2 border-b border-[#EFE9DF]">
-            মূল তথ্য ও মূল্য নির্ধারণ
+            Basic information and pricing
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                পণ্যের নাম *
+                Product Name *
               </label>
               <input
                 type="text"
@@ -441,14 +441,14 @@ export function AdminProductsTab({
                 onChange={(e) =>
                   setEditingProduct({ ...editingProduct, name: e.target.value })
                 }
-                placeholder="যেমন: Dhakai Jamdani Saree — Crimson & Gold"
+                placeholder="e.g.: Dhakai Jamdani Saree — Crimson & Gold"
                 className="w-full px-4 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#7A1C32]"
               />
             </div>
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                ক্যাটাগরি
+                Category
               </label>
               <select
                 value={editingProduct.category}
@@ -475,7 +475,7 @@ export function AdminProductsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                সাব-ক্যাটাগরি (যেমন: শাড়ি, টি-শার্ট, পাঞ্জাবি)
+                Sub-category (e.g., Saree, T-shirt, Panjabi)
               </label>
               <input
                 type="text"
@@ -493,7 +493,7 @@ export function AdminProductsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                বর্তমান রেট / মূল্য (BDT ৳) *
+                Current rate / price (BDT ৳) *
               </label>
               <input
                 type="number"
@@ -512,7 +512,7 @@ export function AdminProductsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                পূর্বের রেট (ছাড়ের আগে, ঐচ্ছিক)
+                Previous rate (before discount, optional)
               </label>
               <input
                 type="number"
@@ -524,7 +524,7 @@ export function AdminProductsTab({
                     originalPrice: e.target.value ? Number(e.target.value) : null,
                   })
                 }
-                placeholder="যেমন: 2500"
+                placeholder="e.g.: 2500"
                 className="w-full px-4 py-2.5 text-[15px] tabular-nums bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
               />
             </div>
@@ -532,7 +532,7 @@ export function AdminProductsTab({
             {!isModerator && (
               <div>
                 <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                  কেনা দাম / ক্রয়মূল্য (BDT ৳ — মাসিক হিসাবের জন্য)
+                  Purchase price / cost price (BDT ৳ — For monthly statement)
                 </label>
                 <input
                   type="number"
@@ -548,7 +548,7 @@ export function AdminProductsTab({
                           : Math.max(0, Number(e.target.value) || 0),
                     })
                   }
-                  placeholder="যেমন: 1100 (শুধু অ্যাডমিন দেখবেন)"
+                  placeholder="e.g., 1100 (admin view only)"
                   className="w-full px-4 py-2.5 text-[15px] tabular-nums bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
                 />
                 {typeof editingProduct.costPrice === 'number' &&
@@ -569,11 +569,11 @@ export function AdminProductsTab({
                         className={`mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold tabular-nums ${tone}`}
                       >
                         <span>
-                          লাভ/পিস: {unitProfit < 0 ? '-' : ''}
+                          Profit/piece: {unitProfit < 0 ? '-' : ''}
                           {formatBDT(Math.abs(unitProfit), 'bn')}
                         </span>
                         <span>·</span>
-                        <span>মার্জিন: {marginPct.toLocaleString('bn-BD')}%</span>
+                        <span>Margin: {marginPct.toLocaleString('en-US')}%</span>
                       </div>
                     );
                   })()}
@@ -582,7 +582,7 @@ export function AdminProductsTab({
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                স্টক অবস্থা
+                Stock status
               </label>
               <select
                 value={editingProduct.stockStatus}
@@ -594,15 +594,15 @@ export function AdminProductsTab({
                 }
                 className="w-full px-3.5 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
               >
-                <option value="In Stock">In Stock (স্টকে আছে)</option>
-                <option value="Limited Stock">Limited Stock (স্টক সীমিত)</option>
-                <option value="Out of Stock">Out of Stock (স্টক শেষ)</option>
+                <option value="In Stock">In Stock (In Stock)</option>
+                <option value="Limited Stock">Limited Stock (Limited stock)</option>
+                <option value="Out of Stock">Out of Stock (Out of Stock)</option>
               </select>
             </div>
 
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                বিশেষ ব্যাজ ট্যাগ (ঐচ্ছিক)
+                Special badge tag (optional)
               </label>
               <input
                 type="text"
@@ -613,7 +613,7 @@ export function AdminProductsTab({
                     featuredTag: e.target.value,
                   })
                 }
-                placeholder="যেমন: Handwoven / New Arrival"
+                placeholder="e.g.: Handwoven / New Arrival"
                 className="w-full px-4 py-2.5 text-[15px] bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
               />
             </div>
@@ -621,7 +621,7 @@ export function AdminProductsTab({
             {editingProduct.category === 'kids' && (
               <div>
                 <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                  বয়সের গ্রুপ (Kids)
+                  Age group (Kids)
                 </label>
                 <select
                   value={editingProduct.ageGroup || KIDS_AGE_GROUPS[0]}
@@ -655,7 +655,7 @@ export function AdminProductsTab({
                   }
                   className="w-4 h-4 accent-[#7A1C32] cursor-pointer"
                 />
-                <span>ফ্ল্যাশ ডিল সেকশনে দেখান</span>
+                <span>Show in flash deals section</span>
               </label>
             </div>
           </div>
@@ -665,7 +665,7 @@ export function AdminProductsTab({
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs">
           <div className="flex items-center justify-between pb-2 border-b border-[#EFE9DF]">
             <h4 className="text-base font-bold text-[#1C1917]">
-              কালার ভ্যারিয়েন্ট, সাইজ ও কাপড়ের ধরন
+              Color variants, sizes, and fabric type
             </h4>
             <button
               type="button"
@@ -673,7 +673,7 @@ export function AdminProductsTab({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#7A1C32] bg-[#FAF4EC] hover:bg-[#EFE6D8] border border-[#D4AF37]/40 rounded-lg cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>নতুন কালার</span>
+              <span>New color</span>
             </button>
           </div>
 
@@ -689,7 +689,7 @@ export function AdminProductsTab({
                   onChange={(e) =>
                     updateProductColor(idx, { hex: e.target.value })
                   }
-                  aria-label="কালার পিকার"
+                  aria-label="Color picker"
                   className="w-10 h-9 p-0.5 bg-white border border-[#E6DFD3] rounded-lg cursor-pointer shrink-0"
                 />
                 <input
@@ -698,14 +698,14 @@ export function AdminProductsTab({
                   onChange={(e) =>
                     updateProductColor(idx, { name: e.target.value })
                   }
-                  placeholder="রঙের নাম"
+                  placeholder="Color Name"
                   className="flex-1 min-w-0 px-2.5 py-1.5 text-sm bg-transparent focus:outline-none"
                 />
                 {editingProduct.colors.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeProductColor(idx)}
-                    aria-label="কালার সরান"
+                    aria-label="Remove color"
                     className="p-1.5 text-[#78716C] hover:text-[#B91C1C] cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -718,7 +718,7 @@ export function AdminProductsTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                সাইজ সমূহ (কমা দিয়ে লিখুন)
+                Sizes (comma separated)
               </label>
               <input
                 type="text"
@@ -730,7 +730,7 @@ export function AdminProductsTab({
             </div>
             <div>
               <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-                কাপড়ের ধরন (Fabric) *
+                Fabric type (Fabric) *
               </label>
               <input
                 type="text"
@@ -751,14 +751,14 @@ export function AdminProductsTab({
         {/* Section 3: Photos & Gallery */}
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs">
           <h4 className="text-base font-bold text-[#1C1917] pb-2 border-b border-[#EFE9DF]">
-            পণ্যের ছবি ও গ্যালারি
+            Product images and gallery
           </h4>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-24 h-18 rounded-xl overflow-hidden bg-[#EFE9DF] border border-[#DFD7CA] shrink-0">
               <ResilientImage
                 src={editingProduct.image}
-                alt="মূল ছবি প্রিভিউ"
+                alt="Main image preview"
                 className="w-full h-full object-cover"
               />
             </div>
@@ -770,7 +770,7 @@ export function AdminProductsTab({
                 ) : (
                   <Upload className="w-4 h-4" />
                 )}
-                <span>মোবাইল গ্যালারি</span>
+                <span>Mobile gallery</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -784,7 +784,7 @@ export function AdminProductsTab({
 
               <label className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DFD7CA] text-[#1C1917] text-sm font-semibold rounded-xl transition-colors cursor-pointer">
                 <Camera className="w-4 h-4" />
-                <span>ক্যামেরা</span>
+                <span>Camera</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -833,7 +833,7 @@ export function AdminProductsTab({
             onChange={(e) =>
               setEditingProduct({ ...editingProduct, image: e.target.value })
             }
-            placeholder="অথবা ছবির URL দিন"
+            placeholder="Or image URL URL days"
             className="w-full px-4 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
           />
 
@@ -841,7 +841,7 @@ export function AdminProductsTab({
           <div className="p-4 rounded-xl bg-[#FAF8F4] border border-[#E6DFD3] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-[#1C1917]">
-                অতিরিক্ত গ্যালারি ছবি (সর্বোচ্চ ৫টি)
+                Additional gallery images (max 5)
               </span>
               <div className="flex items-center gap-2">
                 <label
@@ -856,7 +856,7 @@ export function AdminProductsTab({
                   ) : (
                     <ImagePlus className="w-3.5 h-3.5" />
                   )}
-                  <span>গ্যালারি ছবি যোগ</span>
+                  <span>Add gallery image</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -876,7 +876,7 @@ export function AdminProductsTab({
                   }`}
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  <span>ক্যামেরা</span>
+                  <span>Camera</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -901,7 +901,7 @@ export function AdminProductsTab({
                   >
                     <img
                       src={url}
-                      alt={`গ্যালারি ${idx + 1}`}
+                      alt={`Gallery ${idx + 1}`}
                       className="w-full h-full object-cover"
                     />
                     <button
@@ -914,7 +914,7 @@ export function AdminProductsTab({
                           ).filter((_, i) => i !== idx),
                         })
                       }
-                      aria-label="গ্যালারি ছবি সরান"
+                      aria-label="Remove gallery image"
                       className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#171310]/85 text-white flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -929,11 +929,11 @@ export function AdminProductsTab({
         {/* Section 4: Descriptions */}
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
           <h4 className="text-base font-bold text-[#1C1917] pb-2 border-b border-[#EFE9DF]">
-            পণ্যের বিবরণ
+            Product Description
           </h4>
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-              সংক্ষিপ্ত বিবরণ (কার্ডে দেখানো হবে) *
+              Short description (shown on card) *
             </label>
             <input
               type="text"
@@ -950,7 +950,7 @@ export function AdminProductsTab({
           </div>
           <div>
             <label className="block text-sm font-semibold text-[#1C1917] mb-1.5">
-              বিস্তারিত বিবরণ *
+              Detailed description *
             </label>
             <textarea
               rows={3}
@@ -976,7 +976,7 @@ export function AdminProductsTab({
             className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold bg-white hover:bg-[#EFE9DF] border border-[#DFD7CA] text-[#1C1917] rounded-xl cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>ড্রাফট হিসেবে রাখুন</span>
+            <span>Save as draft</span>
           </button>
 
           <button
@@ -986,7 +986,7 @@ export function AdminProductsTab({
           >
             <Globe className="w-4 h-4" />
             <span>
-              {savingProduct ? 'পাবলিশ হচ্ছে...' : 'সেভ ও লাইভ পাবলিশ করুন'}
+              {savingProduct ? 'Publishing...' : 'Save and publish live'}
             </span>
           </button>
         </div>
@@ -1001,10 +1001,10 @@ export function AdminProductsTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold text-[#1C1917]">
-              পণ্য ক্যাটালগ ও তাৎক্ষণিক রেট নিয়ন্ত্রণ
+              Product catalog and instant rate control
             </h3>
             <p className="text-sm text-[#57534E]">
-              সরাসরি রেট বদলান, ফোন থেকে ছবি আপলোড করুন অথবা নতুন পণ্য যুক্ত করুন।
+              Directly change rates, upload photos from mobile, or add new products.
             </p>
           </div>
 
@@ -1017,7 +1017,7 @@ export function AdminProductsTab({
               >
                 <Globe className="w-4 h-4" />
                 <span>
-                  সব ড্রাফট পাবলিশ ({draftCount.toLocaleString('bn-BD')})
+                  Publish all drafts ({draftCount.toLocaleString('en-US')})
                 </span>
               </button>
             )}
@@ -1027,7 +1027,7 @@ export function AdminProductsTab({
               className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-semibold rounded-xl shadow-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>নতুন পণ্য যোগ করুন</span>
+              <span>Add new product</span>
             </button>
           </div>
         </div>
@@ -1059,7 +1059,7 @@ export function AdminProductsTab({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="পণ্য খুঁজুন..."
+              placeholder="Search products..."
               className="w-full pl-10 pr-4 py-2 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl focus:outline-none focus:border-[#7A1C32]"
             />
           </div>
@@ -1107,7 +1107,7 @@ export function AdminProductsTab({
                           : 'bg-[#FEF3C7] text-[#92400E]'
                       }`}
                     >
-                      {isLive ? 'লাইভ' : 'ড্রাফট'}
+                      {isLive ? 'Live' : 'Draft'}
                     </span>
                     {product.featuredTag && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F2F0EC] text-[#57534E] font-medium">
@@ -1117,7 +1117,7 @@ export function AdminProductsTab({
                     )}
                     {galleryList.length > 0 && (
                       <span className="text-[#78716C] font-medium">
-                        +{galleryList.length.toLocaleString('bn-BD')}টি গ্যালারি ছবি
+                        +{galleryList.length.toLocaleString('en-US')}Tee Gallery Images
                       </span>
                     )}
                     {!isModerator &&
@@ -1138,14 +1138,14 @@ export function AdminProductsTab({
                           <span
                             className={`px-2 py-0.5 rounded-md font-semibold border tabular-nums ${badgeClass}`}
                           >
-                            কেনা: {formatBDT(product.costPrice, 'bn')} · মার্জিন{' '}
-                            {marginPct.toLocaleString('bn-BD')}%
+                            Shop: {formatBDT(product.costPrice, 'bn')} · Margin{' '}
+                            {marginPct.toLocaleString('en-US')}%
                           </span>
                         );
                       })()}
                     {product.isFlashDeal && (
                       <span className="px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#991B1B] font-semibold border border-[#FECACA]">
-                        ফ্ল্যাশ ডিল
+                        Flash Deals
                       </span>
                     )}
                     {product.ageGroup && (
@@ -1155,7 +1155,7 @@ export function AdminProductsTab({
                     )}
                     {product.sellerName && (
                       <span className="text-[#57534E] font-medium">
-                        শপ: {product.sellerName}
+                        Shop: {product.sellerName}
                       </span>
                     )}
                   </div>
@@ -1176,7 +1176,7 @@ export function AdminProductsTab({
                       ))}
                     </div>
                     <span className="text-xs text-[#78716C]">
-                      ({product.colors.length.toLocaleString('bn-BD')}টি রঙ)
+                      ({product.colors.length.toLocaleString('en-US')}Tee Color)
                     </span>
                   </div>
                 </div>
@@ -1184,7 +1184,7 @@ export function AdminProductsTab({
                 {/* Quick Rate, Quick Cost Price & Actions */}
                 <div className="flex flex-wrap items-center gap-2 w-full md:w-auto pt-2 md:pt-0 border-t md:border-t-0 border-[#EFE9DF]">
                   <div className="flex items-center gap-1.5 bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl px-2.5 py-1.5">
-                    <span className="text-[11px] font-semibold text-[#57534E]">বিক্রয়</span>
+                    <span className="text-[11px] font-semibold text-[#57534E]">Sale</span>
                     <span className="text-sm font-bold text-[#7A1C32]">৳</span>
                     <input
                       type="number"
@@ -1200,7 +1200,7 @@ export function AdminProductsTab({
                           [product.id]: e.target.value,
                         }))
                       }
-                      aria-label={`${product.name} এর বিক্রয় রেট`}
+                      aria-label={`${product.name} Sale Rate`}
                       className="w-18 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
                     />
                     {hasPriceDiff && (
@@ -1210,19 +1210,19 @@ export function AdminProductsTab({
                         className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#166534] hover:bg-[#14532D] text-white rounded-lg cursor-pointer"
                       >
                         <Check className="w-3 h-3" />
-                        <span>সেভ</span>
+                        <span>Save</span>
                       </button>
                     )}
                   </div>
 
                   {!isModerator && (
                     <div className="flex items-center gap-1.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-2.5 py-1.5">
-                      <span className="text-[11px] font-semibold text-[#92400E]">কেনা</span>
+                      <span className="text-[11px] font-semibold text-[#92400E]">Shop</span>
                       <span className="text-sm font-bold text-[#92400E]">৳</span>
                       <input
                         type="number"
                         min={0}
-                        placeholder="০"
+                        placeholder="0"
                         value={
                           costDraft !== undefined
                             ? costDraft
@@ -1236,7 +1236,7 @@ export function AdminProductsTab({
                             [product.id]: e.target.value,
                           }))
                         }
-                        aria-label={`${product.name} এর প্রতি পিস কেনা দাম`}
+                        aria-label={`${product.name} Purchase price per piece for`}
                         className="w-16 text-sm font-bold tabular-nums bg-transparent text-[#1C1917] focus:outline-none"
                       />
                       {hasCostDiff && (
@@ -1246,7 +1246,7 @@ export function AdminProductsTab({
                           className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#92400E] hover:bg-[#78350F] text-white rounded-lg cursor-pointer"
                         >
                           <Check className="w-3 h-3" />
-                          <span>সেভ</span>
+                          <span>Save</span>
                         </button>
                       )}
                     </div>
@@ -1264,7 +1264,7 @@ export function AdminProductsTab({
                     }`}
                   >
                     <ImagePlus className="w-4 h-4" />
-                    <span>ছবি</span>
+                    <span>Image</span>
                   </button>
 
                   <button
@@ -1273,7 +1273,7 @@ export function AdminProductsTab({
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#FAF4EC] hover:bg-[#EFE6D8] border border-[#D4AF37]/40 text-[#1C1917] rounded-xl transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4" />
-                    <span>এডিট</span>
+                    <span>Edit</span>
                   </button>
 
                   {confirmDeleteId === product.id ? (
@@ -1283,21 +1283,21 @@ export function AdminProductsTab({
                         onClick={() => handleDeleteProduct(product.id)}
                         className="px-3 py-2 text-xs font-bold bg-[#B91C1C] text-white rounded-xl cursor-pointer"
                       >
-                        নিশ্চিত মুছুন
+                        Confirm Delete
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
                         className="px-2.5 py-2 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
                       >
-                        বাতিল
+                        Cancel
                       </button>
                     </div>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(product.id)}
-                      aria-label={`${product.name} মুছুন`}
+                      aria-label={`${product.name} Delete`}
                       className="p-2 text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-xl transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1311,21 +1311,21 @@ export function AdminProductsTab({
                 <div className="pt-4 border-t border-[#EFE9DF] bg-[#FAF8F4] -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 p-4 sm:p-5 rounded-b-2xl space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-[#1C1917]">
-                      মোবাইল থেকে পণ্যের ছবি যোগ বা পরিবর্তন করুন
+                      Add or change product images from mobile
                     </span>
                     <button
                       type="button"
                       onClick={() => setPhotoManagerProductId(null)}
                       className="text-xs font-semibold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
                     >
-                      বন্ধ করুন
+                      Close
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 bg-white border border-[#E6DFD3] rounded-xl space-y-2.5">
                       <p className="text-xs font-bold text-[#1C1917]">
-                        মূল ছবি পরিবর্তন করুন
+                        Change main image
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <label className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] bg-[#171310] hover:bg-[#7A1C32] text-white text-xs font-semibold rounded-xl cursor-pointer">
@@ -1334,7 +1334,7 @@ export function AdminProductsTab({
                           ) : (
                             <Upload className="w-3.5 h-3.5" />
                           )}
-                          <span>গ্যালারি</span>
+                          <span>Gallery</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1352,7 +1352,7 @@ export function AdminProductsTab({
 
                         <label className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DFD7CA] text-[#1C1917] text-xs font-semibold rounded-xl cursor-pointer">
                           <Camera className="w-3.5 h-3.5" />
-                          <span>ক্যামেরা</span>
+                          <span>Camera</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1373,7 +1373,7 @@ export function AdminProductsTab({
 
                     <div className="p-3.5 bg-white border border-[#E6DFD3] rounded-xl space-y-2.5">
                       <p className="text-xs font-bold text-[#1C1917]">
-                        অতিরিক্ত ছবি যোগ করুন (সর্বোচ্চ ৫টি)
+                        Add additional images (max 5))
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <label
@@ -1388,7 +1388,7 @@ export function AdminProductsTab({
                           ) : (
                             <ImagePlus className="w-3.5 h-3.5" />
                           )}
-                          <span>গ্যালারি যোগ</span>
+                          <span>Add Gallery</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1413,7 +1413,7 @@ export function AdminProductsTab({
                           }`}
                         >
                           <Camera className="w-3.5 h-3.5" />
-                          <span>ক্যামেরা</span>
+                          <span>Camera</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1437,7 +1437,7 @@ export function AdminProductsTab({
                   {galleryList.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="text-xs font-semibold text-[#57534E]">
-                        সংযুক্ত অতিরিক্ত ছবিসমূহ:
+                        Attached additional images:
                       </p>
                       <div className="flex flex-wrap gap-2.5">
                         {galleryList.map((imgUrl, idx) => (
@@ -1447,7 +1447,7 @@ export function AdminProductsTab({
                           >
                             <img
                               src={imgUrl}
-                              alt={`${product.name} গ্যালারি`}
+                              alt={`${product.name} Gallery`}
                               className="w-12 h-10 object-cover rounded-lg"
                             />
                             <button
@@ -1457,14 +1457,14 @@ export function AdminProductsTab({
                               }
                               className="px-2.5 py-1 text-xs font-semibold bg-[#FAF8F4] hover:bg-[#EFE9DF] rounded-lg cursor-pointer"
                             >
-                              মূল করুন
+                              Make Main
                             </button>
                             <button
                               type="button"
                               onClick={() =>
                                 handleRemoveQuickGalleryImage(product, imgUrl)
                               }
-                              aria-label="ছবি সরান"
+                              aria-label="Remove Image"
                               className="p-1 text-[#78716C] hover:text-[#B91C1C] cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -1482,7 +1482,7 @@ export function AdminProductsTab({
 
         {filteredProducts.length === 0 && (
           <div className="bg-white border border-[#E6DFD3] rounded-2xl p-10 text-center text-sm text-[#57534E]">
-            আপনার সার্চ বা ক্যাটাগরি অনুযায়ী কোনো পণ্য পাওয়া যায়নি।
+            No products found matching your search or category.
           </div>
         )}
       </div>

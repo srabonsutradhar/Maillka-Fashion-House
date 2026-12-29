@@ -12,21 +12,21 @@ interface AdminLayoutTabProps {
 }
 
 const COLUMN_OPTIONS: { value: number; label: string; desc: string }[] = [
-  { value: 2, label: '২ কলাম গ্রিড', desc: 'প্রতি সারিতে ২টি বড় প্রশস্ত কার্ড' },
-  { value: 3, label: '৩ কলাম গ্রিড', desc: 'প্রতি সারিতে ৩টি স্ট্যান্ডার্ড কার্ড' },
-  { value: 4, label: '৪ কলাম গ্রিড', desc: 'প্রতি সারিতে ৪টি কম্প্যাক্ট কার্ড' },
+  { value: 2, label: '2-Column Grid', desc: '2 wide cards per row' },
+  { value: 3, label: '3-Column Grid', desc: '3 standard cards per row' },
+  { value: 4, label: '4-Column Grid', desc: '4 compact cards per row' },
 ];
 
 const RADIUS_OPTIONS: { value: CardRadiusOption; label: string; desc: string }[] = [
-  { value: 'sharp', label: 'তীক্ষ্ণ (Sharp)', desc: '৪px তীক্ষ্ণ কোণা' },
-  { value: 'balanced', label: 'পরিমিত (Balanced)', desc: '১০px পরিমিত কোণা' },
-  { value: 'soft', label: 'মসৃণ (Soft)', desc: '১৬px গোল কোণা' },
+  { value: 'sharp', label: 'Sharp (Sharp)', desc: '4px Sharp Corners' },
+  { value: 'balanced', label: 'Moderate (Balanced)', desc: '10px Moderate Corners' },
+  { value: 'soft', label: 'Smooth (Soft)', desc: '16px Rounded Corners' },
 ];
 
 const RATIO_OPTIONS: { value: CardImageRatioOption; label: string; desc: string }[] = [
-  { value: '4:3', label: '৪:৩ ল্যান্ডস্কেপ', desc: 'প্রশস্ত স্টুডিও ফ্রেম' },
-  { value: '1:1', label: '১:১ বর্গাকার', desc: 'সমান চতুর্ভুজ ফ্রেম' },
-  { value: '3:4', label: '৩:৪ পোর্ট্রেট', desc: 'লম্বা ফ্যাশন লুকবুক' },
+  { value: '4:3', label: '4:3 Landscape', desc: 'Wide Studio Frame' },
+  { value: '1:1', label: '1:1 Square', desc: 'Equal Square Frame' },
+  { value: '3:4', label: '3:4 Portrait', desc: 'Tall Fashion Lookbook' },
 ];
 
 export function AdminLayoutTab({
@@ -53,10 +53,10 @@ export function AdminLayoutTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold text-[#1C1917]">
-            কার্ড ও প্রোডাক্ট গ্রিড লেআউট
+            Card and Product Grid Layout
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            ক্যাটালগে পণ্যের কার্ডগুলো কত কলামে, কোন ছবির অনুপাতে এবং কেমন কোণায় দেখাবে তা আলাদাভাবে ঠিক করুন।
+            Customize catalog product card columns, image ratios, and corner styles.
           </p>
         </div>
 
@@ -66,7 +66,7 @@ export function AdminLayoutTab({
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#57534E] hover:text-[#1C1917] bg-white border border-[#DED6C8] hover:bg-[#FAF7F2] rounded-xl transition-colors cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
-          <span>লেআউট রিসেট</span>
+          <span>Reset Layout</span>
         </button>
       </div>
 
@@ -75,7 +75,7 @@ export function AdminLayoutTab({
         {/* Columns */}
         <div>
           <p className="text-sm font-bold text-[#1C1917] mb-3">
-            ১. ডেস্কটপ প্রোডাক্ট কলাম সংখ্যা
+            1. Desktop Product Columns
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {COLUMN_OPTIONS.map((opt) => {
@@ -108,7 +108,7 @@ export function AdminLayoutTab({
         {/* Radius */}
         <div className="pt-4 border-t border-[#EFE9DF]">
           <p className="text-sm font-bold text-[#1C1917] mb-3">
-            ২. কার্ডের কর্নার স্টাইল
+            2. Card Corner Style
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {RADIUS_OPTIONS.map((opt) => {
@@ -141,7 +141,7 @@ export function AdminLayoutTab({
         {/* Image Ratio */}
         <div className="pt-4 border-t border-[#EFE9DF]">
           <p className="text-sm font-bold text-[#1C1917] mb-3">
-            ৩. প্রোডাক্ট ছবির অনুপাত
+            3. Product Image Ratio
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {RATIO_OPTIONS.map((opt) => {
@@ -175,7 +175,7 @@ export function AdminLayoutTab({
       {/* Live Visual Mini-Grid Preview */}
       <div className="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-4">
         <p className="text-sm font-bold text-[#1C1917]">
-          গ্রিড ও কার্ড স্টাইলের লাইভ নমুনা ({designForm.gridColumns} কলাম · {designForm.cardImageRatio})
+          Live Preview of Grid & Card Styles ({designForm.gridColumns} Columns · {designForm.cardImageRatio})
         </p>
         <div
           className={`grid gap-4 ${

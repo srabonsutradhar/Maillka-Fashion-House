@@ -79,18 +79,18 @@ interface CatalogStockRow {
 }
 
 const BENGALI_MONTH_NAMES = [
-  'জানুয়ারি',
-  'ফেব্রুয়ারি',
-  'মার্চ',
-  'এপ্রিল',
-  'মে',
-  'জুন',
-  'জুলাই',
-  'আগস্ট',
-  'সেপ্টেম্বর',
-  'অক্টোবর',
-  'নভেম্বর',
-  'ডিসেম্বর',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 const SHEET_TABS: {
@@ -100,18 +100,18 @@ const SHEET_TABS: {
 }[] = [
   {
     key: 'combined',
-    label: 'সম্পূর্ণ হিসাব সিট (আগের সব)',
-    shortDesc: 'অর্ডার, ক্রয়, বিক্রয় ও লাভ একত্রে',
+    label: 'Complete financial sheet (all previous)',
+    shortDesc: 'Orders, purchases, sales and profit combined',
   },
   {
     key: 'stock-purchase',
-    label: 'স্টক ও ক্রয় সিট',
-    shortDesc: 'ক্যাটালগ স্টক, প্রতি পিস কেনা দাম ও ক্রয় খাতা',
+    label: 'Stock and Purchase Sheet',
+    shortDesc: 'Catalog stock, unit purchase price and purchase ledger',
   },
   {
     key: 'sales-profit',
-    label: 'বিক্রয় ও লাভ সিট',
-    shortDesc: 'বিক্রয় মূল্য − ক্রয় মূল্য = লাভের বিস্তারিত',
+    label: 'Sales and Profit Sheet',
+    shortDesc: 'Selling Price − Purchase Price = Profit Details',
   },
 ];
 
@@ -122,13 +122,13 @@ function formatPeriodLabel(year: string, monthNum: string): string {
       : BENGALI_MONTH_NAMES[Number(monthNum) - 1] || monthNum;
 
   if (year === 'all' && monthNum === 'all') {
-    return 'সকল বছর ও সকল মাস (সম্পূর্ণ হিসাব)';
+    return 'All years and all months (complete ledger)';
   }
   if (year !== 'all' && monthNum === 'all') {
-    return `${year} সালের সকল মাস`;
+    return `${year} All months of the year`;
   }
   if (year === 'all' && monthNum !== 'all') {
-    return `সকল বছরের ${monthName} মাস`;
+    return `Of all years ${monthName} months`;
   }
   return `${monthName} ${year}`;
 }
@@ -449,7 +449,7 @@ export function AdminMonthlyReportTab({
     const raw = catalogCostDrafts[product.id];
     const nextCost = Math.round(Number(raw));
     if (!Number.isFinite(nextCost) || nextCost < 0) {
-      onError('সঠিক প্রতি পিস ক্রয়মূল্য (০ বা তার বেশি) লিখুন।');
+      onError('Enter accurate unit purchase price (0 or more).');
       return;
     }
     setSavingCatalogId(product.id);
@@ -465,9 +465,9 @@ export function AdminMonthlyReportTab({
         delete next[product.id];
         return next;
       });
-      onSuccess(`"${product.name}"-এর প্রতি পিস ক্রয়মূল্য (${formatBDT(nextCost, 'bn')}) সেভ হয়েছে।`);
+      onSuccess(`"${product.name}"-Unit purchase price of (${formatBDT(nextCost, 'bn')}) Saved successfully.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ক্রয়মূল্য সেভ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not save purchase price.');
     } finally {
       setSavingCatalogId(null);
     }
@@ -481,9 +481,9 @@ export function AdminMonthlyReportTab({
         user.uid,
         product.published !== false,
       );
-      onSuccess(`"${product.name}"-এর স্টক অবস্থা আপডেট হয়েছে।`);
+      onSuccess(`"${product.name}"-Stock status updated for.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'স্টক অবস্থা আপডেট করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not update stock status.');
     }
   };
 
@@ -496,11 +496,11 @@ export function AdminMonthlyReportTab({
     const amount = Math.round(Number(entryAmount) || 0);
 
     if (cleanTitle.length < 2) {
-      onError('ক্রয় বা খরচের বিবরণ লিখুন (কমপক্ষে ২ অক্ষর)।');
+      onError('Enter purchase or expense description (at least 2 characters).');
       return;
     }
     if (amount < 1) {
-      onError('সঠিক টাকার পরিমাণ লিখুন।');
+      onError('Enter a valid amount.');
       return;
     }
 
@@ -528,9 +528,9 @@ export function AdminMonthlyReportTab({
       if (selectedMonthNum !== 'all' && addedMonthNum && addedMonthNum !== selectedMonthNum) {
         setSelectedMonthNum(addedMonthNum);
       }
-      onSuccess('মাসিক ক্রয় ও খরচের খাতায় এন্ট্রি যুক্ত হয়েছে।');
+      onSuccess('Entry added to monthly purchase and expense ledger.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'এন্ট্রি সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not save entry.');
     } finally {
       setSavingEntry(false);
     }
@@ -540,9 +540,9 @@ export function AdminMonthlyReportTab({
     try {
       await deletePurchaseEntryFromFirestore(entryId);
       setConfirmDeleteEntryId(null);
-      onSuccess('ক্রয়/খরচের এন্ট্রিটি মুছে ফেলা হয়েছে।');
+      onSuccess('Purchase/expense entry deleted.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'এন্ট্রি মুছে ফেলা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not delete entry.');
     }
   };
 
@@ -618,18 +618,18 @@ export function AdminMonthlyReportTab({
             : 'mallika-monthly-sheet';
       const labelSuffix =
         sheetMode === 'stock-purchase'
-          ? 'স্টক ও ক্রয় সিট'
+          ? 'Stock and Purchase Sheet'
           : sheetMode === 'sales-profit'
-            ? 'বিক্রয় ও লাভ সিট'
-            : 'সম্পূর্ণ মাসিক হিসাব';
+            ? 'Sales and Profit Sheet'
+            : 'Complete Monthly Statement';
 
       pdf.save(`${filePrefix}-${selectedPeriodSlug}.pdf`);
-      onSuccess(`"${selectedPeriodLabel}"-এর ${labelSuffix} PDF ডাউনলোড হয়েছে।`);
+      onSuccess(`"${selectedPeriodLabel}"-of ${labelSuffix} PDF has been downloaded.`);
     } catch (err) {
       onError(
         err instanceof Error
-          ? `PDF তৈরি করা যায়নি: ${err.message}`
-          : 'PDF ডাউনলোড করতে সমস্যা হয়েছে।',
+          ? `PDF could not be generated: ${err.message}`
+          : 'PDF There was an issue downloading.',
       );
     } finally {
       setExportingPdf(false);
@@ -907,24 +907,24 @@ export function AdminMonthlyReportTab({
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    onSuccess('CSV ফাইল ডাউনলোড সম্পন্ন হয়েছে।');
+    onSuccess('CSV File download completed.');
   };
 
   const activeDownloadLabel =
     sheetMode === 'stock-purchase'
-      ? 'স্টক ও ক্রয় PDF ডাউনলোড'
+      ? 'Stock & Purchase PDF Download'
       : sheetMode === 'sales-profit'
-        ? 'বিক্রয় ও লাভ PDF ডাউনলোড'
-        : 'সম্পূর্ণ হিসাব PDF ডাউনলোড';
+        ? 'Sales & Profit PDF Download'
+        : 'Complete Statement PDF Download';
 
   const renderPurchaseLedgerSection = () => (
     <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 space-y-5">
       <div>
         <h4 className="text-base font-bold text-[#1C1917]">
-          নতুন পণ্য ক্রয় ও দোকানের খরচ খাতা
+          New Stock Purchase & Boutique Expense Ledger
         </h4>
         <p className="text-xs text-[#57534E] mt-0.5">
-          পাইকারি মাল ক্রয়, তাঁতিকে পেমেন্ট বা প্যাকেজিং/অন্যান্য খরচ এখানে লিখলে মাসিক হিসাব, স্টক-ক্রয় সিট ও PDF-এ স্বয়ংক্রিয়ভাবে যুক্ত হবে।
+          Bulk stock purchases, artisan payments or packaging/other expenses entered here will automatically update the monthly statement, stock-purchase sheet and PDF-Will be added automatically in.
         </p>
       </div>
 
@@ -934,7 +934,7 @@ export function AdminMonthlyReportTab({
       >
         <div>
           <label className="block text-xs font-semibold text-[#57534E] mb-1">
-            তারিখ
+            Date
           </label>
           <input
             type="date"
@@ -947,7 +947,7 @@ export function AdminMonthlyReportTab({
 
         <div className="lg:col-span-2">
           <label className="block text-xs font-semibold text-[#57534E] mb-1">
-            পণ্য ক্রয় / খরচের বিবরণ *
+            Product Purchase / Expense Description *
           </label>
           <input
             type="text"
@@ -956,14 +956,14 @@ export function AdminMonthlyReportTab({
             maxLength={160}
             value={entryTitle}
             onChange={(e) => setEntryTitle(e.target.value)}
-            placeholder="যেমন: জামদানি শাড়ি ১০ পিস ক্রয় / প্যাকেজিং"
+            placeholder="Example: Jamdani saree 10 pcs purchase / packaging"
             className="w-full px-3 py-2 text-sm bg-white border border-[#DED6C8] rounded-lg"
           />
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-[#57534E] mb-1">
-            ধরন
+            Type
           </label>
           <select
             value={entryCategory}
@@ -974,14 +974,14 @@ export function AdminMonthlyReportTab({
             }
             className="w-full px-3 py-2 text-sm bg-white border border-[#DED6C8] rounded-lg"
           >
-            <option value="stock-purchase">নতুন স্টক ক্রয়</option>
-            <option value="other-expense">অন্যান্য খরচ</option>
+            <option value="stock-purchase">New Stock Purchase</option>
+            <option value="other-expense">Other Expenses</option>
           </select>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-[#57534E] mb-1">
-            সাপ্লায়ার / পরিমাণ
+            Supplier / Quantity
           </label>
           <div className="flex gap-1.5">
             <input
@@ -989,7 +989,7 @@ export function AdminMonthlyReportTab({
               maxLength={120}
               value={entrySupplier}
               onChange={(e) => setEntrySupplier(e.target.value)}
-              placeholder="দোকান/নাম"
+              placeholder="Boutique / Name"
               className="w-full min-w-0 px-2.5 py-2 text-sm bg-white border border-[#DED6C8] rounded-lg"
             />
             <input
@@ -998,7 +998,7 @@ export function AdminMonthlyReportTab({
               max={100000}
               value={entryQty}
               onChange={(e) => setEntryQty(e.target.value)}
-              aria-label="পরিমাণ"
+              aria-label="Qty"
               className="w-16 px-2 py-2 text-sm text-center tabular-nums bg-white border border-[#DED6C8] rounded-lg shrink-0"
             />
           </div>
@@ -1006,7 +1006,7 @@ export function AdminMonthlyReportTab({
 
         <div>
           <label className="block text-xs font-semibold text-[#57534E] mb-1">
-            মোট টাকা (৳) *
+            Total Amount (৳) *
           </label>
           <div className="flex gap-1.5">
             <input
@@ -1016,7 +1016,7 @@ export function AdminMonthlyReportTab({
               max={100000000}
               value={entryAmount}
               onChange={(e) => setEntryAmount(e.target.value)}
-              placeholder="৳ টাকা"
+              placeholder="৳ BDT"
               className="w-full min-w-0 px-2.5 py-2 text-sm font-bold tabular-nums bg-white border border-[#DED6C8] rounded-lg"
             />
             <button
@@ -1025,7 +1025,7 @@ export function AdminMonthlyReportTab({
               className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-bold bg-[#7A1C32] hover:bg-[#5E1425] text-white rounded-lg shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>যোগ</span>
+              <span>Add</span>
             </button>
           </div>
         </div>
@@ -1036,13 +1036,13 @@ export function AdminMonthlyReportTab({
           <table className="w-full text-sm text-left border-collapse">
             <thead>
               <tr className="border-b border-[#EFE9DF] text-xs font-semibold text-[#78716C]">
-                <th className="py-2.5 pr-4">তারিখ</th>
-                <th className="py-2.5 pr-4">বিবরণ</th>
-                <th className="py-2.5 pr-4">সাপ্লায়ার</th>
-                <th className="py-2.5 pr-4">ধরন</th>
-                <th className="py-2.5 pr-4 text-center">পরিমাণ</th>
-                <th className="py-2.5 pr-4 text-right">টাকা (৳)</th>
-                <th className="py-2.5 text-right">অ্যাকশন</th>
+                <th className="py-2.5 pr-4">Date</th>
+                <th className="py-2.5 pr-4">Description</th>
+                <th className="py-2.5 pr-4">Supplier</th>
+                <th className="py-2.5 pr-4">Type</th>
+                <th className="py-2.5 pr-4 text-center">Qty</th>
+                <th className="py-2.5 pr-4 text-right">BDT (৳)</th>
+                <th className="py-2.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFE9DF]">
@@ -1066,12 +1066,12 @@ export function AdminMonthlyReportTab({
                       }`}
                     >
                       {entry.category === 'stock-purchase'
-                        ? 'স্টক ক্রয়'
-                        : 'অন্যান্য খরচ'}
+                        ? 'Stock Purchase'
+                        : 'Other Expenses'}
                     </span>
                   </td>
                   <td className="py-2.5 pr-4 text-center tabular-nums">
-                    {entry.quantity.toLocaleString('bn-BD')}
+                    {entry.quantity.toLocaleString('en-US')}
                   </td>
                   <td className="py-2.5 pr-4 text-right font-bold tabular-nums text-[#B45309]">
                     {formatBDT(entry.amount, 'bn')}
@@ -1084,21 +1084,21 @@ export function AdminMonthlyReportTab({
                           onClick={() => void handleDeletePurchaseEntry(entry.id)}
                           className="px-2.5 py-1 text-xs font-bold bg-[#B91C1C] text-white rounded-lg cursor-pointer"
                         >
-                          মুছুন
+                          Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteEntryId(null)}
                           className="px-2 py-1 text-xs text-[#57534E] cursor-pointer"
                         >
-                          না
+                          No
                         </button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteEntryId(entry.id)}
-                        aria-label="মুছুন"
+                        aria-label="Delete"
                         className="p-1.5 text-[#78716C] hover:text-[#B91C1C] rounded-lg cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1112,7 +1112,7 @@ export function AdminMonthlyReportTab({
         </div>
       ) : (
         <p className="text-sm text-[#78716C] py-2">
-          নির্বাচিত মাসে এখনো কোনো অতিরিক্ত ক্রয় বা খরচের এন্ট্রি যোগ করা হয়নি।
+          No additional purchase or expense entries have been added for the selected month.
         </p>
       )}
     </div>
@@ -1123,29 +1123,29 @@ export function AdminMonthlyReportTab({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-base font-bold text-[#1C1917] flex items-center gap-2">
           <FileSpreadsheet className="w-4 h-4 text-[#7A1C32]" />
-          <span>পণ্যভিত্তিক বিক্রয়, ক্রয় মূল্য ও লাভের হিসাব</span>
+          <span>Product-wise sales, purchase price and profit calculation</span>
         </h4>
         <span className="text-xs text-[#78716C]">
-          লাভ = বিক্রয় মূল্য − ক্রয় মূল্য (কেনা দাম স্টক সিট বা পণ্য এডিটর থেকে সেট করুন)
+          Profit = Selling Price − Purchase price (set purchase price from stock sheet or product editor)
         </span>
       </div>
 
       {productBreakdown.length === 0 ? (
         <p className="text-sm text-[#78716C] py-4 text-center">
-          এই মাসে কোনো পণ্য বিক্রয়ের তথ্য নেই।
+          No product sales data for this month.
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border-collapse">
             <thead>
               <tr className="border-b border-[#EFE9DF] text-xs font-semibold text-[#78716C]">
-                <th className="py-2.5 pr-4">পণ্যের নাম</th>
-                <th className="py-2.5 pr-4 text-center">বিক্রি (পিস)</th>
-                <th className="py-2.5 pr-4 text-right">প্রতি পিস কেনা দাম</th>
-                <th className="py-2.5 pr-4 text-right">মোট ক্রয় মূল্য</th>
-                <th className="py-2.5 pr-4 text-right">গড় বিক্রয় দর</th>
-                <th className="py-2.5 pr-4 text-right">মোট বিক্রয় মূল্য</th>
-                <th className="py-2.5 text-right">লাভ (বিক্রয় − ক্রয়)</th>
+                <th className="py-2.5 pr-4">Product Name</th>
+                <th className="py-2.5 pr-4 text-center">Sold (pcs)</th>
+                <th className="py-2.5 pr-4 text-right">Unit Purchase Price</th>
+                <th className="py-2.5 pr-4 text-right">Total Purchase Price</th>
+                <th className="py-2.5 pr-4 text-right">Average Selling Price</th>
+                <th className="py-2.5 pr-4 text-right">Total Sales Value</th>
+                <th className="py-2.5 text-right">Profit (Sales − Purchase)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFE9DF]">
@@ -1155,7 +1155,7 @@ export function AdminMonthlyReportTab({
                     {item.name}
                   </td>
                   <td className="py-2.5 pr-4 text-center tabular-nums">
-                    {item.qtySold.toLocaleString('bn-BD')}
+                    {item.qtySold.toLocaleString('en-US')}
                   </td>
                   <td className="py-2.5 pr-4 text-right font-semibold tabular-nums text-[#92400E]">
                     {formatBDT(item.unitCost, 'bn')}
@@ -1188,30 +1188,30 @@ export function AdminMonthlyReportTab({
   const renderOrderLedgerTable = () => (
     <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 space-y-4">
       <h4 className="text-base font-bold text-[#1C1917]">
-        অর্ডারভিত্তিক সম্পূর্ণ হিসাব তালিকা ({orderRows.length.toLocaleString('bn-BD')}টি অর্ডার)
+        Order-wise Complete Statement List ({orderRows.length.toLocaleString('en-US')}Orders)
       </h4>
 
       {orderRows.length === 0 ? (
         <p className="text-sm text-[#78716C] py-6 text-center">
-          নির্বাচিত মাসে কোনো অর্ডার পাওয়া যায়নি।
+          No orders found for the selected month.
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border-collapse">
             <thead>
               <tr className="border-b border-[#EFE9DF] text-xs font-semibold text-[#78716C]">
-                <th className="py-2.5 pr-3">অর্ডার নং</th>
-                <th className="py-2.5 pr-3">তারিখ</th>
-                <th className="py-2.5 pr-3">ক্রেতা ও মোবাইল</th>
-                <th className="py-2.5 pr-3">পণ্য ও পরিমাণ</th>
-                <th className="py-2.5 pr-3 text-right">ছাড়</th>
-                <th className="py-2.5 pr-3 text-right">ডেলিভারি</th>
-                <th className="py-2.5 pr-3 text-right whitespace-nowrap">বিক্রয় মূল্য (নিট)</th>
-                <th className="py-2.5 pr-3 text-right whitespace-nowrap">মোট বিল</th>
-                <th className="py-2.5 pr-3 text-right whitespace-nowrap">প্রতি পিস কেনা দাম</th>
-                <th className="py-2.5 pr-3 text-right whitespace-nowrap">মোট ক্রয় মূল্য</th>
-                <th className="py-2.5 pr-3 text-right whitespace-nowrap">লাভ (বিক্রয় − ক্রয়)</th>
-                <th className="py-2.5 text-right">স্ট্যাটাস</th>
+                <th className="py-2.5 pr-3">Order No</th>
+                <th className="py-2.5 pr-3">Date</th>
+                <th className="py-2.5 pr-3">Customer & Mobile</th>
+                <th className="py-2.5 pr-3">Product & Quantity</th>
+                <th className="py-2.5 pr-3 text-right">Discount</th>
+                <th className="py-2.5 pr-3 text-right">Delivery</th>
+                <th className="py-2.5 pr-3 text-right whitespace-nowrap">Sales Price (Net)</th>
+                <th className="py-2.5 pr-3 text-right whitespace-nowrap">Total Bill</th>
+                <th className="py-2.5 pr-3 text-right whitespace-nowrap">Unit Purchase Price</th>
+                <th className="py-2.5 pr-3 text-right whitespace-nowrap">Total Purchase Price</th>
+                <th className="py-2.5 pr-3 text-right whitespace-nowrap">Profit (Sales − Purchase)</th>
+                <th className="py-2.5 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFE9DF]">
@@ -1234,7 +1234,7 @@ export function AdminMonthlyReportTab({
                   <td className="py-3 pr-3 text-xs text-[#1C1917] max-w-[220px] align-top space-y-0.5">
                     {row.order.items.map((i, idx) => (
                       <div key={`${i.productId}-${idx}`}>
-                        {i.name} × {i.quantity.toLocaleString('bn-BD')}
+                        {i.name} × {i.quantity.toLocaleString('en-US')}
                       </div>
                     ))}
                   </td>
@@ -1281,7 +1281,7 @@ export function AdminMonthlyReportTab({
     <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-base font-bold text-[#1C1917]">
-          ৩-ধাপের ক্রয়, বিক্রয় ও লাভ হিসাব (ক্রয় − বিক্রয় মূল্য = লাভ)
+          3-Step Purchase, Sales and Profit Calculation (Purchase − Selling Price = Profit)
         </h4>
         <span className="text-xs font-semibold text-[#7A1C32] bg-[#FAF4EC] border border-[#E5DEC9] px-3 py-1 rounded-lg">
           {selectedPeriodLabel}
@@ -1290,25 +1290,25 @@ export function AdminMonthlyReportTab({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] space-y-1">
-          <p className="text-xs font-bold text-[#92400E]">১. ক্রয় মূল্য (মোট কেনা খরচ)</p>
+          <p className="text-xs font-bold text-[#92400E]">1. Purchase Price (Total acquisition cost)</p>
           <p className="text-2xl font-bold text-[#B45309] tabular-nums">
             {formatBDT(summary.totalSoldCogs, 'bn')}
           </p>
           <p className="text-xs text-[#78350F] tabular-nums">
-            বিক্রিত {summary.totalPiecesSold.toLocaleString('bn-BD')} পিসের কেনা দাম · স্টক ক্রয় খাতা:{' '}
+            Sold {summary.totalPiecesSold.toLocaleString('en-US')} Unit purchase price · Stock Purchase Ledger:{' '}
             {formatBDT(summary.stockPurchasesTotal, 'bn')}
           </p>
         </div>
 
         <div className="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] space-y-1">
-          <p className="text-xs font-bold text-[#166534]">২. বিক্রয় মূল্য (নিট পণ্য বিক্রয়)</p>
+          <p className="text-xs font-bold text-[#166534]">2. Sales Value (Net product sales)</p>
           <p className="text-2xl font-bold text-[#166534] tabular-nums">
             {formatBDT(summary.totalNetProductSales, 'bn')}
           </p>
           <p className="text-xs text-[#15803D] tabular-nums">
-            মোট পণ্য: {formatBDT(summary.totalGrossSubtotal, 'bn')}
-            {summary.totalDiscount > 0 ? ` − ছাড় ${formatBDT(summary.totalDiscount, 'bn')}` : ''}
-            {' · '}ডেলিভারি সহ বিল: {formatBDT(summary.totalBilledRevenue, 'bn')}
+            Total Products: {formatBDT(summary.totalGrossSubtotal, 'bn')}
+            {summary.totalDiscount > 0 ? ` − Discount ${formatBDT(summary.totalDiscount, 'bn')}` : ''}
+            {' · '}Bill including delivery: {formatBDT(summary.totalBilledRevenue, 'bn')}
           </p>
         </div>
 
@@ -1324,7 +1324,7 @@ export function AdminMonthlyReportTab({
               summary.grossSalesProfit >= 0 ? 'text-[#7A1C32]' : 'text-[#991B1B]'
             }`}
           >
-            ৩. লাভের লাইন (বিক্রয় মূল্য − ক্রয় মূল্য)
+            3. Profit Line (Sales Price − Purchase Price)
           </p>
           <p
             className={`text-2xl font-bold tabular-nums ${
@@ -1345,13 +1345,13 @@ export function AdminMonthlyReportTab({
       {/* Explicit Single-Line Profit Summary Bar */}
       <div className="p-3.5 rounded-xl bg-[#FAF8F4] border border-[#DED6C8] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
         <span className="font-semibold text-[#1C1917] tabular-nums">
-          হিসাব সূত্র: বিক্রয় মূল্য ({formatBDT(summary.totalNetProductSales, 'bn')}) − ক্রয় মূল্য ({formatBDT(summary.totalSoldCogs, 'bn')}) ={' '}
+          Calculation Formula: Sales Price ({formatBDT(summary.totalNetProductSales, 'bn')}) − Purchase Price ({formatBDT(summary.totalSoldCogs, 'bn')}) ={' '}
           <strong className={summary.grossSalesProfit >= 0 ? 'text-[#166534]' : 'text-[#B91C1C]'}>
-            লাভ {formatSignedBDT(summary.grossSalesProfit)}
+            Profit {formatSignedBDT(summary.grossSalesProfit)}
           </strong>
         </span>
         <span className="text-[#57534E] tabular-nums">
-          অন্যান্য খরচ ({formatBDT(summary.otherExpensesTotal, 'bn')}) বাদে নিট লাভ:{' '}
+          Other Expenses ({formatBDT(summary.otherExpensesTotal, 'bn')}) Net Profit after deductions:{' '}
           <strong className={summary.netBusinessProfit >= 0 ? 'text-[#166534]' : 'text-[#B91C1C]'}>
             {formatSignedBDT(summary.netBusinessProfit)}
           </strong>
@@ -1364,8 +1364,8 @@ export function AdminMonthlyReportTab({
   const signatureInkClass = getSignatureInkClass(signatureSettings.inkColor);
   const trimmedSignatureName = signatureSettings.nameText.trim();
   const trimmedDesignation =
-    signatureSettings.designation.trim() || 'অনুমোদিত স্বাক্ষরকারী';
-  const todayPrintDateBn = new Date().toLocaleDateString('bn-BD', { dateStyle: 'medium' });
+    signatureSettings.designation.trim() || 'Authorized Signatory';
+  const todayPrintDateBn = new Date().toLocaleDateString('en-US', { dateStyle: 'medium' });
 
   const renderPdfSignatureBlock = () => {
     if (!signatureSettings.enabled) return null;
@@ -1374,12 +1374,12 @@ export function AdminMonthlyReportTab({
         <div className="w-[210px] text-left">
           <div className="h-[34px] flex items-end pb-1">
             {signatureSettings.showDate && (
-              <span className="text-[11px] text-[#57534E]">তারিখ: {todayPrintDateBn}</span>
+              <span className="text-[11px] text-[#57534E]">Date: {todayPrintDateBn}</span>
             )}
           </div>
           <div className="border-t border-[#78716C] pt-1">
-            <p className="text-[10px] font-bold text-[#1C1917]">প্রস্তুত ও যাচাইকৃত</p>
-            <p className="text-[9px] text-[#78716C]">হিসাব বিভাগ · {storeName}</p>
+            <p className="text-[10px] font-bold text-[#1C1917]">Prepared & Verified By</p>
+            <p className="text-[9px] text-[#78716C]">Accounts Department · {storeName}</p>
           </div>
         </div>
 
@@ -1410,10 +1410,10 @@ export function AdminMonthlyReportTab({
       <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
         <div>
           <h3 className="text-xl font-bold text-[#1C1917]">
-            মাসিক ক্রয়, বিক্রয়, স্টক ও লাভের হিসাব সিট
+            Monthly Purchase, Sales, Stock and Profit Statement Sheet
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            ক্রয়, বিক্রয় ও লাভ (বিক্রয় মূল্য − ক্রয় মূল্য = লাভ) আলাদাভাবে দেখুন এবং সম্পূর্ণ হিসাব, স্টক-ক্রয় ও বিক্রয় সিট আলাদা PDF/CSV ডাউনলোড করুন।
+            Purchase, Sales and Profit (Sales Value − Purchase Price = Profit) view separately and complete statement, stock-purchase and sales sheet separately PDF/CSV Download.
           </p>
         </div>
 
@@ -1424,7 +1424,7 @@ export function AdminMonthlyReportTab({
             className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-semibold text-[#1C1917] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DED6C8] rounded-xl transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>CSV ডাউনলোড</span>
+            <span>CSV Download</span>
           </button>
 
           <button
@@ -1438,7 +1438,7 @@ export function AdminMonthlyReportTab({
             ) : (
               <FileDown className="w-4 h-4" />
             )}
-            <span>{exportingPdf ? 'PDF তৈরি হচ্ছে...' : activeDownloadLabel}</span>
+            <span>{exportingPdf ? 'PDF Generating...' : activeDownloadLabel}</span>
           </button>
         </div>
       </div>
@@ -1481,7 +1481,7 @@ export function AdminMonthlyReportTab({
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
             <Calendar className="w-4 h-4 text-[#7A1C32]" />
-            <span>মাস ও সাল নির্বাচন করুন:</span>
+            <span>Select Month and Year:</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1490,13 +1490,13 @@ export function AdminMonthlyReportTab({
                 htmlFor="monthly-report-month-select"
                 className="text-xs font-semibold text-[#57534E]"
               >
-                মাস
+                months
               </label>
               <select
                 id="monthly-report-month-select"
                 value={selectedMonthNum}
                 onChange={(e) => setSelectedMonthNum(e.target.value)}
-                aria-label="মাস নির্বাচন"
+                aria-label="Select Month"
                 className="px-3.5 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32] cursor-pointer"
               >
                 {BENGALI_MONTH_NAMES.map((name, idx) => {
@@ -1507,7 +1507,7 @@ export function AdminMonthlyReportTab({
                     </option>
                   );
                 })}
-                <option value="all">সকল মাস</option>
+                <option value="all">All Months</option>
               </select>
             </div>
 
@@ -1516,13 +1516,13 @@ export function AdminMonthlyReportTab({
                 htmlFor="monthly-report-year-select"
                 className="text-xs font-semibold text-[#57534E]"
               >
-                সাল / ইয়ার
+                Year
               </label>
               <select
                 id="monthly-report-year-select"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
-                aria-label="সাল নির্বাচন"
+                aria-label="Select Year"
                 className="px-3.5 py-2 text-sm font-semibold bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32] cursor-pointer tabular-nums"
               >
                 {availableYears.map((yr) => (
@@ -1530,7 +1530,7 @@ export function AdminMonthlyReportTab({
                     {yr}
                   </option>
                 ))}
-                <option value="all">সকল বছর</option>
+                <option value="all">All Years</option>
               </select>
             </div>
           </div>
@@ -1543,7 +1543,7 @@ export function AdminMonthlyReportTab({
             onChange={(e) => setExcludeCancelled(e.target.checked)}
             className="w-4 h-4 accent-[#7A1C32] cursor-pointer"
           />
-          <span>বাতিল (Cancelled) অর্ডার বাদ দিয়ে হিসাব করুন</span>
+          <span>Cancel (Cancelled) Calculate excluding orders</span>
         </label>
       </div>
 
@@ -1556,10 +1556,10 @@ export function AdminMonthlyReportTab({
             </div>
             <div>
               <h4 className="text-base font-bold text-[#1C1917]">
-                PDF সিগনেচার (কিবোর্ডে টাইপ করুন)
+                PDF Signature (Type on keyboard)
               </h4>
               <p className="text-xs text-[#57534E]">
-                কিবোর্ডে নাম লিখলেই স্বয়ংক্রিয়ভাবে হাতে লেখা সিগনেচার ফন্টে PDF-এর নিচে যুক্ত হবে।
+                Typing your name on the keyboard will automatically generate a handwritten signature font PDF-Will be added below.
               </p>
             </div>
           </div>
@@ -1577,7 +1577,7 @@ export function AdminMonthlyReportTab({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#57534E] bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#DED6C8] rounded-lg transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>নাম মুছুন</span>
+                <span>Clear Name</span>
               </button>
             )}
 
@@ -1593,7 +1593,7 @@ export function AdminMonthlyReportTab({
                 }
                 className="w-4 h-4 accent-[#7A1C32] cursor-pointer"
               />
-              <span>PDF-এর নিচে সিগনেচার দেখান</span>
+              <span>PDF-Show signature below</span>
             </label>
           </div>
         </div>
@@ -1607,7 +1607,7 @@ export function AdminMonthlyReportTab({
                     htmlFor="pdf-signature-name-input"
                     className="block text-xs font-semibold text-[#57534E] mb-1.5"
                   >
-                    সিগনেচারের নাম (ইংরেজি বা বাংলায় টাইপ করুন)
+                    Signature Name (Type in English or Bengali)
                   </label>
                   <input
                     id="pdf-signature-name-input"
@@ -1619,7 +1619,7 @@ export function AdminMonthlyReportTab({
                         nameText: e.target.value,
                       }))
                     }
-                    placeholder="যেমন: Mallika / Md. Srabon / মল্লিকা"
+                    placeholder="e.g.: Mallika / Md. Srabon / Mallika"
                     maxLength={45}
                     className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
                   />
@@ -1630,7 +1630,7 @@ export function AdminMonthlyReportTab({
                     htmlFor="pdf-signature-designation-input"
                     className="block text-xs font-semibold text-[#57534E] mb-1.5"
                   >
-                    নিচের পদবি / সিল লেখা
+                    Designation / Seal Text Below
                   </label>
                   <input
                     id="pdf-signature-designation-input"
@@ -1642,7 +1642,7 @@ export function AdminMonthlyReportTab({
                         designation: e.target.value,
                       }))
                     }
-                    placeholder="স্বত্বাধিকারী / অনুমোদিত স্বাক্ষরকারী"
+                    placeholder="Proprietor / Authorized Signatory"
                     maxLength={60}
                     className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#FAF8F4] border border-[#DED6C8] rounded-xl text-[#1C1917] focus:outline-none focus:border-[#7A1C32]"
                   />
@@ -1651,12 +1651,12 @@ export function AdminMonthlyReportTab({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-[#57534E] mr-1">সিগনেচার ফন্ট:</span>
+                  <span className="text-xs font-semibold text-[#57534E] mr-1">Signature Font:</span>
                   {(
                     [
-                      { key: 'classic', label: 'ক্লাসিক কার্সিভ' },
-                      { key: 'brush', label: 'ব্রাশ সিগনেচার' },
-                      { key: 'modern', label: 'মডার্ন স্ক্রিপ্ট' },
+                      { key: 'classic', label: 'Classic Cursive' },
+                      { key: 'brush', label: 'Brush Signature' },
+                      { key: 'modern', label: 'Modern Script' },
                     ] as const
                   ).map((opt) => {
                     const active = signatureSettings.fontStyle === opt.key;
@@ -1683,12 +1683,12 @@ export function AdminMonthlyReportTab({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-[#57534E]">কালি:</span>
+                  <span className="text-xs font-semibold text-[#57534E]">Ink Color:</span>
                   {(
                     [
-                      { key: 'navy', label: 'নীল', swatch: 'bg-[#1E3A8A]' },
-                      { key: 'black', label: 'কালো', swatch: 'bg-[#1C1917]' },
-                      { key: 'crimson', label: 'মেরুন', swatch: 'bg-[#7A1C32]' },
+                      { key: 'navy', label: 'Blue', swatch: 'bg-[#1E3A8A]' },
+                      { key: 'black', label: 'Black', swatch: 'bg-[#1C1917]' },
+                      { key: 'crimson', label: 'Maroon', swatch: 'bg-[#7A1C32]' },
                     ] as const
                   ).map((ink) => {
                     const active = signatureSettings.inkColor === ink.key;
@@ -1726,7 +1726,7 @@ export function AdminMonthlyReportTab({
                       }
                       className="w-3.5 h-3.5 accent-[#7A1C32] cursor-pointer"
                     />
-                    <span>তারিখ</span>
+                    <span>Date</span>
                   </label>
                 </div>
               </div>
@@ -1735,7 +1735,7 @@ export function AdminMonthlyReportTab({
             {/* Live Handwritten Signature Preview Card */}
             <div className="lg:col-span-5 rounded-xl bg-[#FAF8F4] border border-dashed border-[#CBBBA0] p-4 flex flex-col justify-between">
               <div className="flex items-center justify-between text-[11px] font-semibold text-[#78716C]">
-                <span>লাইভ সিগনেচার প্রিভিউ (PDF-এর নিচে থাকবে)</span>
+                <span>Live Signature Preview (PDF-Will be located below)</span>
                 {signatureSettings.showDate && (
                   <span className="tabular-nums">{todayPrintDateBn}</span>
                 )}
@@ -1750,7 +1750,7 @@ export function AdminMonthlyReportTab({
                   </p>
                 ) : (
                   <p className="text-xs italic text-[#A8A29E] pb-2">
-                    বাম পাশে নাম টাইপ করলে এখানে সিগনেচার ফন্টে দেখা যাবে...
+                    Type a name on the left to preview in signature font here...
                   </p>
                 )}
                 <div className="w-4/5 border-t border-[#57534E] mt-1.5 pt-1 text-center">
@@ -1771,40 +1771,40 @@ export function AdminMonthlyReportTab({
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#78716C]">
                 <Package className="w-4 h-4 text-[#7A1C32]" />
-                <span>মোট অর্ডার ও পিস</span>
+                <span>Total Orders & Pieces</span>
               </div>
               <p className="text-2xl font-bold text-[#1C1917] tabular-nums">
-                {summary.totalOrdersCount.toLocaleString('bn-BD')}টি অর্ডার
+                {summary.totalOrdersCount.toLocaleString('en-US')}Orders
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                মোট বিক্রি হয়েছে {summary.totalPiecesSold.toLocaleString('bn-BD')} পিস · ভিজিটর{' '}
-                {visitorCount.toLocaleString('bn-BD')} জন
+                Total Sold {summary.totalPiecesSold.toLocaleString('en-US')} pcs · Visitors{' '}
+                {visitorCount.toLocaleString('en-US')} people
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#78716C]">
                 <TrendingUp className="w-4 h-4 text-[#166534]" />
-                <span>মোট বিক্রয় মূল্য (Sales)</span>
+                <span>Total Sales Value (Sales)</span>
               </div>
               <p className="text-2xl font-bold text-[#166534] tabular-nums">
                 {formatBDT(summary.totalNetProductSales, 'bn')}
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                ডেলিভারি সহ বিল: {formatBDT(summary.totalBilledRevenue, 'bn')}
+                Bill including delivery: {formatBDT(summary.totalBilledRevenue, 'bn')}
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#78716C]">
                 <Wallet className="w-4 h-4 text-[#B45309]" />
-                <span>মোট ক্রয় মূল্য (Cost)</span>
+                <span>Total Purchase Price (Cost)</span>
               </div>
               <p className="text-2xl font-bold text-[#B45309] tabular-nums">
                 {formatBDT(summary.totalSoldCogs, 'bn')}
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                বিক্রিত পণ্যের কেনা দাম · স্টক ক্রয় খাতা:{' '}
+                Cost of Sold Goods · Stock Purchase Ledger:{' '}
                 {formatBDT(summary.ledgerTotalSpend, 'bn')}
               </p>
             </div>
@@ -1812,7 +1812,7 @@ export function AdminMonthlyReportTab({
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#78716C]">
                 <Receipt className="w-4 h-4 text-[#7A1C32]" />
-                <span>লাভ (বিক্রয় − ক্রয়)</span>
+                <span>Profit (Sales − Purchase)</span>
               </div>
               <p
                 className={`text-2xl font-bold tabular-nums ${
@@ -1822,7 +1822,7 @@ export function AdminMonthlyReportTab({
                 {formatSignedBDT(summary.grossSalesProfit)}
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                খরচ বাদে নিট লাভ: {formatSignedBDT(summary.netBusinessProfit)}
+                Net Profit After Expenses: {formatSignedBDT(summary.netBusinessProfit)}
               </p>
             </div>
           </div>
@@ -1834,39 +1834,39 @@ export function AdminMonthlyReportTab({
         </div>
       )}
 
-      {/* SHEET 2: DEDICATED STOCK & PURCHASE SHEET (স্টক ও ক্রয় সিট) */}
+      {/* SHEET 2: DEDICATED STOCK & PURCHASE SHEET (Stock and Purchase Sheet) */}
       {sheetMode === 'stock-purchase' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
-              <p className="text-xs font-semibold text-[#78716C]">মোট ক্যাটালগ ও স্টক অবস্থা</p>
+              <p className="text-xs font-semibold text-[#78716C]">Total Catalog & Stock Status</p>
               <p className="text-2xl font-bold text-[#1C1917] tabular-nums">
-                {stockStats.totalProducts.toLocaleString('bn-BD')}টি পণ্য
+                {stockStats.totalProducts.toLocaleString('en-US')}Products
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                স্টকে: {stockStats.inStockCount.toLocaleString('bn-BD')} · সীমিত:{' '}
-                {stockStats.limitedStockCount.toLocaleString('bn-BD')} · শেষ:{' '}
-                {stockStats.outOfStockCount.toLocaleString('bn-BD')}
+                In Stock: {stockStats.inStockCount.toLocaleString('en-US')} · Limited:{' '}
+                {stockStats.limitedStockCount.toLocaleString('en-US')} · Ended:{' '}
+                {stockStats.outOfStockCount.toLocaleString('en-US')}
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
-              <p className="text-xs font-semibold text-[#78716C]">বিক্রিত পণ্যের ক্রয় মূল্য ({selectedPeriodLabel})</p>
+              <p className="text-xs font-semibold text-[#78716C]">Cost Price of Sold Items ({selectedPeriodLabel})</p>
               <p className="text-2xl font-bold text-[#B45309] tabular-nums">
                 {formatBDT(summary.totalSoldCogs, 'bn')}
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                মোট {summary.totalPiecesSold.toLocaleString('bn-BD')} পিসের প্রতি পিস কেনা দাম অনুযায়ী
+                Total {summary.totalPiecesSold.toLocaleString('en-US')} According to unit purchase price
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-[#E5DEC9] space-y-1.5">
-              <p className="text-xs font-semibold text-[#78716C]">স্টক ক্রয় ও অন্যান্য খরচ খাতা</p>
+              <p className="text-xs font-semibold text-[#78716C]">Stock Purchase & Other Expense Ledger</p>
               <p className="text-2xl font-bold text-[#7A1C32] tabular-nums">
                 {formatBDT(summary.ledgerTotalSpend, 'bn')}
               </p>
               <p className="text-xs text-[#57534E] tabular-nums">
-                নতুন স্টক: {formatBDT(summary.stockPurchasesTotal, 'bn')} · খরচ:{' '}
+                New Stock: {formatBDT(summary.stockPurchasesTotal, 'bn')} · Expense:{' '}
                 {formatBDT(summary.otherExpensesTotal, 'bn')}
               </p>
             </div>
@@ -1874,7 +1874,7 @@ export function AdminMonthlyReportTab({
 
           {stockStats.missingCostCount > 0 && (
             <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs sm:text-sm text-[#92400E]">
-              <strong>নোট:</strong> এখনো {stockStats.missingCostCount.toLocaleString('bn-BD')}টি পণ্যের প্রতি পিস কেনা দাম (ক্রয়মূল্য) বসানো হয়নি। নিচের স্টক টেবিল থেকে সরাসরি প্রতিটি পণ্যের কেনা দাম লিখে সেভ করুন।
+              <strong>Note:</strong> Yet {stockStats.missingCostCount.toLocaleString('en-US')}Purchase prices per piece have not been set for items. Enter and save the purchase price for each item directly from the stock table below.
             </div>
           )}
 
@@ -1884,15 +1884,15 @@ export function AdminMonthlyReportTab({
               <div>
                 <h4 className="text-base font-bold text-[#1C1917] flex items-center gap-2">
                   <Boxes className="w-4 h-4 text-[#7A1C32]" />
-                  <span>পণ্য স্টক ও প্রতি পিস ক্রয়মূল্য সিট</span>
+                  <span>Product Stock and Unit Purchase Price Sheet</span>
                 </h4>
                 <p className="text-xs text-[#57534E] mt-0.5">
-                  প্রতি পিস কেনা দাম সরাসরি এখান থেকেই সেট বা পরিবর্তন করলে লাভের হিসাব সাথে সাথে আপডেট হবে।
+                  Setting or updating unit purchase prices directly from here will instantly update profit calculations.
                 </p>
               </div>
               <span className="text-xs font-semibold text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] px-3 py-1 rounded-lg tabular-nums">
-                কেনা দাম সেট করা আছে: {stockStats.costConfiguredCount.toLocaleString('bn-BD')} /{' '}
-                {stockStats.totalProducts.toLocaleString('bn-BD')}
+                Purchase price set: {stockStats.costConfiguredCount.toLocaleString('en-US')} /{' '}
+                {stockStats.totalProducts.toLocaleString('en-US')}
               </span>
             </div>
 
@@ -1900,12 +1900,12 @@ export function AdminMonthlyReportTab({
               <table className="w-full text-sm text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#EFE9DF] text-xs font-semibold text-[#78716C]">
-                    <th className="py-2.5 pr-4">পণ্যের নাম</th>
-                    <th className="py-2.5 pr-4">ক্যাটাগরি</th>
-                    <th className="py-2.5 pr-4">স্টক অবস্থা</th>
-                    <th className="py-2.5 pr-4 text-right">প্রতি পিস ক্রয় মূল্য (৳)</th>
-                    <th className="py-2.5 pr-4 text-right">প্রতি পিস বিক্রয় মূল্য</th>
-                    <th className="py-2.5 text-right">প্রতি পিস লাভ (বিক্রয় − ক্রয়)</th>
+                    <th className="py-2.5 pr-4">Product Name</th>
+                    <th className="py-2.5 pr-4">Category</th>
+                    <th className="py-2.5 pr-4">Stock status</th>
+                    <th className="py-2.5 pr-4 text-right">Purchase price per piece (৳)</th>
+                    <th className="py-2.5 pr-4 text-right">Selling price per piece</th>
+                    <th className="py-2.5 text-right">Profit per piece (sale − Purchase)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EFE9DF]">
@@ -1932,7 +1932,7 @@ export function AdminMonthlyReportTab({
                             onChange={(e) =>
                               void handleStockStatusQuickChange(row.product, e.target.value)
                             }
-                            aria-label={`${row.product.name} স্টক অবস্থা`}
+                            aria-label={`${row.product.name} Stock status`}
                             className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[#DED6C8] bg-[#FAF8F4] text-[#1C1917] cursor-pointer"
                           >
                             <option value="In Stock">In Stock</option>
@@ -1946,7 +1946,7 @@ export function AdminMonthlyReportTab({
                               type="number"
                               min={0}
                               max={1000000}
-                              placeholder="০"
+                              placeholder="0"
                               value={
                                 draft !== undefined
                                   ? draft
@@ -1960,7 +1960,7 @@ export function AdminMonthlyReportTab({
                                   [row.product.id]: e.target.value,
                                 }))
                               }
-                              aria-label={`${row.product.name} প্রতি পিস ক্রয়মূল্য`}
+                              aria-label={`${row.product.name} Purchase price per piece`}
                               className="w-24 px-2.5 py-1 text-right text-sm font-bold tabular-nums bg-[#FFFBEB] border border-[#FDE68A] rounded-lg"
                             />
                             {hasDiff && (
@@ -1971,7 +1971,7 @@ export function AdminMonthlyReportTab({
                                 className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold bg-[#92400E] hover:bg-[#78350F] text-white rounded-lg cursor-pointer"
                               >
                                 <Check className="w-3 h-3" />
-                                <span>সেভ</span>
+                                <span>Save</span>
                               </button>
                             )}
                           </div>
@@ -1999,21 +1999,21 @@ export function AdminMonthlyReportTab({
           {/* Table 3: Monthly Sold Goods Purchase Cost (COGS) */}
           <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 space-y-4">
             <h4 className="text-base font-bold text-[#1C1917]">
-              বিক্রিত পণ্যের মাসিক ক্রয় খরচ ({selectedPeriodLabel})
+              Monthly purchase cost of sold items ({selectedPeriodLabel})
             </h4>
             {productBreakdown.length === 0 ? (
               <p className="text-sm text-[#78716C] py-4 text-center">
-                নির্বাচিত সময়ে কোনো পণ্য বিক্রয়ের তথ্য নেই।
+                No product sales data available for the selected period.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#EFE9DF] text-xs font-semibold text-[#78716C]">
-                      <th className="py-2.5 pr-4">পণ্যের নাম</th>
-                      <th className="py-2.5 pr-4 text-center">বিক্রিত পিস</th>
-                      <th className="py-2.5 pr-4 text-right">প্রতি পিস ক্রয় মূল্য</th>
-                      <th className="py-2.5 text-right">মোট ক্রয় মূল্য</th>
+                      <th className="py-2.5 pr-4">Product Name</th>
+                      <th className="py-2.5 pr-4 text-center">Units sold</th>
+                      <th className="py-2.5 pr-4 text-right">Purchase price per piece</th>
+                      <th className="py-2.5 text-right">Total Purchase Price</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EFE9DF]">
@@ -2023,7 +2023,7 @@ export function AdminMonthlyReportTab({
                           {item.name}
                         </td>
                         <td className="py-2.5 pr-4 text-center tabular-nums">
-                          {item.qtySold.toLocaleString('bn-BD')}
+                          {item.qtySold.toLocaleString('en-US')}
                         </td>
                         <td className="py-2.5 pr-4 text-right font-semibold tabular-nums text-[#92400E]">
                           {formatBDT(item.unitCost, 'bn')}
@@ -2041,7 +2041,7 @@ export function AdminMonthlyReportTab({
         </div>
       )}
 
-      {/* SHEET 3: DEDICATED SALES & PROFIT SHEET (বিক্রয় ও লাভ সিট) */}
+      {/* SHEET 3: DEDICATED SALES & PROFIT SHEET (Sales and Profit Sheet) */}
       {sheetMode === 'sales-profit' && (
         <div className="space-y-6">
           {renderThreeWayFormulaBox()}
@@ -2067,7 +2067,7 @@ export function AdminMonthlyReportTab({
                 <div className="border-b-2 border-[#7A1C32] pb-4 flex items-start justify-between gap-6">
                   <div>
                     <p className="text-xs font-bold uppercase text-[#9A6E1C]">
-                      স্টক ও ক্রয় সিট · Stock & Purchase Sheet
+                      Stock and Purchase Sheet · Stock & Purchase Sheet
                     </p>
                     <h1 className="text-2xl font-bold text-[#1C1917] mt-1">{storeName}</h1>
                     <p className="text-xs text-[#57534E] mt-1">
@@ -2077,27 +2077,27 @@ export function AdminMonthlyReportTab({
                   <div className="text-right text-xs">
                     <p className="font-bold text-sm text-[#7A1C32]">{selectedPeriodLabel}</p>
                     <p className="text-[#57534E] mt-1">
-                      প্রিন্ট: {new Date().toLocaleDateString('bn-BD', { dateStyle: 'medium' })}
+                      Print: {new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl bg-[#FAF8F4] border border-[#D9CDB8]">
-                    <p className="text-[11px] font-semibold text-[#57534E]">মোট ক্যাটালগ পণ্য</p>
+                    <p className="text-[11px] font-semibold text-[#57534E]">Total catalog products</p>
                     <p className="text-lg font-bold text-[#1C1917] mt-1 tabular-nums">
-                      {stockStats.totalProducts.toLocaleString('bn-BD')}টি (স্টকে{' '}
-                      {stockStats.inStockCount.toLocaleString('bn-BD')})
+                      {stockStats.totalProducts.toLocaleString('en-US')}units (in stock{' '}
+                      {stockStats.inStockCount.toLocaleString('en-US')})
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A]">
-                    <p className="text-[11px] font-semibold text-[#92400E]">বিক্রিত পণ্যের ক্রয় মূল্য</p>
+                    <p className="text-[11px] font-semibold text-[#92400E]">Cost Price of Sold Items</p>
                     <p className="text-lg font-bold text-[#92400E] mt-1 tabular-nums">
                       {formatBDT(summary.totalSoldCogs, 'bn')}
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FDF2F4] border border-[#FBCFE8]">
-                    <p className="text-[11px] font-semibold text-[#7A1C32]">নতুন স্টক ও খরচ খাতা</p>
+                    <p className="text-[11px] font-semibold text-[#7A1C32]">New Stock and Expense Ledger</p>
                     <p className="text-lg font-bold text-[#7A1C32] mt-1 tabular-nums">
                       {formatBDT(summary.ledgerTotalSpend, 'bn')}
                     </p>
@@ -2107,15 +2107,15 @@ export function AdminMonthlyReportTab({
                 {/* Sold COGS Summary */}
                 <div className="space-y-2">
                   <h2 className="text-sm font-bold text-[#1C1917] border-b border-[#D9CDB8] pb-1.5">
-                    বিক্রিত পণ্যের মাসিক ক্রয় খরচ ({selectedPeriodLabel})
+                    Monthly purchase cost of sold items ({selectedPeriodLabel})
                   </h2>
                   <table className="w-full text-[11px] border-collapse">
                     <thead>
                       <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                        <th className="p-2 text-left border border-[#D9CDB8]">পণ্যের নাম</th>
-                        <th className="p-2 text-center border border-[#D9CDB8]">বিক্রি (পিস)</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস ক্রয় মূল্য</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">মোট ক্রয় মূল্য</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Product Name</th>
+                        <th className="p-2 text-center border border-[#D9CDB8]">Sold (pcs)</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Purchase price per piece</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Total Purchase Price</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2123,7 +2123,7 @@ export function AdminMonthlyReportTab({
                         <tr key={p.productId}>
                           <td className="p-2 border border-[#E5DEC9] font-medium">{p.name}</td>
                           <td className="p-2 border border-[#E5DEC9] text-center tabular-nums">
-                            {p.qtySold.toLocaleString('bn-BD')}
+                            {p.qtySold.toLocaleString('en-US')}
                           </td>
                           <td className="p-2 border border-[#E5DEC9] text-right font-semibold tabular-nums text-[#92400E]">
                             {formatBDT(p.unitCost, 'bn')}
@@ -2136,7 +2136,7 @@ export function AdminMonthlyReportTab({
                       {productBreakdown.length === 0 && (
                         <tr>
                           <td colSpan={4} className="p-4 text-center border border-[#E5DEC9] text-[#78716C]">
-                            নির্বাচিত সময়ে কোনো পণ্য বিক্রয়ের তথ্য নেই।
+                            No product sales data available for the selected period.
                           </td>
                         </tr>
                       )}
@@ -2148,16 +2148,16 @@ export function AdminMonthlyReportTab({
                 {filteredPurchases.length > 0 && (
                   <div className="space-y-2">
                     <h2 className="text-sm font-bold text-[#1C1917] border-b border-[#D9CDB8] pb-1.5">
-                      মাসিক নতুন স্টক ক্রয় ও খরচের খাতা
+                      Monthly New Stock Purchase and Expense Ledger
                     </h2>
                     <table className="w-full text-[11px] border-collapse">
                       <thead>
                         <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                          <th className="p-2 text-left border border-[#D9CDB8]">তারিখ</th>
-                          <th className="p-2 text-left border border-[#D9CDB8]">বিবরণ</th>
-                          <th className="p-2 text-left border border-[#D9CDB8]">ধরন</th>
-                          <th className="p-2 text-center border border-[#D9CDB8]">পরিমাণ</th>
-                          <th className="p-2 text-right border border-[#D9CDB8]">টাকা</th>
+                          <th className="p-2 text-left border border-[#D9CDB8]">Date</th>
+                          <th className="p-2 text-left border border-[#D9CDB8]">Description</th>
+                          <th className="p-2 text-left border border-[#D9CDB8]">Type</th>
+                          <th className="p-2 text-center border border-[#D9CDB8]">Qty</th>
+                          <th className="p-2 text-right border border-[#D9CDB8]">BDT</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2166,10 +2166,10 @@ export function AdminMonthlyReportTab({
                             <td className="p-2 border border-[#E5DEC9] tabular-nums">{entry.date}</td>
                             <td className="p-2 border border-[#E5DEC9] font-medium">{entry.title}</td>
                             <td className="p-2 border border-[#E5DEC9]">
-                              {entry.category === 'stock-purchase' ? 'স্টক ক্রয়' : 'অন্যান্য খরচ'}
+                              {entry.category === 'stock-purchase' ? 'Stock Purchase' : 'Other Expenses'}
                             </td>
                             <td className="p-2 border border-[#E5DEC9] text-center tabular-nums">
-                              {entry.quantity.toLocaleString('bn-BD')}
+                              {entry.quantity.toLocaleString('en-US')}
                             </td>
                             <td className="p-2 border border-[#E5DEC9] text-right font-bold tabular-nums">
                               {formatBDT(entry.amount, 'bn')}
@@ -2185,8 +2185,8 @@ export function AdminMonthlyReportTab({
               <div>
                 {renderPdfSignatureBlock()}
                 <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                  <span>{storeName} — স্টক ও ক্রয় সিট</span>
-                  <span>পৃষ্ঠা ১</span>
+                  <span>{storeName} — Stock and Purchase Sheet</span>
+                  <span>Page 1</span>
                 </div>
               </div>
             </div>
@@ -2201,25 +2201,25 @@ export function AdminMonthlyReportTab({
                   <div className="border-b border-[#7A1C32] pb-2.5 flex items-center justify-between">
                     <div>
                       <h2 className="text-base font-bold text-[#1C1917]">
-                        ক্যাটালগ স্টক ও প্রতি পিস ক্রয়মূল্য তালিকা
+                        Catalog Stock and Unit Purchase Price List
                       </h2>
                       <p className="text-xs text-[#57534E]">
-                        {storeName} · মোট {catalogStockRows.length.toLocaleString('bn-BD')}টি পণ্য
+                        {storeName} · Total {catalogStockRows.length.toLocaleString('en-US')}Products
                       </p>
                     </div>
                     <span className="text-xs font-semibold text-[#7A1C32]">
-                      অংশ {(chunkIdx + 1).toLocaleString('bn-BD')}
+                      Section {(chunkIdx + 1).toLocaleString('en-US')}
                     </span>
                   </div>
 
                   <table className="w-full text-[11px] border-collapse">
                     <thead>
                       <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                        <th className="p-2 text-left border border-[#D9CDB8]">পণ্যের নাম</th>
-                        <th className="p-2 text-left border border-[#D9CDB8]">স্টক অবস্থা</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস ক্রয় মূল্য</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">বিক্রয় মূল্য</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস লাভ (বিক্রয় − ক্রয়)</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Product Name</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Stock status</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Purchase price per piece</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Selling Price</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Profit per piece (sale − Purchase)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2251,8 +2251,8 @@ export function AdminMonthlyReportTab({
                 <div>
                   {renderPdfSignatureBlock()}
                   <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                    <span>{storeName} — স্টক ও ক্রয়মূল্য তালিকা</span>
-                    <span>পৃষ্ঠা {(chunkIdx + 2).toLocaleString('bn-BD')}</span>
+                    <span>{storeName} — Stock and Purchase Price List</span>
+                    <span>Page {(chunkIdx + 2).toLocaleString('en-US')}</span>
                   </div>
                 </div>
               </div>
@@ -2273,8 +2273,8 @@ export function AdminMonthlyReportTab({
                   <div>
                     <p className="text-xs font-bold uppercase text-[#9A6E1C]">
                       {sheetMode === 'sales-profit'
-                        ? 'বিক্রয় ও লাভ সিট · Sales & Profit Sheet'
-                        : 'সম্পূর্ণ মাসিক হিসাব বিবরণী · Monthly Accounting Sheet'}
+                        ? 'Sales and Profit Sheet · Sales & Profit Sheet'
+                        : 'Complete Monthly Statement · Monthly Accounting Sheet'}
                     </p>
                     <h1 className="text-2xl font-bold text-[#1C1917] mt-1">
                       {storeName}
@@ -2288,10 +2288,10 @@ export function AdminMonthlyReportTab({
                       {selectedPeriodLabel}
                     </p>
                     <p className="text-[#57534E] mt-1">
-                      প্রিন্ট/তৈরি: {new Date().toLocaleDateString('bn-BD', { dateStyle: 'medium' })}
+                      Print/Generate: {new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })}
                     </p>
                     <p className="text-[#57534E] mt-0.5">
-                      মোট ভিজিটর: {visitorCount.toLocaleString('bn-BD')} জন
+                      Total Visitors: {visitorCount.toLocaleString('en-US')} people
                     </p>
                   </div>
                 </div>
@@ -2299,20 +2299,20 @@ export function AdminMonthlyReportTab({
                 {/* 3-Way Accounting Equation Strip */}
                 <div className="grid grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A]">
-                    <p className="text-[11px] font-semibold text-[#92400E]">১. মোট ক্রয় মূল্য (COGS)</p>
+                    <p className="text-[11px] font-semibold text-[#92400E]">1. Total Purchase Price (COGS)</p>
                     <p className="text-lg font-bold text-[#B45309] mt-1 tabular-nums">
                       {formatBDT(summary.totalSoldCogs, 'bn')}
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0]">
-                    <p className="text-[11px] font-semibold text-[#166534]">২. নিট বিক্রয় মূল্য</p>
+                    <p className="text-[11px] font-semibold text-[#166534]">2. Net Selling Price</p>
                     <p className="text-lg font-bold text-[#166534] mt-1 tabular-nums">
                       {formatBDT(summary.totalNetProductSales, 'bn')}
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FDF2F4] border border-[#FBCFE8]">
                     <p className="text-[11px] font-semibold text-[#7A1C32]">
-                      ৩. লাভের লাইন (বিক্রয় − ক্রয়)
+                      3. Profit Line (Sales − Purchase)
                     </p>
                     <p
                       className={`text-lg font-bold mt-1 tabular-nums ${
@@ -2328,41 +2328,41 @@ export function AdminMonthlyReportTab({
                 <div className="rounded-xl border border-[#D9CDB8] p-4 bg-[#FAF8F4] text-xs space-y-2">
                   <div className="grid grid-cols-2 gap-x-8 gap-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-[#57534E]">মোট অর্ডার ও পিস:</span>
+                      <span className="text-[#57534E]">Total Orders & Pieces:</span>
                       <span className="font-semibold tabular-nums">
-                        {summary.totalOrdersCount.toLocaleString('bn-BD')}টি (
-                        {summary.totalPiecesSold.toLocaleString('bn-BD')} পিস)
+                        {summary.totalOrdersCount.toLocaleString('en-US')}items (
+                        {summary.totalPiecesSold.toLocaleString('en-US')} pcs)
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#57534E]">বিক্রিত পণ্যের ক্রয় মূল্য:</span>
+                      <span className="text-[#57534E]">Cost Price of Sold Items:</span>
                       <span className="font-semibold tabular-nums text-[#B45309]">
                         {formatBDT(summary.totalSoldCogs, 'bn')}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#57534E]">মোট পণ্যের মূল্য − ছাড়:</span>
+                      <span className="text-[#57534E]">Total Product Value − Discount:</span>
                       <span className="font-semibold tabular-nums">
                         {formatBDT(summary.totalGrossSubtotal, 'bn')} −{' '}
                         {formatBDT(summary.totalDiscount, 'bn')}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#57534E]">ডেলিভারি সহ মোট বিল:</span>
+                      <span className="text-[#57534E]">Total Bill Including Delivery:</span>
                       <span className="font-semibold tabular-nums">
-                        {formatBDT(summary.totalBilledRevenue, 'bn')} (ডেলিভারি{' '}
+                        {formatBDT(summary.totalBilledRevenue, 'bn')} (Delivery{' '}
                         {formatBDT(summary.totalDeliveryFee, 'bn')})
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#57534E]">স্টক ক্রয় ও অন্যান্য খরচ:</span>
+                      <span className="text-[#57534E]">Stock Purchases and Other Expenses:</span>
                       <span className="font-semibold tabular-nums">
                         {formatBDT(summary.stockPurchasesTotal, 'bn')} /{' '}
                         {formatBDT(summary.otherExpensesTotal, 'bn')}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#57534E]">অন্যান্য খরচ বাদে নিট লাভ:</span>
+                      <span className="text-[#57534E]">Net Profit Excluding Other Expenses:</span>
                       <span
                         className={`font-bold tabular-nums ${
                           summary.netBusinessProfit >= 0 ? 'text-[#166534]' : 'text-[#B91C1C]'
@@ -2373,8 +2373,8 @@ export function AdminMonthlyReportTab({
                     </div>
                   </div>
                   <div className="pt-2 border-t border-[#D9CDB8] font-semibold tabular-nums text-[#1C1917]">
-                    লাভের হিসাব সূত্র: বিক্রয় মূল্য ({formatBDT(summary.totalNetProductSales, 'bn')}) − ক্রয় মূল্য (
-                    {formatBDT(summary.totalSoldCogs, 'bn')}) = লাভ{' '}
+                    Profit Calculation Formula: Selling Price ({formatBDT(summary.totalNetProductSales, 'bn')}) − Purchase Price (
+                    {formatBDT(summary.totalSoldCogs, 'bn')}) = Profit{' '}
                     {formatSignedBDT(summary.grossSalesProfit)}
                   </div>
                 </div>
@@ -2382,17 +2382,17 @@ export function AdminMonthlyReportTab({
                 {/* Product-wise Summary Table */}
                 <div className="space-y-2">
                   <h2 className="text-sm font-bold text-[#1C1917] border-b border-[#D9CDB8] pb-1.5">
-                    পণ্যভিত্তিক বিক্রয়, ক্রয় মূল্য ও লাভের সারসংক্ষেপ
+                    Product-wise Sales, Purchase Price, and Profit Summary
                   </h2>
                   <table className="w-full text-[11px] border-collapse">
                     <thead>
                       <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                        <th className="p-2 text-left border border-[#D9CDB8]">পণ্যের নাম</th>
-                        <th className="p-2 text-center border border-[#D9CDB8]">পিস</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস কেনা দাম</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">মোট ক্রয় মূল্য</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">মোট বিক্রয় মূল্য</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">লাভ (বিক্রয় − ক্রয়)</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Product Name</th>
+                        <th className="p-2 text-center border border-[#D9CDB8]">pcs</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Unit Purchase Price</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Total Purchase Price</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Total Sales Value</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Profit (Sales − Purchase)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2402,7 +2402,7 @@ export function AdminMonthlyReportTab({
                             {p.name}
                           </td>
                           <td className="p-2 border border-[#E5DEC9] text-center tabular-nums">
-                            {p.qtySold.toLocaleString('bn-BD')}
+                            {p.qtySold.toLocaleString('en-US')}
                           </td>
                           <td className="p-2 border border-[#E5DEC9] text-right font-semibold tabular-nums text-[#92400E]">
                             {formatBDT(p.unitCost, 'bn')}
@@ -2425,7 +2425,7 @@ export function AdminMonthlyReportTab({
                       {productBreakdown.length === 0 && (
                         <tr>
                           <td colSpan={6} className="p-4 text-center border border-[#E5DEC9] text-[#78716C]">
-                            নির্বাচিত মাসে কোনো পণ্য বিক্রয় হয়নি।
+                            No products sold in the selected month.
                           </td>
                         </tr>
                       )}
@@ -2437,16 +2437,16 @@ export function AdminMonthlyReportTab({
                 {sheetMode === 'combined' && filteredPurchases.length > 0 && (
                   <div className="space-y-2">
                     <h2 className="text-sm font-bold text-[#1C1917] border-b border-[#D9CDB8] pb-1.5">
-                      মাসিক পণ্য ক্রয় ও খরচের বিবরণ
+                      Monthly Product Purchase and Expense Details
                     </h2>
                     <table className="w-full text-[11px] border-collapse">
                       <thead>
                         <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                          <th className="p-2 text-left border border-[#D9CDB8]">তারিখ</th>
-                          <th className="p-2 text-left border border-[#D9CDB8]">বিবরণ</th>
-                          <th className="p-2 text-left border border-[#D9CDB8]">ধরন</th>
-                          <th className="p-2 text-center border border-[#D9CDB8]">পরিমাণ</th>
-                          <th className="p-2 text-right border border-[#D9CDB8]">টাকা</th>
+                          <th className="p-2 text-left border border-[#D9CDB8]">Date</th>
+                          <th className="p-2 text-left border border-[#D9CDB8]">Description</th>
+                          <th className="p-2 text-left border border-[#D9CDB8]">Type</th>
+                          <th className="p-2 text-center border border-[#D9CDB8]">Qty</th>
+                          <th className="p-2 text-right border border-[#D9CDB8]">BDT</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2459,10 +2459,10 @@ export function AdminMonthlyReportTab({
                               {entry.title}
                             </td>
                             <td className="p-2 border border-[#E5DEC9]">
-                              {entry.category === 'stock-purchase' ? 'স্টক ক্রয়' : 'অন্যান্য খরচ'}
+                              {entry.category === 'stock-purchase' ? 'Stock Purchase' : 'Other Expenses'}
                             </td>
                             <td className="p-2 border border-[#E5DEC9] text-center tabular-nums">
-                              {entry.quantity.toLocaleString('bn-BD')}
+                              {entry.quantity.toLocaleString('en-US')}
                             </td>
                             <td className="p-2 border border-[#E5DEC9] text-right font-bold tabular-nums">
                               {formatBDT(entry.amount, 'bn')}
@@ -2480,9 +2480,9 @@ export function AdminMonthlyReportTab({
                 <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
                   <span>
                     {storeName} —{' '}
-                    {sheetMode === 'sales-profit' ? 'বিক্রয় ও লাভ সিট' : 'মাসিক হিসাব সিট'}
+                    {sheetMode === 'sales-profit' ? 'Sales and Profit Sheet' : 'Monthly Statement Sheet'}
                   </span>
-                  <span>পৃষ্ঠা ১</span>
+                  <span>Page 1</span>
                 </div>
               </div>
             </div>
@@ -2498,28 +2498,28 @@ export function AdminMonthlyReportTab({
                   <div className="border-b border-[#7A1C32] pb-2.5 flex items-center justify-between">
                     <div>
                       <h2 className="text-base font-bold text-[#1C1917]">
-                        অর্ডারভিত্তিক বিক্রয়, ক্রয় ও লাভের বিবরণ — {selectedPeriodLabel}
+                        Order-wise Sales, Purchase, and Profit Details — {selectedPeriodLabel}
                       </h2>
                       <p className="text-xs text-[#57534E]">
-                        {storeName} · মোট {orderRows.length.toLocaleString('bn-BD')}টি অর্ডার
+                        {storeName} · Total {orderRows.length.toLocaleString('en-US')}Orders
                       </p>
                     </div>
                     <span className="text-xs font-semibold text-[#7A1C32]">
-                      তালিকা অংশ {(chunkIdx + 1).toLocaleString('bn-BD')}
+                      List Section {(chunkIdx + 1).toLocaleString('en-US')}
                     </span>
                   </div>
 
                   <table className="w-full text-[10px] border-collapse">
                     <thead>
                       <tr className="bg-[#EFE6D8] text-[#1C1917] font-bold">
-                        <th className="p-2 text-left border border-[#D9CDB8]">অর্ডার আইডি</th>
-                        <th className="p-2 text-left border border-[#D9CDB8]">তারিখ ও ক্রেতা</th>
-                        <th className="p-2 text-left border border-[#D9CDB8]">পণ্যসমূহ</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">বিক্রয় মূল্য (নিট)</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">প্রতি পিস কেনা দাম</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">মোট ক্রয় মূল্য</th>
-                        <th className="p-2 text-right border border-[#D9CDB8]">লাভ (বিক্রয় − ক্রয়)</th>
-                        <th className="p-2 text-center border border-[#D9CDB8]">স্ট্যাটাস</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Order ID</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Date and Customer</th>
+                        <th className="p-2 text-left border border-[#D9CDB8]">Products</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Sales Price (Net)</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Unit Purchase Price</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Total Purchase Price</th>
+                        <th className="p-2 text-right border border-[#D9CDB8]">Profit (Sales − Purchase)</th>
+                        <th className="p-2 text-center border border-[#D9CDB8]">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2537,7 +2537,7 @@ export function AdminMonthlyReportTab({
                           <td className="p-2 border border-[#E5DEC9] max-w-[175px] align-top space-y-0.5">
                             {row.order.items.map((i, idx) => (
                               <div key={`${i.productId}-${idx}`}>
-                                {i.name} × {i.quantity.toLocaleString('bn-BD')}
+                                {i.name} × {i.quantity.toLocaleString('en-US')}
                               </div>
                             ))}
                           </td>
@@ -2567,7 +2567,7 @@ export function AdminMonthlyReportTab({
                       {chunk.length === 0 && (
                         <tr>
                           <td colSpan={8} className="p-6 text-center border border-[#E5DEC9] text-[#78716C]">
-                            নির্বাচিত মাসে কোনো অর্ডার পাওয়া যায়নি।
+                            No orders found for the selected month.
                           </td>
                         </tr>
                       )}
@@ -2578,8 +2578,8 @@ export function AdminMonthlyReportTab({
                 <div>
                   {renderPdfSignatureBlock()}
                   <div className="pt-3 mt-3 border-t border-[#D9CDB8] flex justify-between text-[10px] text-[#78716C]">
-                    <span>{storeName} — অর্ডার বিবরণী</span>
-                    <span>পৃষ্ঠা {(chunkIdx + 2).toLocaleString('bn-BD')}</span>
+                    <span>{storeName} — Order Details</span>
+                    <span>Page {(chunkIdx + 2).toLocaleString('en-US')}</span>
                   </div>
                 </div>
               </div>

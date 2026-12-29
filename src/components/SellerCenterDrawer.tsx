@@ -96,9 +96,9 @@ const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c.key !== 'all') as {
 }[];
 
 const STOCK_OPTIONS: { value: string; label: string }[] = [
-  { value: 'In Stock', label: 'স্টকে আছে' },
-  { value: 'Low Stock', label: 'অল্প স্টক' },
-  { value: 'Out of Stock', label: 'স্টক শেষ' },
+  { value: 'In Stock', label: 'In Stock' },
+  { value: 'Low Stock', label: 'Low Stock' },
+  { value: 'Out of Stock', label: 'Out of Stock' },
 ];
 
 const ORDER_STATUS_META: Record<
@@ -106,41 +106,59 @@ const ORDER_STATUS_META: Record<
   { label: string; color: string; bg: string; border: string }
 > = {
   'নতুন অর্ডার': {
-    label: 'নতুন অর্ডার',
+    label: 'New Order',
     color: '#92400E',
     bg: '#FEF3C7',
     border: '#FCD34D',
   },
   'প্রসেসিং': {
-    label: 'প্রসেসিং',
+    label: 'Processing',
     color: '#6D28D9',
     bg: '#F5F3FF',
     border: '#DDD6FE',
   },
+  'রেডি টু শিপ': {
+    label: 'Ready to Ship',
+    color: '#1E40AF',
+    bg: '#DBEAFE',
+    border: '#93C5FD',
+  },
+  'হোল্ড': {
+    label: 'On Hold',
+    color: '#9A3412',
+    bg: '#FFEDD5',
+    border: '#FDBA74',
+  },
   'ডেলিভারির পথে': {
-    label: 'ডেলিভারির পথে',
+    label: 'In Transit',
     color: '#0369A1',
     bg: '#F0F9FF',
     border: '#BAE6FD',
   },
   'সম্পন্ন': {
-    label: 'সম্পন্ন',
+    label: 'Completed',
     color: '#15803D',
     bg: '#F0FDF4',
     border: '#86EFAC',
   },
   'বাতিল': {
-    label: 'বাতিল',
+    label: 'Cancelled',
     color: '#B91C1C',
     bg: '#FEF2F2',
     border: '#FECACA',
+  },
+  'রিটার্ন': {
+    label: 'Returned',
+    color: '#9F1239',
+    bg: '#FFE4E6',
+    border: '#FDA4AF',
   },
 };
 
 function getOrderStatusMeta(status: string) {
   return (
     ORDER_STATUS_META[status] || {
-      label: status || 'অজানা',
+      label: status || 'Unknown',
       color: '#374151',
       bg: '#F3F4F6',
       border: '#D1D5DB',
@@ -150,12 +168,12 @@ function getOrderStatusMeta(status: string) {
 
 function isOutOfStock(stockStatus: string | undefined): boolean {
   const s = (stockStatus || '').toLowerCase();
-  return s.includes('out') || s.includes('শেষ') || s.includes('নেই');
+  return s.includes('out') || s.includes('Ended') || s.includes('None');
 }
 
 function isLowStock(stockStatus: string | undefined): boolean {
   const s = (stockStatus || '').toLowerCase();
-  return s.includes('low') || s.includes('অল্প') || s.includes('সীমিত');
+  return s.includes('low') || s.includes('Few') || s.includes('Limited');
 }
 
 function normalizeStockValue(stockStatus: string | undefined): string {
@@ -168,7 +186,7 @@ function formatOrderTimestamp(order: StoredOrder): string {
   if (order.createdAt) return order.createdAt;
   if (order.createdAtMs) {
     try {
-      return new Date(order.createdAtMs).toLocaleDateString('bn-BD', {
+      return new Date(order.createdAtMs).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -210,7 +228,7 @@ export function SellerCenterDrawer({
   const [sellerLoaded, setSellerLoaded] = useState(false);
   const [myProducts, setMyProducts] = useState<Product[]>([]);
   const [myOrders, setMyOrders] = useState<StoredOrder[]>([]);
-  // সেলারের নিজস্ব লেজার (কমিশন, ৭ দিনের কাউন্টডাউন ও পেআউট তথ্য)
+  // Seller's own ledger (commission, 7-day countdown and payout info)
   const [myLedgers, setMyLedgers] = useState<SellerLedgerEntry[]>([]);
   const [shippingOrderDocId, setShippingOrderDocId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SellerTab>('overview');
@@ -254,17 +272,17 @@ export function SellerCenterDrawer({
       setSeller((prev) => (prev ? { ...prev, optedInCampaignIds: nextIds } : prev));
       setStatusMsg(
         nextOptIn
-          ? `"${campaign.title}" অফারে আপনার শপ যুক্ত হয়েছে! আপনার প্রকাশিত পণ্যে ${campaign.discountPercent}% ছাড় দেখা যাবে।`
-          : `"${campaign.title}" অফার থেকে আপনার শপ সরানো হয়েছে।`,
+          ? `"${campaign.title}" Your shop has been added to the offer! Discounts will be visible on your published products. ${campaign.discountPercent}% Discounts will be visible.`
+          : `"${campaign.title}" Your shop has been removed from the offer.`,
       );
     } catch {
-      setErrorMsg('অফারের সেটিংস আপডেট করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      setErrorMsg('Offer settings could not be updated. Please try again.');
     } finally {
       setTogglingCampaignId(null);
     }
   };
 
-  // সেলার "Ready to Ship" বাটনে ক্লিক করলে Steadfast API কল ও লেজার রেকর্ড তৈরি
+  // Seller "Ready to Ship" Clicking the button Steadfast API Call and ledger record created
   const handleReadyToShip = async (order: StoredOrder) => {
     if (!user || !seller) return;
     const myItems = order.items.filter((i) => i.sellerId === user.uid);
@@ -300,7 +318,7 @@ export function SellerCenterDrawer({
         error?: string;
       };
       if (!resp.ok || !json.ok) {
-        setErrorMsg(json.error || 'Steadfast বুকিং ব্যর্থ হয়েছে।');
+        setErrorMsg(json.error || 'Steadfast Booking failed.');
         return;
       }
 
@@ -321,10 +339,10 @@ export function SellerCenterDrawer({
 
       setStatusMsg(
         json.message ||
-          `অর্ডার #${order.orderId} Ready to Ship হয়েছে! রাইডার আপনার ঠিকানা থেকে পার্সেল সংগ্রহ করবেন।`,
+          `Order #${order.orderId} Ready to Ship Done! The rider will collect the parcel from your address.`,
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Ready to Ship আপডেট করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Ready to Ship Could not be updated.');
     } finally {
       setShippingOrderDocId(null);
     }
@@ -352,9 +370,9 @@ export function SellerCenterDrawer({
   const [pImage, setPImage] = useState(AVAILABLE_STUDIO_IMAGES[1].url);
   const [pShortDesc, setPShortDesc] = useState('');
   const [pDesc, setPDesc] = useState('');
-  const [pFabric, setPFabric] = useState('খাঁটি সুতি / মানসম্মত উপাদান');
+  const [pFabric, setPFabric] = useState('Pure Cotton / Premium Material');
   const [pSizes, setPSizes] = useState('S, M, L, XL');
-  const [pColorName, setPColorName] = useState('ডিফল্ট');
+  const [pColorName, setPColorName] = useState('Default');
   const [pColorHex, setPColorHex] = useState('#F85606');
   const [pAgeGroup, setPAgeGroup] = useState('');
   const [pIsFlashDeal, setPIsFlashDeal] = useState(false);
@@ -415,7 +433,7 @@ export function SellerCenterDrawer({
       setMyProducts,
       (err) => {
         console.warn('Seller products subscription issue:', err.message);
-        setErrorMsg('আপনার পণ্য লোড করতে সাময়িক সমস্যা হচ্ছে।');
+        setErrorMsg('There is a temporary issue loading your products.');
       },
     );
     const unsubOrders = subscribeSellerOrders(
@@ -423,7 +441,7 @@ export function SellerCenterDrawer({
       setMyOrders,
       (err) => {
         console.warn('Seller orders subscription issue:', err.message);
-        setErrorMsg('আপনার অর্ডার লোড করতে সাময়িক সমস্যা হচ্ছে।');
+        setErrorMsg('There is a temporary issue loading your orders.');
       },
     );
     const unsubLedgers = subscribeMySellerLedgers(
@@ -450,10 +468,10 @@ export function SellerCenterDrawer({
     const ok = await copyTextSafe(value);
     if (ok) {
       setCopiedId(value);
-      showToast(`${label} কপি হয়েছে: ${value}`);
+      showToast(`${label} Copied: ${value}`);
       window.setTimeout(() => setCopiedId((prev) => (prev === value ? null : prev)), 2000);
     } else {
-      setErrorMsg('কপি করা যায়নি।');
+      setErrorMsg('Could not be copied.');
     }
   };
 
@@ -463,7 +481,7 @@ export function SellerCenterDrawer({
     try {
       const result = await signInWithGoogleSafe(auth, googleProvider);
       if (!result.ok && !result.silent) {
-        setErrorMsg(result.message || 'Google লগইন করা যায়নি।');
+        setErrorMsg(result.message || 'Google Login failed.');
       }
     } finally {
       setAuthLoading(false);
@@ -476,9 +494,9 @@ export function SellerCenterDrawer({
       setActiveTab('overview');
       setShowProductForm(false);
       setEditingProduct(null);
-      showToast('আপনি সফলভাবে সাইন আউট করেছেন।');
+      showToast('You have successfully signed out.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'সাইন আউট করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Sign out failed.');
     }
   };
 
@@ -486,15 +504,15 @@ export function SellerCenterDrawer({
     e.preventDefault();
     if (!user) return;
     if (shopName.trim().length < 2) {
-      setErrorMsg('শপের নাম লিখুন (কমপক্ষে ২ অক্ষর)।');
+      setErrorMsg('Enter shop name (at least 2 characters).');
       return;
     }
     if (phone.trim().length < 6) {
-      setErrorMsg('সঠিক মোবাইল নম্বর লিখুন।');
+      setErrorMsg('Enter a valid mobile number.');
       return;
     }
     if (address.trim().length < 4) {
-      setErrorMsg('ব্যবসার পূর্ণ ঠিকানা লিখুন।');
+      setErrorMsg('Enter complete business address.');
       return;
     }
     setSavingShop(true);
@@ -516,11 +534,11 @@ export function SellerCenterDrawer({
       );
       showToast(
         seller
-          ? 'আপনার শপের তথ্য আপডেট হয়েছে।'
-          : 'আবেদন জমা হয়েছে! অ্যাডমিন অনুমোদন করলে আপনি পণ্য যোগ করতে পারবেন।',
+          ? 'Your shop information has been updated.'
+          : 'Application submitted! Once approved by the admin, you can add products.',
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'শপের তথ্য সংরক্ষণ করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Shop information could not be saved.');
     } finally {
       setSavingShop(false);
     }
@@ -537,9 +555,9 @@ export function SellerCenterDrawer({
       const url = await uploadProductImageFromDevice(files[0]);
       if (target === 'logo') setLogoUrl(url);
       else setPImage(url);
-      showToast('ছবি সফলভাবে আপলোড হয়েছে।');
+      showToast('Image uploaded successfully.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Image upload failed.');
     } finally {
       setUploading(false);
     }
@@ -561,9 +579,9 @@ export function SellerCenterDrawer({
     setPImage(AVAILABLE_STUDIO_IMAGES[1].url);
     setPShortDesc('');
     setPDesc('');
-    setPFabric('খাঁটি সুতি / মানসম্মত উপাদান');
+    setPFabric('Pure Cotton / Premium Material');
     setPSizes('S, M, L, XL');
-    setPColorName('ডিফল্ট');
+    setPColorName('Default');
     setPColorHex('#F85606');
     setPAgeGroup('');
     setPIsFlashDeal(false);
@@ -588,7 +606,7 @@ export function SellerCenterDrawer({
     setPDesc(product.description);
     setPFabric(product.fabric);
     setPSizes(product.sizes.join(', '));
-    setPColorName(product.colors[0]?.name || 'ডিফল্ট');
+    setPColorName(product.colors[0]?.name || 'Default');
     setPColorHex(product.colors[0]?.hex || '#F85606');
     setPAgeGroup(product.ageGroup || '');
     setPIsFlashDeal(Boolean(product.isFlashDeal));
@@ -602,11 +620,11 @@ export function SellerCenterDrawer({
     if (!user || !seller || seller.status !== 'approved') return;
     const priceNum = Number(pPrice);
     if (pName.trim().length < 2) {
-      setErrorMsg('পণ্যের নাম লিখুন।');
+      setErrorMsg('Enter product name.');
       return;
     }
     if (!Number.isFinite(priceNum) || priceNum < 1) {
-      setErrorMsg('সঠিক বিক্রয় মূল্য লিখুন।');
+      setErrorMsg('Enter valid selling price.');
       return;
     }
 
@@ -641,10 +659,10 @@ export function SellerCenterDrawer({
       galleryImages: editingProduct?.galleryImages,
       shortDescription: pShortDesc.trim() || pName.trim(),
       description: pDesc.trim() || pShortDesc.trim() || pName.trim(),
-      fabric: pFabric.trim() || 'মানসম্মত উপাদান',
-      careNote: editingProduct?.careNote || 'বিক্রেতার নির্দেশনা অনুযায়ী ব্যবহার ও যত্ন নিন।',
-      sizes: sizesArr.length > 0 ? sizesArr.slice(0, 10) : ['স্ট্যান্ডার্ড'],
-      colors: [{ name: pColorName.trim() || 'ডিফল্ট', hex: pColorHex }],
+      fabric: pFabric.trim() || 'Premium Material',
+      careNote: editingProduct?.careNote || 'Use and care according to seller\'s instructions.',
+      sizes: sizesArr.length > 0 ? sizesArr.slice(0, 10) : ['Standard'],
+      colors: [{ name: pColorName.trim() || 'Default', hex: pColorHex }],
       stockStatus: pStockStatus,
       featuredTag: editingProduct?.featuredTag,
       published: pPublished,
@@ -660,11 +678,11 @@ export function SellerCenterDrawer({
     setErrorMsg('');
     try {
       await saveProductToFirestore(product, user.uid, pPublished);
-      showToast(editingProduct ? 'পণ্য আপডেট হয়েছে।' : 'নতুন পণ্য মার্কেটপ্লেসে যুক্ত হয়েছে!');
+      showToast(editingProduct ? 'Product updated.' : 'New product added to the marketplace!');
       setShowProductForm(false);
       resetProductForm();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'পণ্য সংরক্ষণ করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Product could not be saved.');
     } finally {
       setSavingProduct(false);
     }
@@ -681,9 +699,9 @@ export function SellerCenterDrawer({
         user.uid,
         nextPublished,
       );
-      showToast(nextPublished ? 'পণ্যটি লাইভ করা হয়েছে।' : 'পণ্যটি ড্রাফট করা হয়েছে।');
+      showToast(nextPublished ? 'Product has been set live.' : 'Product has been saved as draft.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'স্ট্যাটাস পরিবর্তন করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Status could not be changed.');
     } finally {
       setBusyProductId(null);
     }
@@ -699,9 +717,9 @@ export function SellerCenterDrawer({
         user.uid,
         product.published !== false,
       );
-      showToast('স্টক স্ট্যাটাস আপডেট হয়েছে।');
+      showToast('Stock status updated.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'স্টক স্ট্যাটাস আপডেট করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Stock status could not be updated.');
     } finally {
       setBusyProductId(null);
     }
@@ -713,9 +731,9 @@ export function SellerCenterDrawer({
     try {
       await deleteProductFromFirestore(product.id);
       setConfirmDeleteId(null);
-      showToast('পণ্যটি ডিলিট করা হয়েছে।');
+      showToast('Product deleted.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'পণ্য ডিলিট করা যায়নি।');
+      setErrorMsg(err instanceof Error ? err.message : 'Product could not be deleted.');
     } finally {
       setBusyProductId(null);
     }
@@ -833,15 +851,15 @@ export function SellerCenterDrawer({
 
   const focusCatLabel =
     categoryFocus === 'all'
-      ? 'সব ধরনের পণ্য'
+      ? 'All categories'
       : PRODUCT_CATEGORIES.find((c) => c.key === categoryFocus)?.label || categoryFocus;
 
   const statusBreakdownRows = [
-    { key: 'নতুন অর্ডার', label: 'নতুন অর্ডার', fill: '#F59E0B' },
-    { key: 'প্রসেসিং', label: 'প্রসেসিং', fill: '#7C3AED' },
-    { key: 'ডেলিভারির পথে', label: 'ডেলিভারির পথে', fill: '#0284C7' },
-    { key: 'সম্পন্ন', label: 'সম্পন্ন', fill: '#16A34A' },
-    { key: 'বাতিল', label: 'বাতিল', fill: '#DC2626' },
+    { key: 'নতুন অর্ডার', label: 'New Order', fill: '#F59E0B' },
+    { key: 'প্রসেসিং', label: 'Processing', fill: '#7C3AED' },
+    { key: 'ডেলিভারির পথে', label: 'In Transit', fill: '#0284C7' },
+    { key: 'সম্পন্ন', label: 'Completed', fill: '#16A34A' },
+    { key: 'বাতিল', label: 'Cancelled', fill: '#DC2626' },
   ];
 
   return (
@@ -864,7 +882,7 @@ export function SellerCenterDrawer({
             className="w-full max-w-4xl h-full bg-[#F5F5F5] text-[#212121] flex flex-col shadow-2xl"
             role="dialog"
             aria-modal="true"
-            aria-label="সেলার সেন্টার"
+            aria-label="Seller Centre"
           >
             {/* Daraz Seller Center Header */}
             <header className="h-16 px-4 sm:px-6 bg-white border-b border-[#E5E7EB] flex items-center justify-between gap-3 shrink-0">
@@ -873,7 +891,7 @@ export function SellerCenterDrawer({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-bold text-[#212121] truncate">
-                      সেলার সেন্টার
+                      Seller Centre
                     </h2>
                     <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded bg-[#FFF1EA] text-[#F85606] border border-[#FFD1BA]">
                       Seller Hub
@@ -891,14 +909,14 @@ export function SellerCenterDrawer({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#525252] cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">সাইন আউট</span>
+                    <span className="hidden sm:inline">Sign Out</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onClose}
                   className="w-9 h-9 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] hover:bg-[#EAEAEA] flex items-center justify-center cursor-pointer"
-                  aria-label="বন্ধ করুন"
+                  aria-label="Close"
                 >
                   <X className="w-4 h-4 text-[#212121]" />
                 </button>
@@ -930,10 +948,10 @@ export function SellerCenterDrawer({
                       </div>
                       <div>
                         <h3 className="text-xl font-bold leading-tight">
-                          {storeName}-এ আপনার ব্যবসা শুরু করুন
+                          {storeName}-Start your business on
                         </h3>
                         <p className="text-xs sm:text-sm text-white/90 mt-0.5">
-                          পেশাদার সেলার ড্যাশবোর্ডে পণ্য, অর্ডার ও আয় এক জায়গা থেকেই পরিচালনা করুন
+                          Manage products, orders, and earnings from a single professional seller dashboard
                         </p>
                       </div>
                     </div>
@@ -943,20 +961,20 @@ export function SellerCenterDrawer({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
                         {
-                          title: 'নিজস্ব MallikaMall শপ পেজ',
-                          desc: 'লোগো, ট্যাগলাইন ও ভেরিফাইড ব্যাজসহ ক্রেতাদের সামনে আপনার ব্র্যান্ড।',
+                          title: 'Dedicated MallikaMall Shop Page',
+                          desc: 'Your brand showcased to clients with logo, tagline, and verified badge.',
                         },
                         {
-                          title: 'সম্পূর্ণ ইনভেন্টরি ও লাভের হিসাব',
-                          desc: 'কেনা দাম, বিক্রয় মূল্য, ছাড়ের % এবং স্টক স্ট্যাটাস রিয়েল-টাইমে নিয়ন্ত্রণ।',
+                          title: 'Complete Inventory and Profit Accounting',
+                          desc: 'Real-time control over purchase price, selling price, discount %, and stock status.',
                         },
                         {
-                          title: 'ফ্ল্যাশ ডিল ও কিডস জোন সুবিধা',
-                          desc: 'পণ্যে ফ্ল্যাশ ডিল এবং বাচ্চাদের বয়স গ্রুপ যোগ করে বিক্রি বাড়ান।',
+                          title: 'Flash Deals and Kids Zone Perks',
+                          desc: 'Boost sales by adding flash deals and children\'s age groups to products.',
                         },
                         {
-                          title: 'লাইভ অর্ডার ও আয় ট্র্যাকিং',
-                          desc: 'প্রতিটি অর্ডারে আপনার শপের আইটেম, ক্রেতার ফোন ও মোট আয় আলাদাভাবে দেখুন।',
+                          title: 'Live Order and Revenue Tracking',
+                          desc: 'View your shop\'s items, client\'s phone, and total revenue separately for each order.',
                         },
                       ].map((benefit) => (
                         <div
@@ -977,14 +995,14 @@ export function SellerCenterDrawer({
                       onClick={() => void handleGoogleLogin()}
                       className="w-full py-3 px-5 rounded-lg bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
                     >
-                      {authLoading ? 'লগইন হচ্ছে...' : 'Google অ্যাকাউন্ট দিয়ে সেলার শুরু করুন'}
+                      {authLoading ? 'Logging in...' : 'Google Start selling with your account'}
                     </button>
                   </div>
                 </div>
               ) : !sellerLoaded ? (
                 <div className="py-16 text-center text-sm text-[#666666] flex items-center justify-center gap-2">
                   <Loader2 className="w-5 h-5 animate-spin text-[#F85606]" />
-                  <span>আপনার শপের তথ্য লোড হচ্ছে...</span>
+                  <span>Loading your shop information...</span>
                 </div>
               ) : !seller ? (
                 /* STATE 2: Seller Registration Application */
@@ -994,10 +1012,10 @@ export function SellerCenterDrawer({
                 >
                   <div className="border-b border-[#EFEFEF] pb-4">
                     <h3 className="text-lg font-bold text-[#212121]">
-                      নতুন সেলার শপের জন্য আবেদন করুন
+                      Apply for a new seller shop
                     </h3>
                     <p className="text-xs text-[#666666] mt-1">
-                      সঠিক ব্যবসার তথ্য জমা দিন। অ্যাডমিন যাচাই করে অনুমোদন দিলে আপনার সেলার ড্যাশবোর্ড সম্পূর্ণ চালু হয়ে যাবে।
+                      Submit accurate business details. Once verified and approved by the admin, your seller dashboard will be fully activated.
                     </p>
                   </div>
 
@@ -1014,11 +1032,11 @@ export function SellerCenterDrawer({
                       )}
                     </div>
                     <div className="flex-1 min-w-0 space-y-1.5">
-                      <p className="text-xs font-semibold text-[#212121]">শপের লোগো (ঐচ্ছিক)</p>
+                      <p className="text-xs font-semibold text-[#212121]">Shop Logo (Optional)</p>
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#D4D4D4] bg-white hover:bg-[#F5F5F5] cursor-pointer">
                           <ImagePlus className="w-3.5 h-3.5 text-[#F85606]" />
-                          <span>{uploading ? 'আপলোড হচ্ছে...' : 'লোগো আপলোড'}</span>
+                          <span>{uploading ? 'Uploading...' : 'Upload Logo'}</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1033,7 +1051,7 @@ export function SellerCenterDrawer({
                             onClick={() => setLogoUrl('')}
                             className="text-xs text-[#B91C1C] hover:underline cursor-pointer"
                           >
-                            সরান
+                            Remove
                           </button>
                         )}
                       </div>
@@ -1043,25 +1061,25 @@ export function SellerCenterDrawer({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-[#374151] mb-1">
-                        শপের নাম *
+                        Shop Name *
                       </label>
                       <input
                         value={shopName}
                         onChange={(e) => setShopName(e.target.value)}
-                        placeholder="যেমন: আল-নূর ফ্যাশন"
+                        placeholder="e.g., Al-Noor Fashion"
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#374151] mb-1">
-                        মূল ক্যাটাগরি
+                        Main Category
                       </label>
                       <select
                         value={categoryFocus}
                         onChange={(e) => setCategoryFocus(e.target.value as CategoryKey)}
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                       >
-                        <option value="all">সব ধরনের পণ্য</option>
+                        <option value="all">All categories</option>
                         {PRODUCT_CATEGORIES.map((cat) => (
                           <option key={cat.key} value={cat.key}>
                             {cat.label}
@@ -1071,7 +1089,7 @@ export function SellerCenterDrawer({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#374151] mb-1">
-                        মোবাইল নম্বর *
+                        Mobile Number *
                       </label>
                       <input
                         value={phone}
@@ -1082,12 +1100,12 @@ export function SellerCenterDrawer({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#374151] mb-1">
-                        সংক্ষিপ্ত ট্যাগলাইন
+                        Short Tagline
                       </label>
                       <input
                         value={tagline}
                         onChange={(e) => setTagline(e.target.value)}
-                        placeholder="যেমন: খাঁটি সুতি ও বাচ্চাদের পোশাক"
+                        placeholder="e.g., Pure cotton and children's wear"
                         className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                       />
                     </div>
@@ -1095,25 +1113,25 @@ export function SellerCenterDrawer({
 
                   <div>
                     <label className="block text-xs font-semibold text-[#374151] mb-1">
-                      দোকান / ব্যবসার ঠিকানা *
+                      Store / Business Address *
                     </label>
                     <input
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="মার্কেট, রোড, এলাকা, জেলা"
+                      placeholder="Market, Road, Area, District"
                       className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-[#374151] mb-1">
-                      শপের বিবরণ
+                      Shop Description
                     </label>
                     <textarea
                       rows={3}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="আপনি কোন ধরনের পণ্য বিক্রি করেন তা সংক্ষেপে লিখুন..."
+                      placeholder="Briefly describe the types of products you sell..."
                       className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                     />
                   </div>
@@ -1123,7 +1141,7 @@ export function SellerCenterDrawer({
                     disabled={savingShop}
                     className="w-full py-3 rounded-lg bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
                   >
-                    {savingShop ? 'জমা হচ্ছে...' : 'শপ খোলার আবেদন জমা দিন'}
+                    {savingShop ? 'Submitting...' : 'Submit Shop Application'}
                   </button>
                 </form>
               ) : seller.status !== 'approved' ? (
@@ -1142,18 +1160,18 @@ export function SellerCenterDrawer({
                     <div className="space-y-1">
                       <h3 className="text-lg font-bold text-[#212121]">{seller.shopName}</h3>
                       <p className="text-xs font-semibold uppercase tracking-wide text-[#757575]">
-                        স্ট্যাটাস: {seller.status === 'pending' ? 'পর্যালোচনাধীন (Pending)' : 'স্থগিত (Suspended)'}
+                        Status: {seller.status === 'pending' ? 'Under Review (Pending)' : 'Suspended (Suspended)'}
                       </p>
                       <p className="text-sm text-[#525252] leading-relaxed pt-1">
                         {seller.status === 'pending'
-                          ? 'আপনার শপের আবেদনটি পর্যালোচনাধীন রয়েছে। অ্যাডমিন অনুমোদন দিলে এখান থেকেই পণ্য আপলোড, স্টক ব্যবস্থাপনা এবং অর্ডার ট্র্যাক করতে পারবেন।'
-                          : 'আপনার শপটি বর্তমানে স্থগিত রয়েছে। পুনরায় চালু করতে মূল অ্যাডমিনের সাথে যোগাযোগ করুন।'}
+                          ? 'Your shop application is currently under review. Once approved by the admin, you can upload products, manage stock, and track orders from here.'
+                          : 'Your shop is currently suspended. Contact the main admin to reactivate.'}
                       </p>
                     </div>
                   </div>
                   <div className="p-3.5 rounded-lg bg-[#FAFAFA] border border-[#EAEAEA] text-xs text-[#525252] grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <span>মোবাইল: {seller.phone}</span>
-                    <span>ঠিকানা: {seller.address}</span>
+                    <span>Mobile: {seller.phone}</span>
+                    <span>Address: {seller.address}</span>
                   </div>
                   <div className="flex justify-end">
                     <button
@@ -1162,7 +1180,7 @@ export function SellerCenterDrawer({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D1D5DB] text-xs font-semibold text-[#374151] hover:bg-[#F3F4F6] cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
-                      <span>অন্য অ্যাকাউন্ট দিয়ে লগইন করুন</span>
+                      <span>Login with another account</span>
                     </button>
                   </div>
                 </div>
@@ -1213,7 +1231,7 @@ export function SellerCenterDrawer({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#212121] cursor-pointer whitespace-nowrap"
                         >
                           <ExternalLink className="w-3.5 h-3.5 text-[#F85606]" />
-                          <span>আমার শপ দেখুন</span>
+                          <span>View My Shop</span>
                         </button>
                       )}
                       <button
@@ -1226,7 +1244,7 @@ export function SellerCenterDrawer({
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F85606] hover:bg-[#E04D05] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
                         <Plus className="w-4 h-4" />
-                        <span>নতুন পণ্য যোগ</span>
+                        <span>Add New Product</span>
                       </button>
                     </div>
                   </div>
@@ -1234,37 +1252,37 @@ export function SellerCenterDrawer({
                   {/* 5-Tab Bar */}
                   <nav
                     className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
-                    aria-label="সেলার নেভিগেশন"
+                    aria-label="Seller Navigation"
                   >
                     {[
                       {
                         key: 'overview' as const,
-                        label: 'ওভারভিউ',
+                        label: 'Overview',
                         icon: BarChart3,
                       },
                       {
                         key: 'products' as const,
-                        label: `আমার পণ্য (${myProducts.length})`,
+                        label: `My Products (${myProducts.length})`,
                         icon: Package,
                       },
                       {
                         key: 'orders' as const,
-                        label: `অর্ডারসমূহ (${myOrders.length})`,
+                        label: `Orders (${myOrders.length})`,
                         icon: ShoppingBag,
                       },
                       {
                         key: 'payouts' as const,
-                        label: `লেজার ও পেআউট (${myLedgers.length})`,
+                        label: `Ledger & Payouts (${myLedgers.length})`,
                         icon: Wallet,
                       },
                       {
                         key: 'offers' as const,
-                        label: `অফার ও ভাউচার`,
+                        label: `Offers & Vouchers`,
                         icon: Percent,
                       },
                       {
                         key: 'shop' as const,
-                        label: 'শপ সেটিংস',
+                        label: 'Shop Settings',
                         icon: Settings,
                       },
                     ].map((tab) => {
@@ -1295,53 +1313,53 @@ export function SellerCenterDrawer({
                       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <div className="bg-white border border-[#E5E7EB] rounded-xl p-4">
                           <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-medium text-[#757575]">মোট বিক্রি</span>
+                            <span className="text-xs font-medium text-[#757575]">Total Sales</span>
                             <TrendingUp className="w-4 h-4 text-[#16A34A]" />
                           </div>
                           <p className="text-xl font-bold text-[#212121] tabular-nums">
                             {formatBDT(sellerAnalytics.totalRevenue, langCode)}
                           </p>
                           <p className="text-[11px] text-[#757575] mt-1 tabular-nums">
-                            {sellerAnalytics.totalUnits} টি পণ্য বিক্রিত (বাতিল বাদে)
+                            {sellerAnalytics.totalUnits} Products sold (excluding cancellations)
                           </p>
                         </div>
 
                         <div className="bg-white border border-[#E5E7EB] rounded-xl p-4">
                           <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-medium text-[#757575]">মোট অর্ডার</span>
+                            <span className="text-xs font-medium text-[#757575]">Total Orders</span>
                             <ShoppingBag className="w-4 h-4 text-[#F85606]" />
                           </div>
                           <p className="text-xl font-bold text-[#212121] tabular-nums">
                             {myOrders.length}
                           </p>
                           <p className="text-[11px] text-[#757575] mt-1 tabular-nums">
-                            সম্পন্ন: {sellerAnalytics.statusCounts['সম্পন্ন'] || 0} টি
+                            Completed: {sellerAnalytics.statusCounts['সম্পন্ন'] || 0} orders
                           </p>
                         </div>
 
                         <div className="bg-white border border-[#E5E7EB] rounded-xl p-4">
                           <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-medium text-[#757575]">লাইভ পণ্য</span>
+                            <span className="text-xs font-medium text-[#757575]">Live Products</span>
                             <Package className="w-4 h-4 text-[#2563EB]" />
                           </div>
                           <p className="text-xl font-bold text-[#212121] tabular-nums">
                             {sellerAnalytics.liveCount}
                           </p>
                           <p className="text-[11px] text-[#757575] mt-1 tabular-nums">
-                            ড্রাফট: {sellerAnalytics.draftCount} · ফ্ল্যাশ: {sellerAnalytics.flashCount}
+                            Draft: {sellerAnalytics.draftCount} · Flash: {sellerAnalytics.flashCount}
                           </p>
                         </div>
 
                         <div className="bg-white border border-[#E5E7EB] rounded-xl p-4">
                           <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-medium text-[#757575]">পেন্ডিং অর্ডার</span>
+                            <span className="text-xs font-medium text-[#757575]">Pending Orders</span>
                             <Clock className="w-4 h-4 text-[#D97706]" />
                           </div>
                           <p className="text-xl font-bold text-[#212121] tabular-nums">
                             {sellerAnalytics.pendingOrders}
                           </p>
                           <p className="text-[11px] text-[#757575] mt-1 tabular-nums">
-                            স্টক শেষ পণ্য: {sellerAnalytics.outCount} টি
+                            Out of Stock Products: {sellerAnalytics.outCount} items
                           </p>
                         </div>
                       </div>
@@ -1350,7 +1368,7 @@ export function SellerCenterDrawer({
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                         <div className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-xl p-4 space-y-3">
                           <h4 className="text-sm font-bold text-[#212121]">
-                            অর্ডার স্ট্যাটাস বিশ্লেষণ
+                            Order Status Analysis
                           </h4>
                           <div className="space-y-2.5">
                             {statusBreakdownRows.map((row) => {
@@ -1376,7 +1394,7 @@ export function SellerCenterDrawer({
 
                         <div className="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-xl p-4 flex flex-col justify-between gap-4">
                           <div className="space-y-3">
-                            <h4 className="text-sm font-bold text-[#212121]">দ্রুত পদক্ষেপ</h4>
+                            <h4 className="text-sm font-bold text-[#212121]">Quick Actions</h4>
                             <div className="grid grid-cols-2 gap-2">
                               <button
                                 type="button"
@@ -1387,21 +1405,21 @@ export function SellerCenterDrawer({
                                 }}
                                 className="px-3 py-2.5 rounded-lg bg-[#FFF1EA] border border-[#FFD1BA] text-[#F85606] text-xs font-bold hover:bg-[#FFE4D6] cursor-pointer text-center"
                               >
-                                + নতুন পণ্য
+                                + New Product
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('orders')}
                                 className="px-3 py-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-[#212121] text-xs font-semibold hover:bg-[#F3F4F6] cursor-pointer text-center"
                               >
-                                অর্ডার দেখুন
+                                View Orders
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('shop')}
                                 className="px-3 py-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-[#212121] text-xs font-semibold hover:bg-[#F3F4F6] cursor-pointer text-center"
                               >
-                                শপ সেটিংস
+                                Shop Settings
                               </button>
                               {onSelectSeller ? (
                                 <button
@@ -1409,7 +1427,7 @@ export function SellerCenterDrawer({
                                   onClick={() => onSelectSeller(user.uid)}
                                   className="px-3 py-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-[#212121] text-xs font-semibold hover:bg-[#F3F4F6] cursor-pointer text-center"
                                 >
-                                  লাইভ শপ
+                                  Live Shop
                                 </button>
                               ) : (
                                 <button
@@ -1417,17 +1435,17 @@ export function SellerCenterDrawer({
                                   onClick={() => setActiveTab('products')}
                                   className="px-3 py-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-[#212121] text-xs font-semibold hover:bg-[#F3F4F6] cursor-pointer text-center"
                                 >
-                                  সব পণ্য
+                                  All Products
                                 </button>
                               )}
                             </div>
                           </div>
 
                           <div className="space-y-2 pt-3 border-t border-[#F0F0F0]">
-                            <p className="text-xs font-bold text-[#374151]">ইনভেন্টরি সতর্কতা</p>
+                            <p className="text-xs font-bold text-[#374151]">Inventory Alerts</p>
                             {sellerAnalytics.outCount === 0 && sellerAnalytics.draftCount === 0 ? (
                               <p className="text-xs text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg px-3 py-2">
-                                সব পণ্য স্টকে ও লাইভ আছে। দারুণ চলছে!
+                                All products are in stock and live. Running Smoothly!
                               </p>
                             ) : (
                               <div className="space-y-1.5">
@@ -1440,7 +1458,7 @@ export function SellerCenterDrawer({
                                     }}
                                     className="w-full text-left text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2 hover:bg-[#FEE2E2] cursor-pointer"
                                   >
-                                    {sellerAnalytics.outCount} টি পণ্যের স্টক শেষ — দেখতে ক্লিক করুন
+                                    {sellerAnalytics.outCount} products are out of stock — click to view
                                   </button>
                                 )}
                                 {sellerAnalytics.draftCount > 0 && (
@@ -1452,7 +1470,7 @@ export function SellerCenterDrawer({
                                     }}
                                     className="w-full text-left text-xs text-[#92400E] bg-[#FEF3C7] border border-[#FCD34D] rounded-lg px-3 py-2 hover:bg-[#FDE68A] cursor-pointer"
                                   >
-                                    {sellerAnalytics.draftCount} টি পণ্য ড্রাফট অবস্থায় আছে
+                                    {sellerAnalytics.draftCount} products are in draft state
                                   </button>
                                 )}
                               </div>
@@ -1464,20 +1482,20 @@ export function SellerCenterDrawer({
                       {/* Recent 3 Orders Preview */}
                       <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 space-y-3">
                         <div className="flex items-center justify-between">
-                          <h4 className="text-sm font-bold text-[#212121]">সাম্প্রতিক অর্ডার</h4>
+                          <h4 className="text-sm font-bold text-[#212121]">Recent Orders</h4>
                           {myOrders.length > 0 && (
                             <button
                               type="button"
                               onClick={() => setActiveTab('orders')}
                               className="text-xs font-semibold text-[#F85606] hover:underline cursor-pointer"
                             >
-                              সব দেখুন ({myOrders.length})
+                              View All ({myOrders.length})
                             </button>
                           )}
                         </div>
                         {myOrders.length === 0 ? (
                           <p className="text-xs text-[#757575] py-4 text-center">
-                            এখনো কোনো অর্ডার আসেনি। আকর্ষণীয় ছবি ও সঠিক দাম দিয়ে পণ্য যুক্ত করুন!
+                            No orders received yet. Add products with appealing imagery and accurate pricing!
                           </p>
                         ) : (
                           <div className="divide-y divide-[#F0F0F0]">
@@ -1533,7 +1551,7 @@ export function SellerCenterDrawer({
                         >
                           <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
                             <h4 className="text-sm font-bold text-[#212121]">
-                              {editingProduct ? `পণ্য সম্পাদনা: ${editingProduct.name}` : 'নতুন পণ্য যুক্ত করুন'}
+                              {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add New Product'}
                             </h4>
                             <button
                               type="button"
@@ -1543,25 +1561,25 @@ export function SellerCenterDrawer({
                               }}
                               className="text-xs font-semibold text-[#757575] hover:text-[#212121] cursor-pointer"
                             >
-                              বাতিল
+                              Cancel
                             </button>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                পণ্যের নাম *
+                                Product Name *
                               </label>
                               <input
                                 value={pName}
                                 onChange={(e) => setPName(e.target.value)}
-                                placeholder="যেমন: ঢাকাই জামদানি শাড়ি"
+                                placeholder="e.g., Dhakai Jamdani Saree"
                                 className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                               />
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                ক্যাটাগরি
+                                Category
                               </label>
                               <select
                                 value={pCategory}
@@ -1583,7 +1601,7 @@ export function SellerCenterDrawer({
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                বিক্রয় মূল্য (৳) *
+                                Selling Price (৳) *
                               </label>
                               <input
                                 type="number"
@@ -1596,7 +1614,7 @@ export function SellerCenterDrawer({
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                আগের মূল্য (ঐচ্ছিক)
+                                Previous Price (Optional)
                               </label>
                               <input
                                 type="number"
@@ -1609,7 +1627,7 @@ export function SellerCenterDrawer({
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                কেনা দাম (ব্যক্তিগত হিসাব)
+                                Purchase Price (Internal Accounting)
                               </label>
                               <input
                                 type="number"
@@ -1622,7 +1640,7 @@ export function SellerCenterDrawer({
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                স্টক স্ট্যাটাস
+                                Stock Status
                               </label>
                               <select
                                 value={pStockStatus}
@@ -1643,7 +1661,7 @@ export function SellerCenterDrawer({
                             <div className="flex flex-wrap items-center gap-3 px-3.5 py-2 rounded-lg bg-[#FAFAFA] border border-[#EAEAEA] text-xs">
                               {previewDiscountPct > 0 && (
                                 <span className="font-bold text-[#F85606] tabular-nums">
-                                  ছাড়: -{previewDiscountPct}%
+                                  Discount: -{previewDiscountPct}%
                                 </span>
                               )}
                               {previewUnitProfit !== null && (
@@ -1652,7 +1670,7 @@ export function SellerCenterDrawer({
                                     previewUnitProfit >= 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'
                                   }`}
                                 >
-                                  প্রতি পিসে লাভ: {formatBDT(previewUnitProfit, langCode)}
+                                  Profit per Piece: {formatBDT(previewUnitProfit, langCode)}
                                   {previewMarginPct !== null ? ` (${previewMarginPct}%)` : ''}
                                 </span>
                               )}
@@ -1662,26 +1680,26 @@ export function SellerCenterDrawer({
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                               <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                সাব-ক্যাটাগরি
+                                Sub-category
                               </label>
                               <input
                                 value={pSubCategory}
                                 onChange={(e) => setPSubCategory(e.target.value)}
-                                placeholder="যেমন: Cotton, Party Wear"
+                                placeholder="e.g.: Cotton, Party Wear"
                                 className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                               />
                             </div>
                             {pCategory === 'kids' && (
                               <div>
                                 <label className="block text-xs font-semibold text-[#374151] mb-1">
-                                  বাচ্চাদের বয়স গ্রুপ
+                                  Children's Age Group
                                 </label>
                                 <select
                                   value={pAgeGroup}
                                   onChange={(e) => setPAgeGroup(e.target.value)}
                                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                                 >
-                                  <option value="">নির্বাচন করুন</option>
+                                  <option value="">Select</option>
                                   {KIDS_AGE_GROUPS.map((age) => (
                                     <option key={age} value={age}>
                                       {age}
@@ -1695,7 +1713,7 @@ export function SellerCenterDrawer({
                           {/* Image URL + Device Upload + Studio Quick Picks */}
                           <div className="space-y-2">
                             <label className="block text-xs font-semibold text-[#374151]">
-                              পণ্যের ছবি
+                              Product Image
                             </label>
                             <div className="flex items-center gap-2.5">
                               <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#F5F5F5] border border-[#E5E7EB] shrink-0">
@@ -1708,12 +1726,12 @@ export function SellerCenterDrawer({
                               <input
                                 value={pImage}
                                 onChange={(e) => setPImage(e.target.value)}
-                                placeholder="পণ্যের ছবির লিংক"
+                                placeholder="Product Image Link"
                                 className="flex-1 min-w-0 px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                               />
                               <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#D1D5DB] bg-[#F9FAFB] hover:bg-[#F3F4F6] cursor-pointer whitespace-nowrap shrink-0">
                                 <ImagePlus className="w-4 h-4 text-[#F85606]" />
-                                <span>{uploading ? '...' : 'আপলোড'}</span>
+                                <span>{uploading ? '...' : 'Upload'}</span>
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -1725,7 +1743,7 @@ export function SellerCenterDrawer({
                             </div>
                             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                               <span className="text-[11px] text-[#757575] shrink-0 mr-1">
-                                স্টুডিও ছবি:
+                                Studio Image:
                               </span>
                               {AVAILABLE_STUDIO_IMAGES.slice(0, 8).map((img) => (
                                 <button
@@ -1753,14 +1771,14 @@ export function SellerCenterDrawer({
                             <input
                               value={pShortDesc}
                               onChange={(e) => setPShortDesc(e.target.value)}
-                              placeholder="সংক্ষিপ্ত বিবরণ (কার্ড ও প্রিভিউ)"
+                              placeholder="Short Description (Card and Preview)"
                               className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                             />
                             <textarea
                               rows={2}
                               value={pDesc}
                               onChange={(e) => setPDesc(e.target.value)}
-                              placeholder="বিস্তারিত বিবরণ (ক্রেতারা পণ্য খুলে দেখতে পাবেন)"
+                              placeholder="Detailed Description (Visible when clients open the product)"
                               className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                             />
                           </div>
@@ -1769,13 +1787,13 @@ export function SellerCenterDrawer({
                             <input
                               value={pFabric}
                               onChange={(e) => setPFabric(e.target.value)}
-                              placeholder="কাপড় / উপাদান"
+                              placeholder="Fabric / Material"
                               className="px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                             />
                             <input
                               value={pSizes}
                               onChange={(e) => setPSizes(e.target.value)}
-                              placeholder="সাইজ (যেমন: S, M, L, XL)"
+                              placeholder="Size (e.g.: S, M, L, XL)"
                               className="px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                             />
                             <div className="flex items-center gap-2">
@@ -1783,13 +1801,13 @@ export function SellerCenterDrawer({
                                 type="color"
                                 value={pColorHex}
                                 onChange={(e) => setPColorHex(e.target.value)}
-                                aria-label="রঙ নির্বাচন"
+                                aria-label="Select Color"
                                 className="w-10 h-9 p-0.5 rounded border border-[#D1D5DB] bg-white cursor-pointer shrink-0"
                               />
                               <input
                                 value={pColorName}
                                 onChange={(e) => setPColorName(e.target.value)}
-                                placeholder="রঙের নাম"
+                                placeholder="Color Name"
                                 className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                               />
                             </div>
@@ -1803,7 +1821,7 @@ export function SellerCenterDrawer({
                                 onChange={(e) => setPPublished(e.target.checked)}
                                 className="accent-[#F85606]"
                               />
-                              <span>সরাসরি লাইভ পাবলিশ করুন</span>
+                              <span>Publish Live Directly</span>
                             </label>
                             <label className="inline-flex items-center gap-2 cursor-pointer">
                               <input
@@ -1813,7 +1831,7 @@ export function SellerCenterDrawer({
                                 className="accent-[#F85606]"
                               />
                               <Zap className="w-3.5 h-3.5 text-[#F85606]" />
-                              <span>ফ্ল্যাশ ডিলে দেখান</span>
+                              <span>Show in Flash Deals</span>
                             </label>
                           </div>
 
@@ -1823,10 +1841,10 @@ export function SellerCenterDrawer({
                             className="w-full py-2.5 rounded-lg bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
                           >
                             {savingProduct
-                              ? 'সংরক্ষণ হচ্ছে...'
+                              ? 'Saving...'
                               : editingProduct
-                                ? 'পণ্য আপডেট করুন'
-                                : 'মার্কেটপ্লেসে প্রকাশ করুন'}
+                                ? 'Update Product'
+                                : 'Publish to Marketplace'}
                           </button>
                         </form>
                       )}
@@ -1839,7 +1857,7 @@ export function SellerCenterDrawer({
                             <input
                               value={productSearch}
                               onChange={(e) => setProductSearch(e.target.value)}
-                              placeholder="পণ্যের নাম বা SKU দিয়ে খুঁজুন..."
+                              placeholder="Product Name or SKU Search by..."
                               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                             />
                           </div>
@@ -1850,7 +1868,7 @@ export function SellerCenterDrawer({
                             }
                             className="px-3 py-2 text-xs rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                           >
-                            <option value="all">সব ক্যাটাগরি</option>
+                            <option value="all">All Categories</option>
                             {PRODUCT_CATEGORIES.map((c) => (
                               <option key={c.key} value={c.key}>
                                 {c.label}
@@ -1861,10 +1879,10 @@ export function SellerCenterDrawer({
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           {[
-                            { key: 'all' as const, label: `সব (${myProducts.length})` },
-                            { key: 'live' as const, label: `লাইভ (${sellerAnalytics.liveCount})` },
-                            { key: 'draft' as const, label: `ড্রাফট (${sellerAnalytics.draftCount})` },
-                            { key: 'out' as const, label: `স্টক শেষ (${sellerAnalytics.outCount})` },
+                            { key: 'all' as const, label: `All (${myProducts.length})` },
+                            { key: 'live' as const, label: `Live (${sellerAnalytics.liveCount})` },
+                            { key: 'draft' as const, label: `Draft (${sellerAnalytics.draftCount})` },
+                            { key: 'out' as const, label: `Out of Stock (${sellerAnalytics.outCount})` },
                           ].map((f) => (
                             <button
                               key={f.key}
@@ -1886,8 +1904,8 @@ export function SellerCenterDrawer({
                       {filteredProducts.length === 0 ? (
                         <div className="bg-white border border-[#E5E7EB] rounded-xl p-8 text-center text-sm text-[#757575]">
                           {myProducts.length === 0
-                            ? 'এখনো কোনো পণ্য যোগ করেননি। উপরের "নতুন পণ্য যোগ" বাটনে ক্লিক করে শুরু করুন।'
-                            : 'এই ফিল্টারে কোনো পণ্য পাওয়া যায়নি।'}
+                            ? 'You haven\'t added any products yet. Get started by clicking the "Add New Product" button above.'
+                            : 'No products found matching this filter.'}
                         </div>
                       ) : (
                         <div className="space-y-2.5">
@@ -1924,7 +1942,7 @@ export function SellerCenterDrawer({
                                       {p.isFlashDeal && (
                                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#FFF1EA] text-[#F85606]">
                                           <Flame className="w-2.5 h-2.5" />
-                                          ফ্ল্যাশ
+                                          Flash
                                         </span>
                                       )}
                                     </div>
@@ -1948,7 +1966,7 @@ export function SellerCenterDrawer({
                                             unitProfit >= 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'
                                           }`}
                                         >
-                                          লাভ: {formatBDT(unitProfit, langCode)}
+                                          Profit: {formatBDT(unitProfit, langCode)}
                                         </span>
                                       )}
                                     </div>
@@ -1959,7 +1977,7 @@ export function SellerCenterDrawer({
                                         type="button"
                                         onClick={() => void handleCopyText(p.id, 'SKU')}
                                         className="inline-flex items-center gap-1 text-[#525252] hover:text-[#F85606] cursor-pointer"
-                                        title="SKU কপি করুন"
+                                        title="SKU Copy"
                                       >
                                         <span className="font-mono">SKU: {p.id.slice(-8)}</span>
                                         {copiedId === p.id ? (
@@ -1977,7 +1995,7 @@ export function SellerCenterDrawer({
                                     value={normalizeStockValue(p.stockStatus)}
                                     disabled={isBusy}
                                     onChange={(e) => void handleStockChange(p, e.target.value)}
-                                    aria-label="স্টক স্ট্যাটাস"
+                                    aria-label="Stock Status"
                                     className="px-2 py-1.5 text-xs rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606] cursor-pointer disabled:opacity-50"
                                   >
                                     {STOCK_OPTIONS.map((opt) => (
@@ -1996,17 +2014,17 @@ export function SellerCenterDrawer({
                                         ? 'bg-[#F0FDF4] text-[#15803D] border-[#86EFAC]'
                                         : 'bg-[#F3F4F6] text-[#525252] border-[#D1D5DB]'
                                     }`}
-                                    title={isLive ? 'ড্রাফটে রাখুন' : 'লাইভ করুন'}
+                                    title={isLive ? 'Save as Draft' : 'Make Live'}
                                   >
                                     {isLive ? (
                                       <>
                                         <Eye className="w-3.5 h-3.5" />
-                                        <span>লাইভ</span>
+                                        <span>Live</span>
                                       </>
                                     ) : (
                                       <>
                                         <EyeOff className="w-3.5 h-3.5" />
-                                        <span>ড্রাফট</span>
+                                        <span>Draft</span>
                                       </>
                                     )}
                                   </button>
@@ -2016,7 +2034,7 @@ export function SellerCenterDrawer({
                                     disabled={isBusy}
                                     onClick={() => startEditProduct(p)}
                                     className="p-2 rounded-lg border border-[#D1D5DB] hover:bg-[#F3F4F6] cursor-pointer disabled:opacity-50"
-                                    aria-label="সম্পাদনা"
+                                    aria-label="Edit"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -2029,14 +2047,14 @@ export function SellerCenterDrawer({
                                         onClick={() => void handleDeleteProduct(p)}
                                         className="px-2 py-1.5 rounded-lg bg-[#DC2626] text-white text-xs font-bold cursor-pointer"
                                       >
-                                        নিশ্চিত
+                                        Confirm
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteId(null)}
                                         className="px-2 py-1.5 rounded-lg border border-[#D1D5DB] text-xs font-medium cursor-pointer"
                                       >
-                                        না
+                                        No
                                       </button>
                                     </div>
                                   ) : (
@@ -2045,7 +2063,7 @@ export function SellerCenterDrawer({
                                       disabled={isBusy}
                                       onClick={() => setConfirmDeleteId(p.id)}
                                       className="p-2 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer disabled:opacity-50"
-                                      aria-label="ডিলিট"
+                                      aria-label="Delete"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
@@ -2063,7 +2081,7 @@ export function SellerCenterDrawer({
                   {activeTab === 'orders' && (
                     <div className="space-y-4">
                       <div className="bg-[#FFF8F5] border border-[#FFD1BA] rounded-xl px-4 py-2.5 text-xs text-[#9A3412]">
-                        অর্ডারের স্ট্যাটাস কেন্দ্রীয়ভাবে মার্কেটপ্লেস অ্যাডমিন আপডেট করেন। আপনার শপের আইটেম, ক্রেতার ঠিকানা ও আয় এখানে রিয়েল-টাইমে দেখানো হয়।
+                        Order statuses are updated centrally by the marketplace admin. Your shop's items, client's address, and earnings are displayed here in real-time.
                       </div>
 
                       {/* Search & Status Filters */}
@@ -2074,18 +2092,18 @@ export function SellerCenterDrawer({
                             <input
                               value={orderSearch}
                               onChange={(e) => setOrderSearch(e.target.value)}
-                              placeholder="অর্ডার নং, ক্রেতার নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
+                              placeholder="Search by Order No, client name, or phone number..."
                               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                             />
                           </div>
                           <div className="px-3 py-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] tabular-nums shrink-0">
-                            ফিল্টারকৃত আয়: {formatBDT(filteredOrdersPayout, langCode)}
+                            Filtered Revenue: {formatBDT(filteredOrdersPayout, langCode)}
                           </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           {[
-                            { key: 'all', label: `সব (${myOrders.length})` },
+                            { key: 'all', label: `All (${myOrders.length})` },
                             ...statusBreakdownRows.map((s) => ({
                               key: s.key,
                               label: `${s.label} (${sellerAnalytics.statusCounts[s.key] || 0})`,
@@ -2112,8 +2130,8 @@ export function SellerCenterDrawer({
                           <ShoppingBag className="w-8 h-8 text-[#D1D5DB] mx-auto mb-2" />
                           <p className="text-sm text-[#757575]">
                             {myOrders.length === 0
-                              ? 'এখনো আপনার শপের কোনো অর্ডার আসেনি।'
-                              : 'এই ফিল্টারে কোনো অর্ডার পাওয়া যায়নি।'}
+                              ? 'No orders received for your shop yet.'
+                              : 'No orders found matching this filter.'}
                           </p>
                         </div>
                       ) : (
@@ -2140,10 +2158,10 @@ export function SellerCenterDrawer({
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        void handleCopyText(order.orderId, 'অর্ডার নং')
+                                        void handleCopyText(order.orderId, 'Order No')
                                       }
                                       className="p-1 rounded hover:bg-[#F3F4F6] text-[#757575] cursor-pointer"
-                                      title="অর্ডার নং কপি করুন"
+                                      title="Copy Order No"
                                     >
                                       {copiedId === order.orderId ? (
                                         <Check className="w-3.5 h-3.5 text-[#15803D]" />
@@ -2209,11 +2227,11 @@ export function SellerCenterDrawer({
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F0F0F0]">
                                   <span className="text-[11px] text-[#757575]">
-                                    পেমেন্ট: {order.paymentMethod}
+                                    Payment: {order.paymentMethod}
                                   </span>
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="text-xs font-bold text-[#15803D] tabular-nums">
-                                      আপনার অংশ: {formatBDT(orderShare, langCode)}
+                                      Your Share: {formatBDT(orderShare, langCode)}
                                     </span>
                                     {(() => {
                                       const ledger = myLedgers.find(
@@ -2239,7 +2257,7 @@ export function SellerCenterDrawer({
                                           <Truck className="w-3.5 h-3.5" />
                                           <span>
                                             {shippingOrderDocId === order.docId
-                                              ? 'পাঠানো হচ্ছে...'
+                                              ? 'Dispatching...'
                                               : 'Ready to Ship'}
                                           </span>
                                         </button>
@@ -2255,11 +2273,11 @@ export function SellerCenterDrawer({
                     </div>
                   )}
 
-                  {/* TAB 3.5: সেলার লেজার ও পেআউট (কমিশন, ৭ দিনের কাউন্টডাউন ও TxnID) */}
+                  {/* TAB 3.5: Seller Ledger & Payouts (Commission, 7-day countdown & TxnID) */}
                   {activeTab === 'payouts' && (
                     <div className="space-y-4">
                       <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5 text-xs text-[#92400E] leading-relaxed">
-                        প্রতিটি অর্ডার থেকে প্ল্যাটফর্ম কমিশন ({commissionRate}%) কেটে বাকি টাকা আপনার লেজারে জমা থাকে। Steadfast ডেলিভারি নিশ্চিত করার পর ৭ দিন রিটার্ন পিরিয়ড শেষ হলে অ্যাডমিন বাইরে ব্যাংক/বিকাশে টাকা পাঠিয়ে এখানে TxnID যোগ করবেন।
+                        Platform commission from each order ({commissionRate}%) The remaining balance after deductions is stored in your ledger. Steadfast After delivery confirmation and the 7-day return period, the admin will transfer funds via bank/bKash and add them TxnID here.
                       </div>
 
                       {(() => {
@@ -2277,10 +2295,10 @@ export function SellerCenterDrawer({
                         return (
                           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                             {[
-                              { label: '৭ দিনের হোল্ডে', val: holding, cls: 'text-[#B45309]' },
-                              { label: 'লক / অভিযোগ', val: disputed, cls: 'text-[#B91C1C]' },
-                              { label: 'টাকা পাওয়ার যোগ্য', val: ready, cls: 'text-[#1D4ED8]' },
-                              { label: 'মোট প্রাপ্ত (Paid)', val: paid, cls: 'text-[#047857]' },
+                              { label: 'On 7-day hold', val: holding, cls: 'text-[#B45309]' },
+                              { label: 'Locked / Dispute', val: disputed, cls: 'text-[#B91C1C]' },
+                              { label: 'Eligible for payout', val: ready, cls: 'text-[#1D4ED8]' },
+                              { label: 'Total received (Paid)', val: paid, cls: 'text-[#047857]' },
                             ].map((kpi) => (
                               <div key={kpi.label} className="bg-white border border-[#E5E7EB] rounded-xl p-3.5">
                                 <p className="text-[11px] text-[#757575]">{kpi.label}</p>
@@ -2297,7 +2315,7 @@ export function SellerCenterDrawer({
                         <div className="bg-white border border-[#E5E7EB] rounded-xl p-10 text-center space-y-2">
                           <Wallet className="w-8 h-8 text-[#D1D5DB] mx-auto" />
                           <p className="text-sm text-[#757575]">
-                            এখনো কোনো লেজার রেকর্ড তৈরি হয়নি। অর্ডার ট্যাবে গিয়ে &quot;Ready to Ship&quot; বাটনে ক্লিক করুন।
+                            No ledger records created yet. Go to the Orders tab and &quot;Ready to Ship&quot; click the button.
                           </p>
                         </div>
                       ) : (
@@ -2316,25 +2334,25 @@ export function SellerCenterDrawer({
                                     </span>
                                     <span className="px-2 py-0.5 text-[11px] font-bold rounded bg-[#F5F5F5] text-[#525252]">
                                       {eff === 'paid'
-                                        ? 'পরিশোধিত (Paid)'
+                                        ? 'Paid (Paid)'
                                         : eff === 'ready-for-payout'
-                                          ? 'টাকা পাওয়ার যোগ্য'
+                                          ? 'Eligible for payout'
                                           : eff === 'holding'
-                                            ? `৭ দিনের হোল্ডে (বাকি ~${daysLeft} দিন)`
+                                            ? `On 7-day hold (remaining ~${daysLeft} days)`
                                             : eff === 'disputed'
-                                              ? 'অভিযোগের কারণে লক'
-                                              : 'ডেলিভারির অপেক্ষায়'}
+                                              ? 'Locked due to dispute'
+                                              : 'Awaiting delivery'}
                                     </span>
                                   </div>
                                   <span className="text-xs font-bold text-[#15803D] tabular-nums">
-                                    নিট প্রাপ্য: {formatBDT(entry.sellerNetAmount, langCode)}
+                                    Net receivable: {formatBDT(entry.sellerNetAmount, langCode)}
                                   </span>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#757575] tabular-nums">
-                                  <span>মোট: {formatBDT(entry.grossAmount, langCode)}</span>
-                                  <span>কমিশন ({entry.commissionRate}%): -{formatBDT(entry.commissionAmount, langCode)}</span>
+                                  <span>Total: {formatBDT(entry.grossAmount, langCode)}</span>
+                                  <span>Commission ({entry.commissionRate}%): -{formatBDT(entry.commissionAmount, langCode)}</span>
                                   {entry.trackingCode && (
-                                    <span className="font-mono">ট্র্যাকিং: {entry.trackingCode}</span>
+                                    <span className="font-mono">Tracking: {entry.trackingCode}</span>
                                   )}
                                   {entry.payoutTxnId && (
                                     <span className="font-mono font-bold text-[#047857]">
@@ -2344,7 +2362,7 @@ export function SellerCenterDrawer({
                                 </div>
                                 {entry.disputeLocked && entry.disputeReason && (
                                   <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-2.5 py-1.5">
-                                    লকের কারণ: {entry.disputeReason}
+                                    Reason for Lock: {entry.disputeReason}
                                   </p>
                                 )}
                               </div>
@@ -2379,14 +2397,14 @@ export function SellerCenterDrawer({
                             <div>
                               <h4 className="text-sm font-bold text-[#212121] flex items-center gap-2">
                                 <Flame className="w-4 h-4 text-[#F85606]" />
-                                <span>বিশেষ ডিসকাউন্ট ক্যাম্পেইন (আপনার ঐচ্ছিক)</span>
+                                <span>Special discount campaign (optional for you)</span>
                               </h4>
                               <p className="text-xs text-[#6B7280] mt-1">
-                                অ্যাডমিন নির্ধারিত সময়ের জন্য বিশেষ ছাড়ের ক্যাম্পেইন চালু করলে আপনি চাইলে আপনার শপ যুক্ত করতে পারেন অথবা বন্ধ রাখতে পারেন।
+                                If the admin launches a special discount campaign for a specified period, you may choose to join with your shop or opt out.
                               </p>
                             </div>
                             <span className="px-2.5 py-1 rounded-full bg-[#FFF2EB] text-[#C2410C] border border-[#FED7AA] text-[11px] font-semibold">
-                              সেলার ঐচ্ছিক
+                              Optional for seller
                             </span>
                           </div>
 
@@ -2394,7 +2412,7 @@ export function SellerCenterDrawer({
                             {visibleCampaigns.length === 0 ? (
                               <div className="py-8 text-center text-sm text-[#757575]">
                                 <Flame className="w-8 h-8 mx-auto mb-2 text-[#D1D5DB]" />
-                                বর্তমানে কোনো চলমান বা আসন্ন বিশেষ ডিসকাউন্ট ক্যাম্পেইন নেই।
+                                There are currently no active or upcoming special discount campaigns.
                               </div>
                             ) : (
                               visibleCampaigns.map((camp) => {
@@ -2425,7 +2443,7 @@ export function SellerCenterDrawer({
                                               : 'bg-[#FEF3C7] text-[#92400E]'
                                           }`}
                                         >
-                                          {phase === 'live' ? 'এখন চলছে' : 'আসন্ন'}
+                                          {phase === 'live' ? 'Live now' : 'Upcoming'}
                                         </span>
                                       </div>
                                       {camp.description && (
@@ -2440,8 +2458,8 @@ export function SellerCenterDrawer({
                                         </span>
                                         <span>
                                           {isOptedIn
-                                            ? `আপনার ${liveSellerProductsCount}টি পণ্যে এই ছাড় প্রযোজ্য হবে`
-                                            : 'যোগ দিলে আপনার প্রকাশিত পণ্যে এই ছাড় দেখা যাবে'}
+                                            ? `Your ${liveSellerProductsCount}This discount will apply to items`
+                                            : 'Joining will display this discount on your published items'}
                                         </span>
                                       </div>
                                     </div>
@@ -2464,7 +2482,7 @@ export function SellerCenterDrawer({
                                         <Plus className="w-3.5 h-3.5" />
                                       )}
                                       <span>
-                                        {isOptedIn ? 'চালু আছে — বন্ধ করুন' : 'অফারে যোগ দিন'}
+                                        {isOptedIn ? 'Active — Turn off' : 'Join offer'}
                                       </span>
                                     </button>
                                   </div>
@@ -2491,22 +2509,22 @@ export function SellerCenterDrawer({
                             <div>
                               <h4 className="text-sm font-bold text-[#212121] flex items-center gap-2">
                                 <Lock className="w-4 h-4 text-[#7A1C32]" />
-                                <span>কোশ্চেন ভাউচার / কুইজ কুপন (প্ল্যাটফর্ম বাধ্যতামূলক)</span>
+                                <span>Question vouchers / Quiz coupons (platform mandatory)</span>
                               </h4>
                               <p className="text-xs text-[#6B7280] mt-1">
-                                কোশ্চেন ভাউচারগুলো সম্পূর্ণ প্ল্যাটফর্ম অ্যাডমিন দ্বারা পরিচালিত হয়। এটি সকল শপের জন্য বাধ্যতামূলক এবং সেলার এখান থেকে বন্ধ করতে পারবে না।
+                                Question vouchers are managed entirely by the platform admin. This is mandatory for all shops and sellers cannot disable it.
                               </p>
                             </div>
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDF2F8] text-[#7A1C32] border border-[#FBCFE8] text-[11px] font-semibold">
                               <Lock className="w-3 h-3" />
-                              বন্ধ করা যাবে না
+                              Cannot be disabled
                             </span>
                           </div>
 
                           <div className="p-4 sm:p-5 space-y-2.5">
                             {quizzes.length === 0 ? (
                               <div className="py-6 text-center text-sm text-[#757575]">
-                                বর্তমানে কোনো সক্রিয় কোশ্চেন ভাউচার চালু নেই।
+                                There are currently no active question vouchers.
                               </div>
                             ) : (
                               quizzes.map((qz) => {
@@ -2531,7 +2549,7 @@ export function SellerCenterDrawer({
                                               : 'bg-[#FEF3C7] text-[#92400E]'
                                           }`}
                                         >
-                                          {phase === 'live' ? 'সক্রিয়' : phase === 'upcoming' ? 'আসন্ন' : 'মেয়াদোত্তীর্ণ'}
+                                          {phase === 'live' ? 'Active' : phase === 'upcoming' ? 'Upcoming' : 'Expired'}
                                         </span>
                                       </div>
                                       <p className="text-xs text-[#525252] line-clamp-2">
@@ -2539,7 +2557,7 @@ export function SellerCenterDrawer({
                                       </p>
                                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6B7280]">
                                         <span>
-                                          ছাড়:{' '}
+                                          Discount:{' '}
                                           <strong className="text-[#1F2937]">
                                             {qz.discountType === 'percent'
                                               ? `${qz.discountValue}%`
@@ -2547,7 +2565,7 @@ export function SellerCenterDrawer({
                                           </strong>
                                         </span>
                                         <span>
-                                          ন্যূনতম অর্ডার: {formatBDT(qz.minOrderAmount, langCode)}
+                                          Minimum order: {formatBDT(qz.minOrderAmount, langCode)}
                                         </span>
                                         {(qz.startAtMs || qz.endAtMs) && (
                                           <span className="inline-flex items-center gap-1">
@@ -2560,7 +2578,7 @@ export function SellerCenterDrawer({
 
                                     <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFE6D8] border border-[#D9CDB8] text-[11px] font-semibold text-[#5C1A29]">
                                       <Lock className="w-3.5 h-3.5" />
-                                      <span>প্ল্যাটফর্ম বাধ্যতামূলক</span>
+                                      <span>Platform mandatory</span>
                                     </div>
                                   </div>
                                 );
@@ -2580,30 +2598,30 @@ export function SellerCenterDrawer({
                         className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-xl p-5 space-y-3.5"
                       >
                         <h4 className="text-sm font-bold text-[#212121] border-b border-[#F0F0F0] pb-2.5">
-                          শপের তথ্য আপডেট করুন
+                          Update shop information
                         </h4>
                         <div>
                           <label className="block text-xs font-semibold text-[#374151] mb-1">
-                            শপের নাম *
+                            Shop Name *
                           </label>
                           <input
                             value={shopName}
                             onChange={(e) => setShopName(e.target.value)}
-                            placeholder="শপের নাম"
+                            placeholder="Shop Name"
                             className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                           />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-[#374151] mb-1">
-                              মূল ক্যাটাগরি
+                              Main Category
                             </label>
                             <select
                               value={categoryFocus}
                               onChange={(e) => setCategoryFocus(e.target.value as CategoryKey)}
                               className="w-full px-3 py-2 text-sm rounded-lg border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#F85606]"
                             >
-                              <option value="all">সব ধরনের পণ্য</option>
+                              <option value="all">All categories</option>
                               {PRODUCT_CATEGORIES.map((cat) => (
                                 <option key={cat.key} value={cat.key}>
                                   {cat.label}
@@ -2613,7 +2631,7 @@ export function SellerCenterDrawer({
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-[#374151] mb-1">
-                              মোবাইল নম্বর *
+                              Mobile Number *
                             </label>
                             <input
                               value={phone}
@@ -2625,18 +2643,18 @@ export function SellerCenterDrawer({
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-[#374151] mb-1">
-                            সংক্ষিপ্ত ট্যাগলাইন
+                            Short Tagline
                           </label>
                           <input
                             value={tagline}
                             onChange={(e) => setTagline(e.target.value)}
-                            placeholder="যেমন: খাঁটি সুতি ও বাচ্চাদের পোশাক"
+                            placeholder="e.g., Pure cotton and children's wear"
                             className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-[#374151] mb-1">
-                            লোগো ছবির লিংক বা আপলোড
+                            Logo image link or upload
                           </label>
                           <div className="flex items-center gap-2">
                             <input
@@ -2647,7 +2665,7 @@ export function SellerCenterDrawer({
                             />
                             <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#D1D5DB] bg-[#F9FAFB] hover:bg-[#F3F4F6] cursor-pointer whitespace-nowrap shrink-0">
                               <ImagePlus className="w-4 h-4 text-[#F85606]" />
-                              <span>{uploading ? '...' : 'আপলোড'}</span>
+                              <span>{uploading ? '...' : 'Upload'}</span>
                               <input
                                 type="file"
                                 accept="image/*"
@@ -2660,24 +2678,24 @@ export function SellerCenterDrawer({
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-[#374151] mb-1">
-                            ব্যবসার ঠিকানা *
+                            Business address *
                           </label>
                           <input
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            placeholder="ব্যবসার ঠিকানা"
+                            placeholder="Business address"
                             className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-[#374151] mb-1">
-                            শপের বিবরণ
+                            Shop Description
                           </label>
                           <textarea
                             rows={3}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            placeholder="ক্রেতাদের উদ্দেশ্যে আপনার শপ সম্পর্কে লিখুন..."
+                            placeholder="Describe your shop for customers..."
                             className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D1D5DB] focus:outline-none focus:border-[#F85606]"
                           />
                         </div>
@@ -2686,14 +2704,14 @@ export function SellerCenterDrawer({
                           disabled={savingShop}
                           className="w-full py-2.5 rounded-lg bg-[#F85606] hover:bg-[#E04D05] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
                         >
-                          {savingShop ? 'আপডেট হচ্ছে...' : 'শপ তথ্য সংরক্ষণ করুন'}
+                          {savingShop ? 'Updating...' : 'Save shop info'}
                         </button>
                       </form>
 
                       {/* Live MallikaMall Store Card Preview */}
                       <div className="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-xl p-5 space-y-3">
                         <p className="text-xs font-bold uppercase tracking-wide text-[#757575]">
-                          MallikaMall লাইভ প্রিভিউ
+                          MallikaMall Live preview
                         </p>
                         <div className="border border-[#E5E7EB] rounded-lg overflow-hidden">
                           <div className="h-16 bg-gradient-to-r from-[#F85606] to-[#FF8A4C] relative" />
@@ -2711,20 +2729,20 @@ export function SellerCenterDrawer({
                             </div>
                             <div className="flex items-center gap-1 justify-center">
                               <h5 className="text-sm font-bold text-[#212121]">
-                                {shopName || 'আপনার শপের নাম'}
+                                {shopName || 'Your shop name'}
                               </h5>
                               {seller.verified && (
                                 <BadgeCheck className="w-4 h-4 text-[#F85606] shrink-0" />
                               )}
                             </div>
                             <p className="text-xs text-[#757575] mt-0.5 line-clamp-2">
-                              {tagline || 'শপের সংক্ষিপ্ত ট্যাগলাইন এখানে দেখাবে'}
+                              {tagline || 'Your shop\'s short tagline will appear here'}
                             </p>
                             <span className="mt-2 px-2 py-0.5 text-[11px] font-medium rounded bg-[#F5F5F5] text-[#525252]">
                               {focusCatLabel}
                             </span>
                             <p className="mt-2.5 text-[11px] text-[#757575] tabular-nums">
-                              {sellerAnalytics.liveCount} টি লাইভ পণ্য
+                              {sellerAnalytics.liveCount} live products
                             </p>
                           </div>
                         </div>
@@ -2735,7 +2753,7 @@ export function SellerCenterDrawer({
                             className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-semibold text-[#212121] cursor-pointer"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-[#F85606]" />
-                            <span>স্টোরফ্রন্টে আমার শপ দেখুন</span>
+                            <span>View my shop on storefront</span>
                           </button>
                         )}
                       </div>

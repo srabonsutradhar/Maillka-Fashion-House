@@ -3,115 +3,36 @@ import { translateStringsBatch } from './i18n';
 import type { AdminLang } from './adminI18n';
 
 // =========================================================
-// অ্যাডমিন প্যানেলের সম্পূর্ণ বাংলা ↔ English অটো অনুবাদ ইঞ্জিন
-// সব ট্যাব, বাটন, লেবেল, স্ট্যাটাস, প্লেসহোল্ডার, টুলটিপ ও সংখ্যা অনুবাদ করে
+// Admin Panel Optional English -> Bengali DOM Translator
+// Source UI is pure native English: when adminLang === 'en',
+// this hook is a zero-cost no-op (restoring any previously
+// translated nodes back to their original English text).
+// When the user explicitly selects 'bn', visible English
+// text is translated to natural Bengali.
 // =========================================================
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 const BENGALI_CHAR_RE = /[\u0980-\u09FF]/;
 const LATIN_WORD_RE = /[A-Za-z]{2,}/;
 
-// বাংলা সংখ্যা → ইংরেজি সংখ্যা
 export function bnToEnDigits(text: string): string {
   return text.replace(/[০-৯]/g, (ch) => String(BN_DIGITS.indexOf(ch)));
 }
 
-// ইংরেজি সংখ্যা → বাংলা সংখ্যা (ইমেইল/URL/আইডি বাদে সাধারণ UI টেক্সটে)
 export function enToBnDigits(text: string): string {
   return text.replace(/[0-9]/g, (d) => BN_DIGITS[Number(d)]);
 }
 
-// দ্রুত অনুবাদের জন্য স্থায়ী বাংলা → ইংরেজি ডিকশনারি
-const BN_TO_EN_DICT: Record<string, string> = {
-  'নতুন অর্ডার': 'New Order',
-  প্রসেসিং: 'Processing',
-  'রেডি টু শিপ': 'Ready to Ship',
-  হোল্ড: 'On Hold',
-  'ডেলিভারির পথে': 'In Transit',
-  সম্পন্ন: 'Completed',
-  বাতিল: 'Cancelled',
-  রিটার্ন: 'Returned',
-  'ক্যাশ অন ডেলিভারি': 'Cash on Delivery',
-  'ঢাকার ভেতরে': 'Inside Dhaka',
-  'ঢাকার বাইরে': 'Outside Dhaka',
-  বিকাশ: 'bKash',
-  নগদ: 'Nagad',
-  রকেট: 'Rocket',
-  ব্যাংক: 'Bank',
-  'স্টকে আছে': 'In Stock',
-  'সীমিত স্টক': 'Low Stock',
-  'অল্প স্টক': 'Low Stock',
-  'স্টক শেষ': 'Out of Stock',
-  'সেভ করুন': 'Save',
-  'সংরক্ষণ করুন': 'Save',
-  'সেটিংস সংরক্ষণ করুন': 'Save Settings',
-  'বাতিল করুন': 'Cancel',
-  মুছুন: 'Delete',
-  'মুছে ফেলুন': 'Delete',
-  এডিট: 'Edit',
-  সম্পাদনা: 'Edit',
-  বন্ধ: 'Off',
-  চালু: 'On',
-  সক্রিয়: 'Active',
-  নিষ্ক্রিয়: 'Inactive',
-  অনুমোদিত: 'Approved',
-  অপেক্ষমাণ: 'Pending',
-  প্রত্যাখ্যাত: 'Rejected',
-  'প্রকাশিত': 'Published',
-  ড্রাফট: 'Draft',
-  খসড়া: 'Draft',
-  সব: 'All',
-  সবগুলো: 'All',
-  হ্যাঁ: 'Yes',
-  না: 'No',
-  'পরিশোধিত (লকড)': 'Paid (Locked)',
-  'স্থায়ীভাবে লকড': 'Permanently Locked',
-  'টাকা পাওয়ার যোগ্য': 'Ready for Payout',
-  '৭ দিনের হোল্ডে': 'Holding (7 Days)',
-  'লক / অভিযোগ': 'Disputed (Locked)',
-  'ডেলিভারির অপেক্ষায়': 'Awaiting Delivery',
-  'ডিসপিউট লক': 'Dispute Lock',
-  'লক খুলুন': 'Unlock',
-  'অর্ডার লক করুন': 'Confirm Lock',
-  'CSV ডাউনলোড': 'Export CSV',
-  'ব্লক করুন': 'Block',
-  'ডাউনলোড': 'Download',
-  'প্রিন্ট': 'Print',
-  'প্রিন্ট করুন': 'Print',
-  'খুঁজুন': 'Search',
-  'আজকের অর্ডার': "Today's Orders",
-  'আজকের বিক্রি': "Today's Sales",
-  'এই মাসের বিক্রি': 'Monthly Sales',
-  'মোট অর্ডার': 'Total Orders',
-  'মোট বিক্রি': 'Total Sales',
-  'মোট ভিজিটর': 'Total Visitors',
-  'মোট পণ্য': 'Total Products',
-  'কনফার্মেশনের অপেক্ষায়': 'Awaiting Confirmation',
-  'অসম্পূর্ণ অর্ডার': 'Incomplete Orders',
-  'কম স্টক': 'Low Stock',
-  'লাভ-ক্ষতি': 'Profit & Loss',
-  'সারাংশ ড্যাশবোর্ড': 'Overview Dashboard',
-  'অর্ডার ম্যানেজমেন্ট': 'Order Management',
-  'নোট ও রিমাইন্ডার': 'Notes & Reminders',
-  'নতুন নোট': 'New Note',
-  'পরে কানেক্ট করতে হবে': 'Pending Connection',
-  'কাজের তালিকা': 'To-Do List',
-  'সাধারণ নোট': 'General Note',
-  'ড্রাফট সেভ': 'Save Draft',
-  'লাইভ পাবলিশ': 'Publish Live',
-  'লাইভ পাবলিশ করুন': 'Publish Live',
-  'পাবলিশ হচ্ছে...': 'Publishing...',
-  'সংরক্ষণ হচ্ছে...': 'Saving...',
-  'সেভ হচ্ছে...': 'Saving...',
-  'অপেক্ষা করুন...': 'Please wait...',
-  'ডিফল্টে রিসেট': 'Reset to Defaults',
-  'সফল হয়েছে': 'Completed successfully',
-  'ব্যর্থ': 'Failed',
-};
-
-// দ্রুত অনুবাদের জন্য স্থায়ী ইংরেজি → বাংলা ডিকশনারি
+// Instant English -> Bengali dictionary for common admin UI labels
 const EN_TO_BN_DICT: Record<string, string> = {
-  'Ready to Ship': 'পাঠানোর জন্য প্রস্তুত',
+  'New Order': 'নতুন অর্ডার',
+  Processing: 'প্রসেসিং',
+  'Ready to Ship': 'রেডি টু শিপ',
+  'On Hold': 'হোল্ড',
+  'In Transit': 'ডেলিভারির পথে',
+  Completed: 'সম্পন্ন',
+  Cancelled: 'বাতিল',
+  Returned: 'রিটার্ন',
   'In Stock': 'স্টকে আছে',
   'Low Stock': 'সীমিত স্টক',
   'Out of Stock': 'স্টক শেষ',
@@ -123,22 +44,29 @@ const EN_TO_BN_DICT: Record<string, string> = {
   Pending: 'অপেক্ষমাণ',
   Rejected: 'প্রত্যাখ্যাত',
   Paid: 'পরিশোধিত',
+  'Paid (Locked)': 'পরিশোধিত (লকড)',
+  'Permanently Locked': 'স্থায়ীভাবে লকড',
   Unpaid: 'অপরিশোধিত',
   Disputed: 'অভিযোগে লকড',
+  'Disputed (Locked)': 'লক / অভিযোগ',
   Holding: '৭ দিনের হোল্ডে',
+  'Holding (7 Days)': '৭ দিনের হোল্ডে',
   'Awaiting Delivery': 'ডেলিভারির অপেক্ষায়',
   'Ready for Payout': 'টাকা পাওয়ার যোগ্য',
   'Cash on Delivery': 'ক্যাশ অন ডেলিভারি',
+  'Inside Dhaka': 'ঢাকার ভেতরে',
+  'Outside Dhaka': 'ঢাকার বাইরে',
   bKash: 'বিকাশ',
   Nagad: 'নগদ',
   Rocket: 'রকেট',
   Bank: 'ব্যাংক',
   'Bank Transfer': 'ব্যাংক ট্রান্সফার',
-  'Export CSV': 'সিএসভি ডাউনলোড',
-  'Download JSON': 'জেএসওএন ডাউনলোড',
-  'Save Draft': 'খসড়া সংরক্ষণ',
-  'Publish Live': 'লাইভ প্রকাশ করুন',
-  Save: 'সংরক্ষণ',
+  'Export CSV': 'CSV ডাউনলোড',
+  'Download JSON': 'JSON ডাউনলোড',
+  'Save Draft': 'ড্রাফট সেভ',
+  'Publish Live': 'লাইভ পাবলিশ করুন',
+  'Save Settings': 'সেটিংস সংরক্ষণ করুন',
+  Save: 'সংরক্ষণ করুন',
   Cancel: 'বাতিল',
   Delete: 'মুছুন',
   Edit: 'সম্পাদনা',
@@ -152,15 +80,22 @@ const EN_TO_BN_DICT: Record<string, string> = {
   Copy: 'কপি',
   Copied: 'কপি হয়েছে',
   Reset: 'রিসেট',
+  'Reset to Defaults': 'ডিফল্টে রিসেট',
   Unlock: 'লক খুলুন',
   Lock: 'লক',
-  'Dispute Lock': 'অভিযোগ লক',
-  'Administrator': 'প্রধান অ্যাডমিনিস্ট্রেটর',
+  'Dispute Lock': 'ডিসপিউট লক',
+  'Confirm Lock': 'অর্ডার লক করুন',
+  Block: 'ব্লক করুন',
+  Administrator: 'প্রধান অ্যাডমিনিস্ট্রেটর',
   Admin: 'অ্যাডমিন',
   Moderator: 'মডারেটর',
+  'Overview Dashboard': 'সারাংশ ড্যাশবোর্ড',
+  'Order Management': 'অর্ডার ব্যবস্থাপনা',
+  'Incomplete Orders': 'অসম্পূর্ণ অর্ডার',
   'Customer CRM': 'ক্রেতা তালিকা',
   'Cash Memo': 'ক্যাশ মেমো',
   'Monthly Report': 'মাসিক প্রতিবেদন',
+  'Notes & Reminders': 'নোট ও রিমাইন্ডার',
   Dashboard: 'ড্যাশবোর্ড',
   Orders: 'অর্ডারসমূহ',
   Products: 'পণ্যসমূহ',
@@ -213,60 +148,55 @@ const EN_TO_BN_DICT: Record<string, string> = {
   Loading: 'লোড হচ্ছে',
   Saving: 'সংরক্ষণ হচ্ছে',
   Syncing: 'সিঙ্ক হচ্ছে',
-  'JSON Backup': 'জেএসওএন ব্যাকআপ',
-  'PDF': 'পিডিএফ',
-  'CSV': 'সিএসভি',
-  'SEO': 'এসইও',
-  'URL': 'লিঙ্ক',
-  'WhatsApp': 'হোয়াটসঅ্যাপ',
-  'Google': 'গুগল',
-  'Facebook': 'ফেসবুক',
-  'Telegram': 'টেলিগ্রাম',
-  'Steadfast': 'স্টেডফাস্ট',
   'Seller Shop': 'সেলার শপ',
   'Official Store': 'অফিশিয়াল স্টোর',
+  'Today\'s Orders': 'আজকের অর্ডার',
+  'Today\'s Sales': 'আজকের বিক্রি',
+  'Monthly Sales': 'এই মাসের বিক্রি',
+  'Total Orders': 'মোট অর্ডার',
+  'Total Sales': 'মোট বিক্রি',
+  'Total Visitors': 'মোট ভিজিটর',
+  'Total Products': 'মোট পণ্য',
+  'Awaiting Confirmation': 'কনফার্মেশনের অপেক্ষায়',
+  'Profit & Loss': 'লাভ-ক্ষতি',
 };
 
-const TR_CACHE_KEY_PREFIX = 'mfh_admin_tr_cache_v2_';
-const memoryCache: Record<AdminLang, Map<string, string>> = {
-  bn: new Map(),
-  en: new Map(),
-};
+const TR_CACHE_KEY_PREFIX = 'mfh_admin_tr_cache_v3_';
+const memoryCache: Map<string, string> = new Map();
 
-function loadCache(lang: AdminLang): Map<string, string> {
-  const map = memoryCache[lang];
-  if (map.size > 0) return map;
+function loadBnCache(): Map<string, string> {
+  if (memoryCache.size > 0) return memoryCache;
   try {
-    const raw = window.localStorage.getItem(`${TR_CACHE_KEY_PREFIX}${lang}`);
+    const raw = window.localStorage.getItem(`${TR_CACHE_KEY_PREFIX}bn`);
     if (raw) {
       const obj = JSON.parse(raw) as Record<string, string>;
       for (const [k, v] of Object.entries(obj)) {
-        if (typeof v === 'string' && v.trim()) map.set(k, v);
+        if (typeof v === 'string' && v.trim()) memoryCache.set(k, v);
       }
     }
   } catch {
-    // স্টোরেজ না থাকলে মেমরি ক্যাশ ব্যবহার হবে
+    // Fallback to in-memory cache if localStorage is unavailable
   }
-  return map;
+  return memoryCache;
 }
 
 let saveCacheTimer: number | null = null;
-function schedulePersistCache(lang: AdminLang): void {
+function schedulePersistCache(): void {
   if (saveCacheTimer !== null) window.clearTimeout(saveCacheTimer);
   saveCacheTimer = window.setTimeout(() => {
     try {
-      const entries = Array.from(memoryCache[lang].entries()).slice(-1200);
+      const entries = Array.from(memoryCache.entries()).slice(-1200);
       window.localStorage.setItem(
-        `${TR_CACHE_KEY_PREFIX}${lang}`,
+        `${TR_CACHE_KEY_PREFIX}bn`,
         JSON.stringify(Object.fromEntries(entries)),
       );
     } catch {
-      // স্টোরেজ কোটা পূর্ণ হলে উপেক্ষা করবে
+      // Ignore storage quota errors
     }
   }, 800);
 }
 
-// যেগুলো অনুবাদ করা উচিত নয় (কোড, ইমেইল, URL, অর্ডার আইডি, হেক্স কালার, ফোন)
+// Skip strings that should never be translated (URLs, emails, IDs, hex colors, numbers)
 function shouldSkipString(trimmed: string): boolean {
   if (!trimmed || trimmed.length < 2) return true;
   if (/^https?:\/\//i.test(trimmed)) return true;
@@ -275,7 +205,16 @@ function shouldSkipString(trimmed: string): boolean {
   if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) return true;
   if (/^[+\d\s\-().,:/%৳$]+$/.test(trimmed)) return true;
   if (/^(MFH|SF|PENDING|ORD|TXN|WH)[-_][A-Za-z0-9-]+$/i.test(trimmed)) return true;
-  if (trimmed === 'Mallika Fashion House A to Z' || trimmed === 'Mallika Fashion House') return true;
+  if (
+    /^(English|EN|PDF|CSV|JSON|API|SKU|SMS|OTP|COD|TxnID|ID|OK|FAQ|GA4|SEO|URL|bKash|Nagad|Rocket|Bank|Steadfast)$/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
+  if (trimmed === 'Mallika Fashion House A to Z' || trimmed === 'Mallika Fashion House') {
+    return true;
+  }
   return false;
 }
 
@@ -299,30 +238,19 @@ function shouldSkipElement(el: Element | null): boolean {
   return false;
 }
 
-function instantLookup(text: string, targetLang: AdminLang): string | null {
+function instantBnLookup(text: string): string | null {
   const leading = text.match(/^\s*/)?.[0] || '';
   const trailing = text.match(/\s*$/)?.[0] || '';
   const core = text.trim();
   if (!core) return null;
 
-  const cache = loadCache(targetLang);
+  const cache = loadBnCache();
   const cached = cache.get(core);
   if (cached) return `${leading}${cached}${trailing}`;
 
-  if (targetLang === 'en') {
-    const exact = BN_TO_EN_DICT[core];
-    if (exact) return `${leading}${exact}${trailing}`;
-    // শুধু বাংলা সংখ্যা ও সাধারণ প্রতীক হলে সাথে সাথে কনভার্ট করা যায়
-    if (/^[০-৯৳\s,.%\-+():/×–—#]+$/.test(core)) {
-      return `${leading}${bnToEnDigits(core)}${trailing}`;
-    }
-    return null;
-  }
-
-  // targetLang === 'bn'
   const exactBn = EN_TO_BN_DICT[core];
   if (exactBn) return `${leading}${exactBn}${trailing}`;
-  // বাংলা টেক্সট থাকলে সংখ্যা বাংলা করে দেখাই
+
   if (BENGALI_CHAR_RE.test(core)) {
     return text;
   }
@@ -332,7 +260,6 @@ function instantLookup(text: string, targetLang: AdminLang): string | null {
 interface TextRecord {
   original: string;
   lastApplied: string;
-  lastLang: AdminLang;
 }
 
 interface AttrRecord {
@@ -350,6 +277,8 @@ export function useAdminDomTranslator(
   const [isTranslating, setIsTranslating] = useState(false);
   const textRecordsRef = useRef<WeakMap<Text, TextRecord>>(new WeakMap());
   const attrRecordsRef = useRef<WeakMap<Element, Map<string, AttrRecord>>>(new WeakMap());
+  const touchedTextNodesRef = useRef<Set<Text>>(new Set());
+  const touchedAttrsRef = useRef<Set<Element>>(new Set());
 
   useEffect(() => {
     if (!isOpen) return;
@@ -358,6 +287,38 @@ export function useAdminDomTranslator(
 
     const textRecords = textRecordsRef.current;
     const attrRecords = attrRecordsRef.current;
+    const touchedTextNodes = touchedTextNodesRef.current;
+    const touchedAttrs = touchedAttrsRef.current;
+
+    // Pure native English mode: zero DOM translation.
+    // Only restore nodes that were previously translated to Bengali.
+    if (adminLang === 'en') {
+      setIsTranslating(false);
+      touchedTextNodes.forEach((node) => {
+        const rec = textRecords.get(node);
+        if (rec && node.isConnected && node.data === rec.lastApplied && node.data !== rec.original) {
+          node.data = rec.original;
+        }
+        textRecords.delete(node);
+      });
+      touchedTextNodes.clear();
+
+      touchedAttrs.forEach((el) => {
+        const map = attrRecords.get(el);
+        if (map && el.isConnected) {
+          map.forEach((rec, attr) => {
+            if (el.getAttribute(attr) === rec.lastApplied && rec.lastApplied !== rec.original) {
+              el.setAttribute(attr, rec.original);
+            }
+          });
+        }
+        attrRecords.delete(el);
+      });
+      touchedAttrs.clear();
+      return;
+    }
+
+    // Optional Bengali mode: translate English UI nodes to Bengali
     const pendingStrings = new Set<string>();
     const pendingNodes = new Map<string, { type: 'text'; node: Text; raw: string }[]>();
     const pendingAttrs = new Map<string, { el: Element; attr: string; raw: string }[]>();
@@ -367,7 +328,9 @@ export function useAdminDomTranslator(
 
     const enqueueRemote = (
       core: string,
-      ref: { type: 'text'; node: Text; raw: string } | { type: 'attr'; el: Element; attr: string; raw: string },
+      ref:
+        | { type: 'text'; node: Text; raw: string }
+        | { type: 'attr'; el: Element; attr: string; raw: string },
     ) => {
       if (ref.type === 'text') {
         const list = pendingNodes.get(core) || [];
@@ -398,19 +361,17 @@ export function useAdminDomTranslator(
 
       setIsTranslating(true);
       try {
-        const targetPrompt =
-          adminLang === 'en'
-            ? 'English (pure English, convert Bengali digits to 0-9)'
-            : 'Bengali (Bangla script only, natural clear Bangla UI wording, convert numbers to Bengali digits ০-৯ where appropriate)';
-        const translated = await translateStringsBatch(targetPrompt, payload);
+        const translated = await translateStringsBatch(
+          'Bengali (natural clear Bangla script only, convert numbers to Bengali digits ০-৯ where appropriate)',
+          payload,
+        );
         if (isUnmounted) return;
-        const cache = loadCache(adminLang);
+        const cache = loadBnCache();
 
         batch.forEach((core, i) => {
           const rawResult = translated[`k${i}`];
           if (!rawResult || typeof rawResult !== 'string') return;
-          const cleanResult =
-            adminLang === 'en' ? bnToEnDigits(rawResult.trim()) : rawResult.trim();
+          const cleanResult = rawResult.trim();
           cache.set(core, cleanResult);
 
           const textTargets = pendingNodes.get(core);
@@ -421,11 +382,8 @@ export function useAdminDomTranslator(
               const nextVal = `${leading}${cleanResult}${trailing}`;
               if (target.node.isConnected) {
                 target.node.data = nextVal;
-                textRecords.set(target.node, {
-                  original: target.raw,
-                  lastApplied: nextVal,
-                  lastLang: adminLang,
-                });
+                textRecords.set(target.node, { original: target.raw, lastApplied: nextVal });
+                touchedTextNodes.add(target.node);
               }
             }
             pendingNodes.delete(core);
@@ -445,14 +403,15 @@ export function useAdminDomTranslator(
                   attrRecords.set(target.el, map);
                 }
                 map.set(target.attr, { original: target.raw, lastApplied: nextVal });
+                touchedAttrs.add(target.el);
               }
             }
             pendingAttrs.delete(core);
           }
         });
-        schedulePersistCache(adminLang);
+        schedulePersistCache();
       } catch {
-        // অফলাইন বা সীমা অতিক্রম করলে ইনস্ট্যান্ট ডিকশনারি ফলাফল অক্ষুণ্ণ থাকবে
+        // Keep instant dictionary translations when offline or rate-limited
       } finally {
         for (const s of batch) inflight.delete(s);
         if (!isUnmounted && inflight.size === 0) setIsTranslating(false);
@@ -463,56 +422,20 @@ export function useAdminDomTranslator(
       if (shouldSkipElement(node.parentElement)) return;
       const current = node.data;
       const existing = textRecords.get(node);
-      const original =
-        existing && current === existing.lastApplied ? existing.original : current;
+      const original = existing && current === existing.lastApplied ? existing.original : current;
       const core = original.trim();
-      if (shouldSkipString(core)) return;
-
-      if (adminLang === 'en') {
-        const hasBn = BENGALI_CHAR_RE.test(core) || /[০-৯]/.test(core);
-        if (!hasBn) {
-          if (existing && current !== original) {
-            node.data = original;
-            textRecords.set(node, { original, lastApplied: original, lastLang: 'en' });
-          }
-          return;
-        }
-        const instant = instantLookup(original, 'en');
-        if (instant !== null) {
-          if (node.data !== instant) node.data = instant;
-          textRecords.set(node, { original, lastApplied: instant, lastLang: 'en' });
-          return;
-        }
-        // দ্রুত সংখ্যা বদলে রাখি, তারপর সার্ভার থেকে পূর্ণ ইংরেজি অনুবাদ বসাই
-        const digitFallback = bnToEnDigits(original);
-        if (digitFallback !== original && !BENGALI_CHAR_RE.test(digitFallback)) {
-          node.data = digitFallback;
-          textRecords.set(node, { original, lastApplied: digitFallback, lastLang: 'en' });
-          return;
-        }
-        enqueueRemote(core, { type: 'text', node, raw: original });
-      } else {
-        // adminLang === 'bn': মূল বাংলা টেক্সট থাকলে অবিকৃত ফিরিয়ে দিই, ইংরেজি UI টেক্সট হলে বাংলা করি
-        if (BENGALI_CHAR_RE.test(core)) {
-          if (node.data !== original) node.data = original;
-          textRecords.set(node, { original, lastApplied: original, lastLang: 'bn' });
-          return;
-        }
-        if (!LATIN_WORD_RE.test(core)) {
-          return;
-        }
-        const instantBn = instantLookup(original, 'bn');
-        if (instantBn !== null) {
-          if (node.data !== instantBn) node.data = instantBn;
-          textRecords.set(node, { original, lastApplied: instantBn, lastLang: 'bn' });
-          return;
-        }
-        // শুধু "EN / English / বাংলা" সুইচ বাটন বা সংক্ষিপ্ত টেকনিক্যাল টোকেন বাদে ইংরেজি বাংলায় অনুবাদ হবে
-        if (/^(English|EN|PDF|CSV|JSON|API|SKU|SMS|OTP|COD|TxnID|ID|OK|FAQ|GA4|SEO|URL|bKash|Nagad|Rocket|Bank|Steadfast)$/i.test(core)) {
-          return;
-        }
-        enqueueRemote(core, { type: 'text', node, raw: original });
+      if (shouldSkipString(core) || BENGALI_CHAR_RE.test(core) || !LATIN_WORD_RE.test(core)) {
+        return;
       }
+
+      const instantBn = instantBnLookup(original);
+      if (instantBn !== null) {
+        if (node.data !== instantBn) node.data = instantBn;
+        textRecords.set(node, { original, lastApplied: instantBn });
+        touchedTextNodes.add(node);
+        return;
+      }
+      enqueueRemote(core, { type: 'text', node, raw: original });
     };
 
     const processElementAttrs = (el: Element) => {
@@ -522,46 +445,23 @@ export function useAdminDomTranslator(
         if (!current) continue;
         let map = attrRecords.get(el);
         const existing = map?.get(attr);
-        const original =
-          existing && current === existing.lastApplied ? existing.original : current;
+        const original = existing && current === existing.lastApplied ? existing.original : current;
         const core = original.trim();
-        if (shouldSkipString(core)) continue;
+        if (shouldSkipString(core) || BENGALI_CHAR_RE.test(core) || !LATIN_WORD_RE.test(core)) {
+          continue;
+        }
 
-        if (adminLang === 'en') {
-          if (!BENGALI_CHAR_RE.test(core) && !/[০-৯]/.test(core)) continue;
-          const instant = instantLookup(original, 'en');
-          if (instant !== null) {
-            if (current !== instant) el.setAttribute(attr, instant);
-            if (!map) {
-              map = new Map();
-              attrRecords.set(el, map);
-            }
-            map.set(attr, { original, lastApplied: instant });
-          } else {
-            enqueueRemote(core, { type: 'attr', el, attr, raw: original });
+        const instantBn = instantBnLookup(original);
+        if (instantBn !== null) {
+          if (current !== instantBn) el.setAttribute(attr, instantBn);
+          if (!map) {
+            map = new Map();
+            attrRecords.set(el, map);
           }
+          map.set(attr, { original, lastApplied: instantBn });
+          touchedAttrs.add(el);
         } else {
-          if (BENGALI_CHAR_RE.test(core)) {
-            if (current !== original) el.setAttribute(attr, original);
-            if (!map) {
-              map = new Map();
-              attrRecords.set(el, map);
-            }
-            map.set(attr, { original, lastApplied: original });
-            continue;
-          }
-          if (!LATIN_WORD_RE.test(core)) continue;
-          const instantBn = instantLookup(original, 'bn');
-          if (instantBn !== null) {
-            if (current !== instantBn) el.setAttribute(attr, instantBn);
-            if (!map) {
-              map = new Map();
-              attrRecords.set(el, map);
-            }
-            map.set(attr, { original, lastApplied: instantBn });
-          } else {
-            enqueueRemote(core, { type: 'attr', el, attr, raw: original });
-          }
+          enqueueRemote(core, { type: 'attr', el, attr, raw: original });
         }
       }
     };
@@ -587,10 +487,8 @@ export function useAdminDomTranslator(
       }
     };
 
-    // প্রথম স্ক্যান
     scanSubtree(root);
 
-    // ট্যাব পরিবর্তন বা নতুন ডাইনামিক ডেটা এলে স্বয়ংক্রিয়ভাবে আবার অনুবাদ হবে
     const observer = new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (m.type === 'characterData' && m.target.nodeType === Node.TEXT_NODE) {
@@ -620,14 +518,10 @@ export function useAdminDomTranslator(
   return { isTranslating };
 }
 
-// টোস্ট / স্ট্যাটাস মেসেজ তাৎক্ষণিকভাবে বাংলা বা ইংরেজিতে দেখানোর হেল্পার
 export function translateAdminToast(msg: string, lang: AdminLang): string {
   const core = msg.trim();
-  if (!core) return msg;
-  const cache = loadCache(lang);
+  if (!core || lang === 'en') return msg;
+  const cache = loadBnCache();
   if (cache.has(core)) return cache.get(core)!;
-  if (lang === 'en') {
-    return BN_TO_EN_DICT[core] || (BENGALI_CHAR_RE.test(core) ? bnToEnDigits(core) : core);
-  }
   return EN_TO_BN_DICT[core] || core;
 }

@@ -185,18 +185,18 @@ export function LandingPageView({
     if (!product) return;
     setError('');
     if (!customerName.trim()) {
-      setError(isBn ? 'আপনার নাম লিখুন।' : 'Please enter your name.');
+      setError(isBn ? 'Enter your name.' : 'Please enter your name.');
       return;
     }
     if (phone.replace(/\D/g, '').length < 10) {
       setError(
-        isBn ? 'সঠিক মোবাইল নম্বর লিখুন।' : 'Please enter a valid mobile number.',
+        isBn ? 'Enter a valid mobile number.' : 'Please enter a valid mobile number.',
       );
       return;
     }
     if (address.trim().length < 5) {
       setError(
-        isBn ? 'সম্পূর্ণ ঠিকানা লিখুন।' : 'Please enter your full delivery address.',
+        isBn ? 'Enter complete address.' : 'Please enter your full delivery address.',
       );
       return;
     }
@@ -222,7 +222,7 @@ export function LandingPageView({
             setError(
               limitData.message ||
                 (isBn
-                  ? 'অল্প সময়ে অনেক অর্ডার করা হয়েছে। অনুগ্রহ করে পরে চেষ্টা করুন।'
+                  ? 'Too many orders placed in a short time. Please try again later.'
                   : 'Too many orders submitted recently. Please try again later.'),
             );
             setSubmitting(false);
@@ -300,7 +300,7 @@ export function LandingPageView({
     } catch {
       setError(
         isBn
-          ? 'অর্ডার জমা দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+          ? 'There was an issue submitting your order. Please try again.'
           : 'Could not place order right now. Please try again.',
       );
     } finally {
@@ -318,7 +318,7 @@ export function LandingPageView({
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#57534E] hover:text-[#7A1C32] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>{isBn ? 'মূল দোকানে ফিরুন' : 'Back to Store'}</span>
+            <span>{isBn ? 'Return to main store' : 'Back to Store'}</span>
           </button>
           <div className="flex items-center gap-2 min-w-0">
             <BrandLogo size="xs" alt={storeName} />
@@ -330,7 +330,7 @@ export function LandingPageView({
             href="#order-now"
             className="px-3 py-1.5 rounded-lg bg-[#F85606] hover:bg-[#E04A00] text-white text-xs font-bold whitespace-nowrap"
           >
-            {page.ctaText || (isBn ? 'অর্ডার করুন' : 'Order Now')}
+            {page.ctaText || (isBn ? 'Place order' : 'Order Now')}
           </a>
         </div>
       </header>
@@ -372,11 +372,11 @@ export function LandingPageView({
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-bold shadow-sm"
               >
                 <Package className="w-4 h-4" />
-                <span>{page.ctaText || (isBn ? 'ক্যাশ অন ডেলিভারিতে অর্ডার করুন' : 'Order Cash on Delivery')}</span>
+                <span>{page.ctaText || (isBn ? 'Order with Cash on Delivery' : 'Order Cash on Delivery')}</span>
               </a>
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#166534]">
                 <ShieldCheck className="w-4 h-4" />
-                <span>{isBn ? 'পণ্য হাতে পেয়ে মূল্য পরিশোধ' : 'Pay on Delivery'}</span>
+                <span>{isBn ? 'Pay upon receiving the product' : 'Pay on Delivery'}</span>
               </span>
             </div>
           </div>
@@ -394,7 +394,7 @@ export function LandingPageView({
         {embedUrl && (
           <section className="space-y-3">
             <h2 className="text-xl font-bold text-[#1C1917] text-center">
-              {isBn ? 'পণ্যের ভিডিও রিভিউ দেখুন' : 'Watch Product Showcase'}
+              {isBn ? 'Watch product video reviews' : 'Watch Product Showcase'}
             </h2>
             <div className="aspect-video rounded-2xl overflow-hidden border border-[#E5DEC9] bg-black shadow-sm">
               <iframe
@@ -412,7 +412,7 @@ export function LandingPageView({
         {page.benefits.length > 0 && (
           <section className="bg-white border border-[#E5DEC9] rounded-2xl p-6 sm:p-8 space-y-4">
             <h2 className="text-xl font-bold text-[#1C1917]">
-              {isBn ? 'কেন আমাদের থেকে নেবেন?' : 'Why Choose This Offer?'}
+              {isBn ? 'Why shop with us?' : 'Why Choose This Offer?'}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {page.benefits.map((b, idx) => (
@@ -436,17 +436,17 @@ export function LandingPageView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917]">
-                {isBn ? 'অর্ডার করতে নিচের ফর্মটি পূরণ করুন' : 'Complete Your Order'}
+                {isBn ? 'Fill out the form below to place your order' : 'Complete Your Order'}
               </h2>
               <p className="text-xs sm:text-sm text-[#57534E] mt-1">
                 {isBn
-                  ? 'কোনো অগ্রিম টাকা লাগবে না — পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন।'
+                  ? 'No advance payment required — pay upon receiving your product.'
                   : 'No advance payment required. Pay Cash on Delivery.'}
               </p>
             </div>
             {storePhone && (
               <span className="text-xs font-semibold text-[#7A1C32] tabular-nums">
-                {isBn ? 'হেল্পলাইন:' : 'Help:'} {storePhone}
+                {isBn ? 'Helpline:' : 'Help:'} {storePhone}
               </span>
             )}
           </div>
@@ -454,7 +454,7 @@ export function LandingPageView({
           {!product ? (
             <div className="p-5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#991B1B]">
               {isBn
-                ? 'এই অফারের পণ্যটি বর্তমানে পাওয়া যাচ্ছে না।'
+                ? 'This offer item is currently unavailable.'
                 : 'The featured product for this offer is currently unavailable.'}
             </div>
           ) : confirmation ? (
@@ -463,10 +463,10 @@ export function LandingPageView({
                 <CheckCircle2 className="w-6 h-6 text-[#166534] shrink-0 mt-0.5" />
                 <div>
                   <h3 className="text-lg font-bold text-[#14532D]">
-                    {isBn ? 'আপনার অর্ডারটি সফলভাবে গৃহীত হয়েছে!' : 'Order Placed Successfully!'}
+                    {isBn ? 'Your order has been successfully placed!' : 'Order Placed Successfully!'}
                   </h3>
                   <p className="text-sm text-[#166534] mt-1">
-                    {isBn ? 'অর্ডার নম্বর:' : 'Order ID:'}{' '}
+                    {isBn ? 'Order number:' : 'Order ID:'}{' '}
                     <strong className="font-mono">{confirmation.orderId}</strong> ·{' '}
                     {formatBDT(confirmation.total, langCode)}
                   </p>
@@ -478,14 +478,14 @@ export function LandingPageView({
                   onClick={onOpenTracking}
                   className="px-4 py-2.5 rounded-xl bg-[#166534] text-white text-sm font-semibold cursor-pointer"
                 >
-                  {isBn ? 'অর্ডার ট্র্যাক করুন' : 'Track This Order'}
+                  {isBn ? 'Track your order' : 'Track This Order'}
                 </button>
                 <button
                   type="button"
                   onClick={onBackToStore}
                   className="px-4 py-2.5 rounded-xl bg-white border border-[#86EFAC] text-[#166534] text-sm font-semibold cursor-pointer"
                 >
-                  {isBn ? 'আরও পণ্য দেখুন' : 'Continue Shopping'}
+                  {isBn ? 'Explore more products' : 'Continue Shopping'}
                 </button>
               </div>
             </div>
@@ -502,20 +502,20 @@ export function LandingPageView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">
-                      {isBn ? 'আপনার নাম *' : 'Your Name *'}
+                      {isBn ? 'Your name *' : 'Your Name *'}
                     </label>
                     <input
                       type="text"
                       required
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder={isBn ? 'যেমন: মো. করিম' : 'Full name'}
+                      placeholder={isBn ? 'E.g., Md. Karim' : 'Full name'}
                       className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">
-                      {isBn ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
+                      {isBn ? 'Mobile Number *' : 'Mobile Number *'}
                     </label>
                     <input
                       type="tel"
@@ -530,7 +530,7 @@ export function LandingPageView({
 
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    {isBn ? 'ডেলিভারি এলাকা *' : 'Delivery Area *'}
+                    {isBn ? 'Delivery area *' : 'Delivery Area *'}
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
@@ -542,7 +542,7 @@ export function LandingPageView({
                           : 'border-[#DFD7CA] bg-[#FAF8F4] text-[#57534E]'
                       }`}
                     >
-                      {isBn ? 'ঢাকার ভেতরে' : 'Inside Dhaka'} (
+                      {isBn ? 'Inside Dhaka' : 'Inside Dhaka'} (
                       {formatBDT(opsPublic.insideDhakaDelivery || 70, langCode)})
                     </button>
                     <button
@@ -554,7 +554,7 @@ export function LandingPageView({
                           : 'border-[#DFD7CA] bg-[#FAF8F4] text-[#57534E]'
                       }`}
                     >
-                      {isBn ? 'ঢাকার বাইরে' : 'Outside Dhaka'} (
+                      {isBn ? 'Outside Dhaka' : 'Outside Dhaka'} (
                       {formatBDT(opsPublic.outsideDhakaDelivery || 130, langCode)})
                     </button>
                   </div>
@@ -562,7 +562,7 @@ export function LandingPageView({
 
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    {isBn ? 'সম্পূর্ণ ঠিকানা *' : 'Full Delivery Address *'}
+                    {isBn ? 'Complete address *' : 'Full Delivery Address *'}
                   </label>
                   <textarea
                     rows={2}
@@ -570,7 +570,7 @@ export function LandingPageView({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder={
-                      isBn ? 'বাড়ি, রোড, থানা ও জেলার নাম লিখুন' : 'House, Road, Thana, District'
+                      isBn ? 'Enter house, road, area, and city name' : 'House, Road, Thana, District'
                     }
                     className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
                   />
@@ -578,13 +578,13 @@ export function LandingPageView({
 
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    {isBn ? 'নোট (ঐচ্ছিক)' : 'Delivery Note (Optional)'}
+                    {isBn ? 'Note (optional)' : 'Delivery Note (Optional)'}
                   </label>
                   <input
                     type="text"
                     value={deliveryNote}
                     onChange={(e) => setDeliveryNote(e.target.value)}
-                    placeholder={isBn ? 'কোনো বিশেষ নির্দেশনা থাকলে লিখুন' : 'Any special instructions'}
+                    placeholder={isBn ? 'Enter any special instructions' : 'Any special instructions'}
                     className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#DFD7CA] rounded-xl"
                   />
                 </div>
@@ -612,7 +612,7 @@ export function LandingPageView({
                 {product.sizes.length > 0 && (
                   <div>
                     <p className="text-xs font-semibold mb-1.5">
-                      {isBn ? 'সাইজ' : 'Size'}
+                      {isBn ? 'Size' : 'Size'}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {product.sizes.map((sz) => (
@@ -636,7 +636,7 @@ export function LandingPageView({
                 {product.colors.length > 0 && (
                   <div>
                     <p className="text-xs font-semibold mb-1.5">
-                      {isBn ? 'রঙ:' : 'Color:'} {selectedColor.name}
+                      {isBn ? 'Color:' : 'Color:'} {selectedColor.name}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {product.colors.map((c) => (
@@ -658,7 +658,7 @@ export function LandingPageView({
                 )}
 
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold">{isBn ? 'পরিমাণ' : 'Quantity'}</span>
+                  <span className="font-semibold">{isBn ? 'Qty' : 'Quantity'}</span>
                   <div className="inline-flex items-center border border-[#DFD7CA] bg-white rounded-lg">
                     <button
                       type="button"
@@ -682,24 +682,24 @@ export function LandingPageView({
 
                 <div className="pt-3 border-t border-[#E5DEC9] space-y-1.5 text-sm">
                   <div className="flex justify-between text-[#57534E]">
-                    <span>{isBn ? 'সাবটোটাল' : 'Subtotal'}</span>
+                    <span>{isBn ? 'Subtotal' : 'Subtotal'}</span>
                     <span className="tabular-nums">{formatBDT(subtotal, langCode)}</span>
                   </div>
                   <div className="flex justify-between text-[#57534E]">
                     <span className="inline-flex items-center gap-1">
                       <Truck className="w-3.5 h-3.5" />
-                      {isBn ? 'ডেলিভারি চার্জ' : 'Delivery'}
+                      {isBn ? 'Delivery Fee' : 'Delivery'}
                     </span>
                     <span className="tabular-nums">
                       {deliveryFee === 0
                         ? isBn
-                          ? 'ফ্রি'
+                          ? 'Free'
                           : 'FREE'
                         : formatBDT(deliveryFee, langCode)}
                     </span>
                   </div>
                   <div className="flex justify-between text-base font-extrabold text-[#1C1917] pt-2 border-t border-[#E5DEC9]">
-                    <span>{isBn ? 'মোট বিল' : 'Total Payable'}</span>
+                    <span>{isBn ? 'Total Bill' : 'Total Payable'}</span>
                     <span className="text-[#7A1C32] tabular-nums">
                       {formatBDT(totalBill, langCode)}
                     </span>
@@ -713,9 +713,9 @@ export function LandingPageView({
                 >
                   {submitting
                     ? isBn
-                      ? 'অর্ডার জমা হচ্ছে...'
+                      ? 'Submitting order...'
                       : 'Placing Order...'
-                    : `${page.ctaText || (isBn ? 'অর্ডার কনফার্ম করুন' : 'Confirm Order')} — ${formatBDT(totalBill, langCode)}`}
+                    : `${page.ctaText || (isBn ? 'Confirm order' : 'Confirm Order')} — ${formatBDT(totalBill, langCode)}`}
                 </button>
               </div>
             </form>
@@ -726,7 +726,7 @@ export function LandingPageView({
         {visibleReviews.length > 0 && (
           <section className="space-y-4">
             <h2 className="text-xl font-bold text-[#1C1917]">
-              {isBn ? 'ক্রেতাদের মতামত' : 'Customer Reviews'}
+              {isBn ? 'Customer reviews' : 'Customer Reviews'}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {visibleReviews.map((rev) => (
@@ -756,7 +756,7 @@ export function LandingPageView({
         {page.faqs.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-xl font-bold text-[#1C1917]">
-              {isBn ? 'সাধারণ জিজ্ঞাসা (FAQ)' : 'Frequently Asked Questions'}
+              {isBn ? 'FAQ (FAQ)' : 'Frequently Asked Questions'}
             </h2>
             <div className="space-y-2">
               {page.faqs.map((faq, idx) => {

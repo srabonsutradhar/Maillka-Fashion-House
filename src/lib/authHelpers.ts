@@ -44,7 +44,7 @@ export async function signInWithGoogleSafe(
     const browserName = isIosDevice() ? 'Safari' : 'Chrome';
     return {
       ok: false,
-      message: `অ্যাপের ভেতরের ব্রাউজারে Google লগইন সমর্থিত নয়। অনুগ্রহ করে উপরের মেনু থেকে "Open in ${browserName}" নির্বাচন করে ওপেন করুন।`,
+      message: `Google sign-in is not supported inside this in-app browser. Please tap the menu and choose "Open in ${browserName}".`,
     };
   }
 
@@ -80,15 +80,14 @@ export async function signInWithGoogleSafe(
         if (redirectCode === 'auth/unauthorized-domain') {
           return {
             ok: false,
-            message: `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
+            message: `Domain authorization error (${window.location.hostname}): Add this domain under Firebase Console → Authentication → Settings → Authorized domains.`,
           };
         }
         return {
           ok: false,
-          message:
-            isIosDevice()
-              ? 'iPhone Safari-তে পপআপ ব্লক রয়েছে। Settings → Safari → Block Pop-ups বন্ধ করে আবার চেষ্টা করুন।'
-              : 'ব্রাউজারে পপআপ ব্লক করা আছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।',
+          message: isIosDevice()
+            ? 'Pop-ups are blocked in iPhone Safari. Turn off Settings → Safari → Block Pop-ups and try again.'
+            : 'Pop-ups are blocked in your browser. Please allow pop-ups and try again.',
         };
       }
     }
@@ -97,15 +96,15 @@ export async function signInWithGoogleSafe(
       return {
         ok: false,
         message: isIosDevice()
-          ? 'iPhone Safari-তে পপআপ ব্লক রয়েছে। Settings → Safari → Block Pop-ups বন্ধ করে অথবা সরাসরি মূল লিংকে খুলে আবার চেষ্টা করুন।'
-          : 'ব্রাউজারে পপআপ ব্লক করা আছে। অনুগ্রহ করে পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।',
+          ? 'Pop-ups are blocked in iPhone Safari. Disable Settings → Safari → Block Pop-ups or open the site directly in Safari.'
+          : 'Pop-ups are blocked in your browser. Please allow pop-ups and try again.',
       };
     }
 
     if (code === 'auth/unauthorized-domain') {
       return {
         ok: false,
-        message: `ডোমেইন অনুমোদন সমস্যা (${window.location.hostname}): Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`,
+        message: `Domain authorization error (${window.location.hostname}): Add this domain under Firebase Console → Authentication → Settings → Authorized domains.`,
       };
     }
 
@@ -113,7 +112,7 @@ export async function signInWithGoogleSafe(
       return {
         ok: false,
         message:
-          'আপনার ব্রাউজারে Private/Cookie ব্লক থাকার কারণে লগইন হচ্ছে না। সাধারণ ব্রাউজিং মোডে Safari বা Chrome দিয়ে চেষ্টা করুন।',
+          'Sign-in failed because cookies or storage are blocked in private browsing. Please try again in standard Safari or Chrome.',
       };
     }
 
@@ -121,7 +120,7 @@ export async function signInWithGoogleSafe(
       return {
         ok: false,
         message:
-          'ইন্টারনেট সংযোগ দুর্বল বা সাময়িকভাবে বিচ্ছিন্ন। নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।',
+          'Network connection is weak or temporarily disconnected. Please check your internet and try again.',
       };
     }
 
@@ -130,7 +129,7 @@ export async function signInWithGoogleSafe(
       message:
         err instanceof Error
           ? err.message
-          : 'Google লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+          : 'Google sign-in failed. Please try again.',
     };
   }
 }

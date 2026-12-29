@@ -1,14 +1,14 @@
-// অ্যাডমিন প্যানেলের বাংলা / English ভাষা পরিবর্তনের ডিকশনারি
-export type AdminLang = 'bn' | 'en';
+// Admin panel English / Bengali language dictionary
+export type AdminLang = 'en' | 'bn';
 
-export const ADMIN_LANG_STORAGE_KEY = 'mfh_admin_lang_v1';
+export const ADMIN_LANG_STORAGE_KEY = 'mfh_admin_lang_v2';
 
 export function loadSavedAdminLang(): AdminLang {
   try {
     const val = window.localStorage.getItem(ADMIN_LANG_STORAGE_KEY);
-    return val === 'en' ? 'en' : 'bn';
+    return val === 'bn' ? 'bn' : 'en';
   } catch {
-    return 'bn';
+    return 'en';
   }
 }
 
@@ -16,11 +16,11 @@ export function saveAdminLang(lang: AdminLang): void {
   try {
     window.localStorage.setItem(ADMIN_LANG_STORAGE_KEY, lang);
   } catch {
-    // স্টোরেজ বন্ধ থাকলেও অ্যাপ চলবে
+    // Ignore storage errors when localStorage is unavailable
   }
 }
 
-// সংখ্যা বাংলা বা ইংরেজি ফরম্যাটে দেখানোর হেল্পার
+// Helper for formatting numbers in English or Bengali
 export function fmtAdminNum(value: number, lang: AdminLang): string {
   return value.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US');
 }

@@ -24,13 +24,13 @@ interface AdminFinanceTabProps {
 }
 
 const EXPENSE_LABELS: Record<PurchaseEntry['category'], string> = {
-  'ad-spend': 'বিজ্ঞাপন / অ্যাডস খরচ',
-  packaging: 'প্যাকেজিং খরচ',
-  'courier-subsidy': 'কুরিয়ার ভর্তুকি',
-  rent: 'দোকান / গুদাম ভাড়া',
-  salary: 'কর্মচারী বেতন',
-  'stock-purchase': 'পণ্য ক্রয় (স্টক)',
-  'other-expense': 'অন্যান্য খরচ',
+  'ad-spend': 'Advertising / Ads Cost',
+  packaging: 'Packaging Cost',
+  'courier-subsidy': 'Courier Subsidy',
+  rent: 'Shop / Warehouse Rent',
+  salary: 'Staff Salary',
+  'stock-purchase': 'Product Purchase (Stock))',
+  'other-expense': 'Other Expenses',
 };
 
 type RangeKey = 'today' | '7d' | 'month' | 'all';
@@ -140,7 +140,7 @@ export function AdminFinanceTab({
     e.preventDefault();
     const numAmt = Number(amount);
     if (!title.trim() || !Number.isFinite(numAmt) || numAmt <= 0) {
-      onError('খরচের বিবরণ এবং সঠিক পরিমাণ দিন।');
+      onError('Please provide expense details and the exact amount.');
       return;
     }
     setSaving(true);
@@ -157,9 +157,9 @@ export function AdminFinanceTab({
       );
       setTitle('');
       setAmount('');
-      onSuccess('খরচটি সফলভাবে হিসাব বইয়ে যুক্ত হয়েছে।');
+      onSuccess('Expense successfully added to the ledger.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'খরচ সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not save expense.');
     } finally {
       setSaving(false);
     }
@@ -171,20 +171,20 @@ export function AdminFinanceTab({
         <div>
           <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-[#7A1C32]" />
-            <span>খরচ ও নেট লাভ-ক্ষতি (True P&L)</span>
+            <span>Expenses and Net Profit/Loss (True P&L)</span>
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            পণ্যের কেনা দাম, কুরিয়ার/প্যাকেজিং এবং বিজ্ঞাপনসহ সকল খরচ বাদ দিয়ে প্রকৃত লাভ-ক্ষতি দেখুন।
+            View actual profit and loss after deducting all costs including product purchase price, courier/packaging, and advertising.
           </p>
         </div>
 
         <div className="flex gap-1.5 bg-white border border-[#E5DEC9] rounded-xl p-1">
           {(
             [
-              ['today', 'আজ'],
-              ['7d', '৭ দিন'],
-              ['month', 'চলতি মাস'],
-              ['all', 'সব সময়'],
+              ['today', 'Today'],
+              ['7d', '7 Days'],
+              ['month', 'Current Month'],
+              ['all', 'All Time'],
             ] as const
           ).map(([k, lbl]) => (
             <button
@@ -204,19 +204,19 @@ export function AdminFinanceTab({
       {/* P&L Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9]">
-          <p className="text-xs text-[#78716C]">মোট বিক্রি ({summary.orderCount}টি অর্ডার)</p>
+          <p className="text-xs text-[#78716C]">Total Sales ({summary.orderCount}Orders)</p>
           <p className="text-xl font-bold text-[#1C1917] tabular-nums mt-1">
             {formatBDT(summary.revenue, 'bn')}
           </p>
         </div>
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9]">
-          <p className="text-xs text-[#78716C]">পণ্যের কেনা দাম (COGS)</p>
+          <p className="text-xs text-[#78716C]">Product Cost (COGS)</p>
           <p className="text-xl font-bold text-[#57534E] tabular-nums mt-1">
             {formatBDT(summary.cogs, 'bn')}
           </p>
         </div>
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9]">
-          <p className="text-xs text-[#78716C]">অন্যান্য খরচ + কুরিয়ার</p>
+          <p className="text-xs text-[#78716C]">Other Expenses + Courier</p>
           <p className="text-xl font-bold text-[#B45309] tabular-nums mt-1">
             {formatBDT(summary.operatingExpense + summary.courierPkgCod, 'bn')}
           </p>
@@ -234,7 +234,7 @@ export function AdminFinanceTab({
             ) : (
               <TrendingDown className="w-3.5 h-3.5 text-[#B91C1C]" />
             )}
-            <span>প্রকৃত নেট লাভ</span>
+            <span>Actual Net Profit</span>
           </p>
           <p
             className={`text-xl font-bold tabular-nums mt-1 ${
@@ -253,19 +253,19 @@ export function AdminFinanceTab({
       >
         <div className="md:col-span-4">
           <label className="block text-xs font-semibold text-[#57534E] mb-1">
-            খরচের বিবরণ *
+            Expense Details *
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="যেমন: Facebook Boost / পলিথিন ব্যাগ"
+            placeholder="e.g.: Facebook Boost / Polythene Bag"
             className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl"
           />
         </div>
         <div className="md:col-span-3">
-          <label className="block text-xs font-semibold text-[#57534E] mb-1">খাত</label>
+          <label className="block text-xs font-semibold text-[#57534E] mb-1">Category</label>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as PurchaseEntry['category'])}
@@ -279,7 +279,7 @@ export function AdminFinanceTab({
           </select>
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-semibold text-[#57534E] mb-1">টাকা (৳) *</label>
+          <label className="block text-xs font-semibold text-[#57534E] mb-1">BDT (৳) *</label>
           <input
             type="number"
             required
@@ -291,7 +291,7 @@ export function AdminFinanceTab({
           />
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-semibold text-[#57534E] mb-1">তারিখ</label>
+          <label className="block text-xs font-semibold text-[#57534E] mb-1">Date</label>
           <input
             type="date"
             value={date}
@@ -312,10 +312,10 @@ export function AdminFinanceTab({
         {/* Product Profit/Loss Ranking */}
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
           <h4 className="text-base font-bold text-[#1C1917]">
-            পণ্যভিত্তিক লাভ-ক্ষতির তালিকা
+            Product-wise Profit & Loss List
           </h4>
           {summary.rankedProducts.length === 0 ? (
-            <p className="text-sm text-[#78716C]">এই সময়ে কোনো বিক্রয়ের তথ্য নেই।</p>
+            <p className="text-sm text-[#78716C]">No sales data for this period.</p>
           ) : (
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {summary.rankedProducts.map((p) => (
@@ -326,7 +326,7 @@ export function AdminFinanceTab({
                   <div className="min-w-0">
                     <p className="font-bold text-[#1C1917] truncate">{p.name}</p>
                     <p className="text-[#78716C] tabular-nums">
-                      বিক্রি: {p.qty} পিস • আয়: {formatBDT(p.revenue, 'bn')}
+                      Sales: {p.qty} pcs • Revenue: {formatBDT(p.revenue, 'bn')}
                     </p>
                   </div>
                   <span
@@ -346,10 +346,10 @@ export function AdminFinanceTab({
         {/* Expense Entries */}
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
           <h4 className="text-base font-bold text-[#1C1917]">
-            খরচের তালিকা ({summary.filteredExpenses.length})
+            Expense List ({summary.filteredExpenses.length})
           </h4>
           {summary.filteredExpenses.length === 0 ? (
-            <p className="text-sm text-[#78716C]">এই সময়ে কোনো খরচ যুক্ত করা হয়নি।</p>
+            <p className="text-sm text-[#78716C]">No expenses added for this period.</p>
           ) : (
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {summary.filteredExpenses.map((e) => (
@@ -371,8 +371,8 @@ export function AdminFinanceTab({
                       type="button"
                       onClick={() =>
                         void deletePurchaseEntryFromFirestore(e.id)
-                          .then(() => onSuccess('খরচটি মুছে ফেলা হয়েছে।'))
-                          .catch((err) => onError(err instanceof Error ? err.message : 'মুছা যায়নি'))
+                          .then(() => onSuccess('Expense has been deleted.'))
+                          .catch((err) => onError(err instanceof Error ? err.message : 'Could not delete'))
                       }
                       className="p-1.5 text-[#78716C] hover:text-[#B91C1C] rounded-lg cursor-pointer"
                     >

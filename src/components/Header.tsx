@@ -187,6 +187,7 @@ export function Header({
           </motion.button>
 
           <motion.button
+            id="header-cart-btn"
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={onOpenCart}

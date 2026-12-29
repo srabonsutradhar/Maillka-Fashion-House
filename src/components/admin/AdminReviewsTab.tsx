@@ -47,11 +47,11 @@ export function AdminReviewsTab({
       await toggleReviewPublishedInFirestore(review.id, !review.published);
       onSuccess(
         !review.published
-          ? 'রিভিউটি পুনরায় ওয়েবসাইটে প্রকাশ করা হয়েছে।'
-          : 'রিভিউটি ওয়েবসাইট থেকে লুকানো হয়েছে।',
+          ? 'Review has been republished to the website.'
+          : 'Review has been hidden from the website.',
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'রিভিউ স্ট্যাটাস পরিবর্তন করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Failed to update review status.');
     } finally {
       setBusyId(null);
     }
@@ -62,9 +62,9 @@ export function AdminReviewsTab({
     try {
       await deleteReviewFromFirestore(reviewId);
       setConfirmDeleteId(null);
-      onSuccess('রিভিউটি স্থায়ীভাবে মুছে ফেলা হয়েছে।');
+      onSuccess('Review has been permanently deleted.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'রিভিউ মুছে ফেলা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Failed to delete review.');
     } finally {
       setBusyId(null);
     }
@@ -74,10 +74,10 @@ export function AdminReviewsTab({
     <div className="space-y-6">
       <div>
         <h3 className="text-xl font-bold text-[#1C1917]">
-          মোট ভিজিটর ও ক্রেতাদের রিভিউ / ফিডব্যাক
+          Total Visitors and Customer Reviews / Feedback
         </h3>
         <p className="text-sm text-[#57534E] mt-1">
-          ওয়েবসাইটে কতজন ভিজিট করেছেন তা দেখুন এবং ক্রেতাদের জমা দেওয়া রিভিউ ও ফিডব্যাক নিয়ন্ত্রণ করুন।
+          Monitor website visits and manage customer-submitted reviews and feedback.
         </p>
       </div>
 
@@ -86,17 +86,17 @@ export function AdminReviewsTab({
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#78716C]">
             <Eye className="w-4 h-4 text-[#7A1C32]" />
-            <span>মোট ভিজিটর</span>
+            <span>Total Visitors</span>
           </div>
           <p className="text-2xl font-bold text-[#1C1917] tabular-nums">
-            {visitorCount.toLocaleString('bn-BD')} জন
+            {visitorCount.toLocaleString('en-US')} people
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#78716C]">
             <Star className="w-4 h-4 fill-[#D97706] text-[#D97706]" />
-            <span>গড় রেটিং</span>
+            <span>Average Rating</span>
           </div>
           <p className="text-2xl font-bold text-[#1C1917] tabular-nums">
             {summary.avg} / 5
@@ -106,20 +106,20 @@ export function AdminReviewsTab({
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#78716C]">
             <MessageSquareQuote className="w-4 h-4 text-[#166534]" />
-            <span>প্রকাশিত রিভিউ</span>
+            <span>Published Reviews</span>
           </div>
           <p className="text-2xl font-bold text-[#166534] tabular-nums">
-            {summary.publishedCount.toLocaleString('bn-BD')}টি
+            {summary.publishedCount.toLocaleString('en-US')}items
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#78716C]">
             <EyeOff className="w-4 h-4 text-[#78716C]" />
-            <span>লুকানো রিভিউ</span>
+            <span>Hidden Reviews</span>
           </div>
           <p className="text-2xl font-bold text-[#57534E] tabular-nums">
-            {summary.hiddenCount.toLocaleString('bn-BD')}টি
+            {summary.hiddenCount.toLocaleString('en-US')}items
           </p>
         </div>
       </div>
@@ -128,10 +128,10 @@ export function AdminReviewsTab({
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-12 text-center space-y-2">
           <MessageSquareQuote className="w-8 h-8 mx-auto text-[#A89E91]" />
           <p className="text-base font-bold text-[#1C1917]">
-            এখনো কোনো রিভিউ বা ফিডব্যাক জমা পড়েনি
+            No reviews or feedback submitted yet
           </p>
           <p className="text-sm text-[#57534E]">
-            ক্রেতারা স্টোরের রিভিউ সেকশনে মতামত দিলে তাৎক্ষণিকভাবে এখানে দেখতে পাবেন।
+            Customer feedback in the store review section will appear here instantly.
           </p>
         </div>
       ) : (
@@ -151,11 +151,11 @@ export function AdminReviewsTab({
                   {rev.verifiedMember && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#166534] font-semibold">
                       <BadgeCheck className="w-3.5 h-3.5" />
-                      <span>যাচাইকৃত সদস্য</span>
+                      <span>Verified Member</span>
                     </span>
                   )}
                   <span className="px-2 py-0.5 rounded-md bg-[#FAF4EC] border border-[#E5DEC9] text-[#7A1C32] font-semibold">
-                    {rev.feedbackType === 'feedback' ? 'ফিডব্যাক' : 'পণ্য রিভিউ'}
+                                          {rev.feedbackType === 'feedback' ? 'Feedback' : 'Product Review'}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-md font-semibold ${
@@ -164,7 +164,7 @@ export function AdminReviewsTab({
                         : 'bg-[#FEE2E2] text-[#991B1B]'
                     }`}
                   >
-                    {rev.published ? 'প্রকাশিত' : 'লুকানো'}
+                                          {rev.published ? 'Published' : 'Hidden'}
                   </span>
                   {rev.createdAtText && (
                     <span className="text-[#78716C]">{rev.createdAtText}</span>
@@ -195,7 +195,7 @@ export function AdminReviewsTab({
 
                 {rev.adminReply && (
                   <div className="p-2.5 rounded-xl bg-[#FAF8F4] border border-[#E5DEC9] text-xs text-[#57534E]">
-                    <strong className="text-[#7A1C32]">মল্লিকা উত্তর:</strong> {rev.adminReply}
+                    <strong className="text-[#7A1C32]">Reply:</strong> {rev.adminReply}
                   </div>
                 )}
 
@@ -206,7 +206,7 @@ export function AdminReviewsTab({
                     onChange={(e) =>
                       setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
                     }
-                    placeholder="রিভিউ-এর উত্তর লিখুন..."
+                    placeholder="Write a reply to the review..."
                     className="flex-1 px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#DED6C8] rounded-lg"
                   />
                   <button
@@ -217,13 +217,13 @@ export function AdminReviewsTab({
                       if (!text) return;
                       setBusyId(rev.id);
                       void replyToReviewAdmin(rev.id, text)
-                        .then(() => onSuccess('রিভিউ-এর উত্তর প্রকাশিত হয়েছে।'))
-                        .catch((err) => onError(err instanceof Error ? err.message : 'উত্তর দেওয়া যায়নি'))
+                        .then(() => onSuccess('Review reply published.'))
+                        .catch((err) => onError(err instanceof Error ? err.message : 'Failed to send reply'))
                         .finally(() => setBusyId(null));
                     }}
                     className="px-3 py-1.5 text-xs font-semibold bg-[#7A1C32] text-white rounded-lg cursor-pointer"
                   >
-                    রিপ্লাই
+                    Reply
                   </button>
                 </div>
               </div>
@@ -238,12 +238,12 @@ export function AdminReviewsTab({
                   {rev.published ? (
                     <>
                       <EyeOff className="w-3.5 h-3.5" />
-                      <span>লুকান</span>
+                      <span>Hide</span>
                     </>
                   ) : (
                     <>
                       <Eye className="w-3.5 h-3.5" />
-                      <span>প্রকাশ করুন</span>
+                      <span>Publish</span>
                     </>
                   )}
                 </button>
@@ -256,21 +256,21 @@ export function AdminReviewsTab({
                       onClick={() => void handleDelete(rev.id)}
                       className="px-3 py-2 text-xs font-bold bg-[#B91C1C] text-white rounded-xl cursor-pointer"
                     >
-                      নিশ্চিত মুছুন
+                      Confirm Delete
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
                       className="px-2 py-2 text-xs font-semibold text-[#57534E] cursor-pointer"
                     >
-                      বাতিল
+                      Cancel
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(rev.id)}
-                    aria-label="রিভিউ মুছুন"
+                    aria-label="Delete Review"
                     className="p-2 text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-xl transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />

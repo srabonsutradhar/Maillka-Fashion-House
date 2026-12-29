@@ -214,7 +214,7 @@ export function AdminPanelDrawer({
   onBackToProfile,
 }: AdminPanelDrawerProps) {
   const isModerator = staffRole === 'moderator';
-  // অ্যাডমিন প্যানেলের বাংলা / English ভাষা পরিবর্তনের স্টেট (localStorage-এ সংরক্ষিত থাকে)
+  // Admin panel English / Bengali language state (persisted in localStorage)
   const [adminLang, setAdminLang] = useState<AdminLang>(() => loadSavedAdminLang());
   const tx = ADMIN_SHELL_TEXT[adminLang];
   const toggleAdminLang = () => {
@@ -516,7 +516,7 @@ export function AdminPanelDrawer({
     try {
       const result = await signInWithGoogleSafe(auth, googleProvider);
       if (!result.ok && !result.silent) {
-        setErrorMessage(result.message || 'লগইন করতে সমস্যা হয়েছে।');
+        setErrorMessage(result.message || 'Sign in failed. Please try again.');
       }
     } finally {
       setAuthLoading(false);
@@ -554,14 +554,14 @@ export function AdminPanelDrawer({
         }
         onPreviewDesign(null);
         showSuccess(
-          'পরিবর্তনগুলো লাইভ পাবলিশ হয়েছে — ওয়েবসাইটে সব ক্রেতা এখনই দেখতে পাবেন!',
+          'Changes published live — all shoppers can see them now!',
         );
       } else {
-        showSuccess('পরিবর্তনগুলো ড্রাফট হিসেবে সংরক্ষিত হয়েছে।');
+        showSuccess('Changes saved as draft.');
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'তথ্য সংরক্ষণ করা যায়নি।',
+        err instanceof Error ? err.message : 'Failed to save changes.',
       );
     } finally {
       setSavingDesign(false);
@@ -575,10 +575,10 @@ export function AdminPanelDrawer({
     try {
       const uploadedUrl = await uploadProductImageFromDevice(files[0]);
       handleDesignChange({ heroImage: uploadedUrl });
-      showSuccess('হিরো ব্যানারের নতুন ছবি আপলোড হয়েছে।');
+      showSuccess('New hero banner image uploaded.');
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'ব্যানার ছবি আপলোড করা যায়নি।',
+        err instanceof Error ? err.message : 'Failed to upload banner image.',
       );
     } finally {
       setUploadingTarget(null);
@@ -721,7 +721,7 @@ export function AdminPanelDrawer({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                {/* ১-ক্লিকে সম্পূর্ণ অ্যাডমিন প্যানেলের বাংলা / English ভাষা পরিবর্তন বাটন */}
+                {/* One-click Admin Panel language toggle */}
                 <button
                   type="button"
                   data-no-translate="true"
@@ -1039,7 +1039,7 @@ export function AdminPanelDrawer({
                               storeEmail: DEFAULT_DESIGN_SETTINGS.storeEmail,
                               whatsappNumber: DEFAULT_DESIGN_SETTINGS.whatsappNumber,
                             });
-                            showSuccess('দোকানের ঠিকানা, WhatsApp ও যোগাযোগ তথ্য ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('Store address, WhatsApp, and contact info reset to defaults.');
                           }}
                         />
                       )}
@@ -1054,7 +1054,7 @@ export function AdminPanelDrawer({
                               bannerMessages: DEFAULT_DESIGN_SETTINGS.bannerMessages,
                               bannerSpeed: DEFAULT_DESIGN_SETTINGS.bannerSpeed,
                             });
-                            showSuccess('ওপরের ঘোষণা ব্যানার ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('Top announcement banner reset to defaults.');
                           }}
                           onResetRunwayDefaults={() => {
                             handleDesignChange({
@@ -1062,7 +1062,7 @@ export function AdminPanelDrawer({
                               runwayMessages: DEFAULT_DESIGN_SETTINGS.runwayMessages,
                               runwaySpeed: DEFAULT_DESIGN_SETTINGS.runwaySpeed,
                             });
-                            showSuccess('মাঝের চলমান স্ট্রিপ ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('Middle marquee strip reset to defaults.');
                           }}
                         />
                       )}
@@ -1082,7 +1082,7 @@ export function AdminPanelDrawer({
                               heroSubtitle: DEFAULT_DESIGN_SETTINGS.heroSubtitle,
                               heroImage: DEFAULT_DESIGN_SETTINGS.heroImage,
                             });
-                            showSuccess('হিরো সেকশন ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('Hero section reset to defaults.');
                           }}
                         />
                       )}
@@ -1097,7 +1097,7 @@ export function AdminPanelDrawer({
                               canvasColor: DEFAULT_DESIGN_SETTINGS.canvasColor,
                               surfaceColor: DEFAULT_DESIGN_SETTINGS.surfaceColor,
                             });
-                            showSuccess('কালার থিম ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('Color theme reset to defaults.');
                           }}
                         />
                       )}
@@ -1113,7 +1113,7 @@ export function AdminPanelDrawer({
                               cardImageRatio:
                                 DEFAULT_DESIGN_SETTINGS.cardImageRatio,
                             });
-                            showSuccess('কার্ড ও গ্রিড লেআউট ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('Card and grid layout reset to defaults.');
                           }}
                         />
                       )}
@@ -1249,7 +1249,7 @@ export function AdminPanelDrawer({
                               googleSiteVerification: '',
                               googleVerificationFile: '',
                             });
-                            showSuccess('SEO ও গুগল সার্চ তথ্য ডিফল্টে রিসেট হয়েছে।');
+                            showSuccess('SEO and search settings reset to defaults.');
                           }}
                         />
                       )}

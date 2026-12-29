@@ -13,11 +13,11 @@ function compressImageToDataUrl(
       'image/webp',
     ]);
     if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-      reject(new Error('শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।'));
+      reject(new Error('Only JPG, PNG, or WebP images can be uploaded.'));
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
-      reject(new Error('ছবির ফাইলটি ২০ মেগাবাইটের কম হতে হবে।'));
+      reject(new Error('Image file size must be under 20 MB.'));
       return;
     }
 
@@ -43,7 +43,7 @@ function compressImageToDataUrl(
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           URL.revokeObjectURL(objectUrl);
-          reject(new Error('ছবি প্রসেস করা যায়নি।'));
+          reject(new Error('Could not process image.'));
           return;
         }
 
@@ -53,13 +53,13 @@ function compressImageToDataUrl(
         resolve(dataUrl);
       } catch {
         URL.revokeObjectURL(objectUrl);
-        reject(new Error('ছবি প্রসেস করতে সমস্যা হয়েছে।'));
+        reject(new Error('Failed to process image.'));
       }
     };
 
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error('ছবিটি পড়া যায়নি। অন্য ছবি নির্বাচন করুন।'));
+      reject(new Error('Could not read this image. Please choose another file.'));
     };
 
     img.src = objectUrl;
@@ -69,7 +69,7 @@ function compressImageToDataUrl(
 export async function uploadProductImageFromDevice(file: File): Promise<string> {
   const currentUser = auth.currentUser;
   if (!currentUser) {
-    throw new Error('ছবি আপলোড করতে অ্যাডমিন হিসেবে লগইন করুন।');
+    throw new Error('Please sign in as an admin to upload images.');
   }
 
   const idToken = await currentUser.getIdToken();
@@ -86,7 +86,7 @@ export async function uploadProductImageFromDevice(file: File): Promise<string> 
 
   const data = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !data.url) {
-    throw new Error(data.error || 'ছবি আপলোড করা যায়নি।');
+    throw new Error(data.error || 'Failed to upload image.');
   }
 
   return data.url;

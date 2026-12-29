@@ -223,15 +223,15 @@ function mapDocToProduct(data: Record<string, unknown>, docId: string): Product 
     careNote: String(data.careNote || ''),
     sizes: Array.isArray(data.sizes) && data.sizes.length > 0
       ? data.sizes.map(String)
-      : ['স্ট্যান্ডার্ড'],
+      : ['Standard'],
     colors:
       Array.isArray(data.colors) && data.colors.length > 0
         ? (data.colors as { name?: string; hex?: string }[]).map((c) => ({
-            name: String(c.name || 'ডিফল্ট'),
+            name: String(c.name || 'Default'),
             hex: sanitizeHex(String(c.hex || '#1C1917'), '#1C1917'),
           }))
-        : [{ name: 'ডিফল্ট', hex: '#1C1917' }],
-    stockStatus: String(data.stockStatus || 'স্টকে আছে'),
+        : [{ name: 'Default', hex: '#1C1917' }],
+    stockStatus: String(data.stockStatus || 'In Stock'),
     featuredTag: data.featuredTag ? String(data.featuredTag) : undefined,
     published: data.published !== false,
     sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : 100,
@@ -338,7 +338,7 @@ function buildProductPayload(
     const cleaned = (raw || '').trim().slice(0, maxLen);
     return cleaned.length >= 2 ? cleaned : fallback;
   };
-  const cleanName = ensureMinLen(product.name, 'মল্লিকা পণ্য', 120);
+  const cleanName = ensureMinLen(product.name, 'Signature Piece', 120);
   const cleanShortDesc = ensureMinLen(product.shortDescription, cleanName, 240);
   const cleanDesc = ensureMinLen(product.description, cleanShortDesc, 1500);
 
@@ -347,28 +347,28 @@ function buildProductPayload(
     name: cleanName,
     englishKeywords: (product.englishKeywords || '').trim().slice(0, 200),
     category: product.category,
-    categoryLabel: ensureMinLen(product.categoryLabel, 'পোশাক', 60),
-    subCategory: ensureMinLen(product.subCategory, 'বিশেষ সংগ্রহ', 60),
+    categoryLabel: ensureMinLen(product.categoryLabel, 'Apparel', 60),
+    subCategory: ensureMinLen(product.subCategory, 'Special Collection', 60),
     price: Math.max(1, Math.min(1000000, Math.round(Number(product.price) || 1))),
     image: sanitizeSafeImageUrl(product.image).slice(0, 500) || FALLBACK_SAFE_IMAGE,
     shortDescription: cleanShortDesc,
     description: cleanDesc,
-    fabric: ensureMinLen(product.fabric, 'খাঁটি সুতি ও তাঁত', 120),
-    careNote: ensureMinLen(product.careNote, 'হালকা ডিটারজেন্টে আলাদাভাবে ধুয়ে নিন।', 240),
-    sizes: (product.sizes.length > 0 ? product.sizes : ['স্ট্যান্ডার্ড'])
+    fabric: ensureMinLen(product.fabric, 'Pure cotton and handloom', 120),
+    careNote: ensureMinLen(product.careNote, 'Wash separately using mild detergent.', 240),
+    sizes: (product.sizes.length > 0 ? product.sizes : ['Standard'])
       .slice(0, 10)
       .map((s) => s.trim().slice(0, 50))
       .filter(Boolean),
     colors: (product.colors.length > 0
       ? product.colors
-      : [{ name: 'ডিফল্ট', hex: '#1C1917' }]
+      : [{ name: 'Default', hex: '#1C1917' }]
     )
       .slice(0, 10)
       .map((c) => ({
-        name: c.name.trim().slice(0, 40) || 'রঙ',
+        name: c.name.trim().slice(0, 40) || 'Color',
         hex: sanitizeHex(c.hex, '#1C1917'),
       })),
-    stockStatus: ensureMinLen(product.stockStatus || 'স্টকে আছে', 'স্টকে আছে', 40),
+    stockStatus: ensureMinLen(product.stockStatus || 'In Stock', 'In Stock', 40),
     published: publishNow,
     sortOrder: Math.max(0, Math.min(10000, Number(product.sortOrder ?? 100))),
     updatedAt: serverTimestamp(),
@@ -629,7 +629,7 @@ export function subscribeOrdersAdmin(
               docId: d.id,
               userId: data.userId ? String(data.userId) : undefined,
               orderId: String(data.orderId || d.id),
-              createdAt: createdDate.toLocaleString('bn-BD', {
+              createdAt: createdDate.toLocaleString('en-US', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               }),
@@ -639,7 +639,7 @@ export function subscribeOrdersAdmin(
               areaLabel: String(data.areaLabel || ''),
               address: String(data.address || ''),
               deliveryNote: String(data.deliveryNote || ''),
-              paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+              paymentMethod: String(data.paymentMethod || 'Cash on Delivery'),
               subtotal: Number(data.subtotal || 0),
               discountAmount:
                 typeof data.discountAmount === 'number' ? data.discountAmount : 0,
@@ -894,12 +894,12 @@ export async function createOrderInFirestore(
   const baseDeliveryFee = form.area === 'outside' ? outsideFee : insideFee;
   const deliveryFee = freeThreshold > 0 && subtotal >= freeThreshold ? 0 : baseDeliveryFee;
   const total = Math.max(0, subtotal - discountAmount + deliveryFee);
-  const areaLabel = form.area === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে';
+  const areaLabel = form.area === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka';
   const cleanPhone = form.phone.trim().slice(0, 24);
   const trackingHash = await computeTrackingHash(orderId, cleanPhone);
   const nowMs = Date.now();
   const initialTimeline: OrderTimelineEvent[] = [
-    { atMs: nowMs, label: 'নতুন অর্ডার গৃহীত হয়েছে' },
+    { atMs: nowMs, label: 'New order accepted' },
   ];
   const itemCount = verifiedItems.reduce((s, i) => s + i.quantity, 0);
 
@@ -910,7 +910,7 @@ export async function createOrderInFirestore(
     area: form.area,
     areaLabel,
     address: form.address.trim().slice(0, 300),
-    paymentMethod: 'ক্যাশ অন ডেলিভারি',
+    paymentMethod: 'Cash on Delivery',
     subtotal,
     deliveryFee,
     total,
@@ -970,7 +970,7 @@ export async function createOrderInFirestore(
 
     return {
       orderId,
-      createdAt: new Date().toLocaleString('bn-BD', {
+      createdAt: new Date().toLocaleString('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
       }),
@@ -979,7 +979,7 @@ export async function createOrderInFirestore(
       areaLabel,
       address: form.address.trim(),
       deliveryNote: form.deliveryNote.trim(),
-      paymentMethod: 'ক্যাশ অন ডেলিভারি',
+      paymentMethod: 'Cash on Delivery',
       subtotal,
       discountAmount: discountAmount > 0 ? discountAmount : undefined,
       couponCode: usedCouponQuiz && coupon
@@ -1007,7 +1007,7 @@ export async function updateOrderStatusInFirestore(
 ): Promise<void> {
   const path = `orders/${docId}`;
   const nextTimeline = [
-    { atMs: Date.now(), label: `স্ট্যাটাস: ${status}` },
+    { atMs: Date.now(), label: `Status: ${status}` },
     ...(Array.isArray(currentTimeline) ? currentTimeline : []),
   ].slice(0, 35);
   try {
@@ -1143,7 +1143,7 @@ export function subscribeUserCoupons(
               coinsSpent:
                 typeof data.coinsSpent === 'number' ? data.coinsSpent : undefined,
               claimedAtText: ts?.toDate
-                ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                ? ts.toDate().toLocaleDateString('en-US', { dateStyle: 'medium' })
                 : undefined,
             };
           });
@@ -1179,7 +1179,7 @@ export function subscribeUserOrders(
               docId: d.id,
               userId: data.userId ? String(data.userId) : undefined,
               orderId: String(data.orderId || d.id),
-              createdAt: createdDate.toLocaleString('bn-BD', {
+              createdAt: createdDate.toLocaleString('en-US', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               }),
@@ -1189,7 +1189,7 @@ export function subscribeUserOrders(
               areaLabel: String(data.areaLabel || ''),
               address: String(data.address || ''),
               deliveryNote: String(data.deliveryNote || ''),
-              paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+              paymentMethod: String(data.paymentMethod || 'Cash on Delivery'),
               subtotal: Number(data.subtotal || 0),
               discountAmount:
                 typeof data.discountAmount === 'number' ? data.discountAmount : 0,
@@ -1487,7 +1487,7 @@ export function subscribeAdminEmails(
                 addedByUid: String(data.addedByUid || ''),
                 addedByEmail: String(data.addedByEmail || ''),
                 createdAtText: ts?.toDate
-                  ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                  ? ts.toDate().toLocaleDateString('en-US', { dateStyle: 'medium' })
                   : undefined,
               };
             })
@@ -1637,7 +1637,7 @@ export function subscribePurchaseEntriesAdmin(
                 amount: Math.max(0, Number(data.amount || 0)),
                 createdByUid: String(data.createdByUid || ''),
                 createdAtText: ts?.toDate
-                  ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                  ? ts.toDate().toLocaleDateString('en-US', { dateStyle: 'medium' })
                   : undefined,
               };
             })
@@ -2169,7 +2169,7 @@ export function subscribeSellerOrders(
               docId: d.id,
               userId: data.userId ? String(data.userId) : undefined,
               orderId: String(data.orderId || d.id),
-              createdAt: createdDate.toLocaleString('bn-BD', {
+              createdAt: createdDate.toLocaleString('en-US', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               }),
@@ -2179,7 +2179,7 @@ export function subscribeSellerOrders(
               areaLabel: String(data.areaLabel || ''),
               address: String(data.address || ''),
               deliveryNote: String(data.deliveryNote || ''),
-              paymentMethod: String(data.paymentMethod || 'ক্যাশ অন ডেলিভারি'),
+              paymentMethod: String(data.paymentMethod || 'Cash on Delivery'),
               subtotal: Number(data.subtotal || 0),
               discountAmount:
                 typeof data.discountAmount === 'number' ? data.discountAmount : 0,
@@ -2581,7 +2581,7 @@ export async function saveSellerPromo(
 ): Promise<string> {
   const cleanCode = sanitizePromoCode(promo.code);
   if (cleanCode.length < 3) {
-    throw new Error('প্রমো কোড কমপক্ষে ৩ অক্ষরের (A-Z, 0-9) হতে হবে।');
+    throw new Error('Promo code must be at least 3 characters (A-Z, 0-9) Long.');
   }
   const path = `sellerPromos/${cleanCode}`;
   const discountType = promo.discountType === 'percent' ? 'percent' : 'fixed';
@@ -2697,7 +2697,7 @@ export async function lookupOrderTrackingPublic(
     trackingCode: d.trackingCode ? String(d.trackingCode) : undefined,
     timeline: Array.isArray(d.timeline) ? (d.timeline as OrderTimelineEvent[]) : undefined,
     createdAtText: ts?.toDate
-      ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+      ? ts.toDate().toLocaleDateString('en-US', { dateStyle: 'medium' })
       : undefined,
     updatedAtMs: upd?.toMillis ? upd.toMillis() : undefined,
   };
@@ -2795,7 +2795,7 @@ export async function createManualOrderAdmin(input: {
   const orderId = `MFH-${orderNum}`;
   const docId = `${Date.now()}-${orderId}`;
   const cleanPhone = input.phone.trim().slice(0, 24);
-  const areaLabel = input.area === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে';
+  const areaLabel = input.area === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka';
   const safeItems = input.items.slice(0, 25);
   const subtotal = safeItems.reduce((s, i) => s + i.lineTotal, 0);
   const discountAmount = Math.max(0, Math.min(subtotal, Math.round(input.discountAmount || 0)));
@@ -2804,7 +2804,7 @@ export async function createManualOrderAdmin(input: {
   const trackingHash = await computeTrackingHash(orderId, cleanPhone);
   const status: OrderStatus = input.status || 'নতুন অর্ডার';
   const timeline: OrderTimelineEvent[] = [
-    { atMs: Date.now(), label: input.source === 'incomplete-recovery' ? 'ইনকমপ্লিট অর্ডার থেকে কনফার্ম' : 'ম্যানুয়াল অর্ডার এন্ট্রি' },
+    { atMs: Date.now(), label: input.source === 'incomplete-recovery' ? 'Confirmed from incomplete order' : 'Manual order entry' },
   ];
 
   const payload: Record<string, unknown> = {
@@ -2814,7 +2814,7 @@ export async function createManualOrderAdmin(input: {
     area: input.area,
     areaLabel,
     address: input.address.trim().slice(0, 300),
-    paymentMethod: 'ক্যাশ অন ডেলিভারি',
+    paymentMethod: 'Cash on Delivery',
     subtotal,
     deliveryFee,
     total,
@@ -2848,13 +2848,13 @@ export async function createManualOrderAdmin(input: {
     await batch.commit();
     return {
       orderId,
-      createdAt: new Date().toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }),
+      createdAt: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
       customerName: input.customerName.trim(),
       phone: cleanPhone,
       areaLabel,
       address: input.address.trim(),
       deliveryNote: input.deliveryNote?.trim() || '',
-      paymentMethod: 'ক্যাশ অন ডেলিভারি',
+      paymentMethod: 'Cash on Delivery',
       subtotal,
       discountAmount: discountAmount > 0 ? discountAmount : undefined,
       deliveryFee,
@@ -2893,7 +2893,7 @@ export async function saveIncompleteOrderDraft(draft: {
     phone: cleanPhone,
     area: draft.area,
     address: (draft.address || '').trim().slice(0, 300),
-    itemsSummary: itemsSummary || 'কার্টে পণ্য রয়েছে',
+    itemsSummary: itemsSummary || 'Items in cart',
     cartTotal: Math.max(0, Math.round(draft.cartTotal || 0)),
     status: 'open',
     items: draft.items.slice(0, 25),
@@ -2940,7 +2940,7 @@ export function subscribeIncompleteOrdersAdmin(
                     : 'open',
                 items: Array.isArray(data.items) ? (data.items as OrderItemSummary[]) : undefined,
                 createdAtMs,
-                createdAtText: new Date(createdAtMs).toLocaleString('bn-BD', {
+                createdAtText: new Date(createdAtMs).toLocaleString('en-US', {
                   dateStyle: 'short',
                   timeStyle: 'short',
                 }),
@@ -3008,7 +3008,7 @@ export function subscribeBlockedPhonesAdmin(
                 reason: data.reason ? String(data.reason) : undefined,
                 createdAtMs: ts?.toMillis ? ts.toMillis() : 0,
                 createdAtText: ts?.toDate
-                  ? ts.toDate().toLocaleDateString('bn-BD', { dateStyle: 'medium' })
+                  ? ts.toDate().toLocaleDateString('en-US', { dateStyle: 'medium' })
                   : undefined,
               };
             })
@@ -3024,7 +3024,7 @@ export function subscribeBlockedPhonesAdmin(
 export async function addBlockedPhoneAdmin(phone: string, reason?: string): Promise<void> {
   const phoneKey = normalizePhoneKey(phone);
   if (phoneKey.length < 8) {
-    throw new Error('সঠিক ফোন নম্বর দিন (কমপক্ষে ৮ সংখ্যা)।');
+    throw new Error('Provide a valid phone number (at least 8 digits).');
   }
   const payload: Record<string, unknown> = {
     phoneKey,
@@ -3093,7 +3093,7 @@ export async function saveSearchSynonymAdmin(entry: {
   const safeId = entry.id ? sanitizeId(entry.id) : `syn-${Date.now()}-${randomIntInclusive(100, 999)}`;
   const cleanMatches = entry.matches.map((m) => m.trim().slice(0, 60)).filter(Boolean).slice(0, 30);
   if (!entry.keyword.trim() || cleanMatches.length === 0) {
-    throw new Error('মূল শব্দ এবং অন্তত একটি সমার্থক শব্দ দিন।');
+    throw new Error('Provide a main keyword and at least one synonym.');
   }
   try {
     await setDoc(doc(db, 'searchSynonyms', safeId), {
@@ -3416,12 +3416,12 @@ export const DEFAULT_OPS_ADMIN_CONFIG: OpsAdminConfig = {
   defaultCodPercent: 1,
   telegramEnabled: true,
   defaultCourierName: 'Steadfast',
-  // ডিফল্ট প্ল্যাটফর্ম কমিশন ১০%
+  // Default platform commission 10%
   defaultCommissionRate: 10,
   smsTemplates: {
-    received: 'আসসালামু আলাইকুম {name}, আপনার অর্ডার #{orderId} গৃহীত হয়েছে। মোট বিল ৳{total}।',
-    shipped: 'আপনার অর্ডার #{orderId} কুরিয়ারে পাঠানো হয়েছে। ট্র্যাকিং কোড: {tracking}।',
-    delivered: 'ধন্যবাদ {name}! আপনার অর্ডার #{orderId} সফলভাবে ডেলিভারি সম্পন্ন হয়েছে।',
+    received: 'Assalamu Alaikum {name}, Your order #{orderId} Has been accepted. Total Bill ৳{total}।',
+    shipped: 'Your order #{orderId} Sent to courier. Tracking code: {tracking}।',
+    delivered: 'Thank you {name}! Your order #{orderId} Successfully delivered.',
   },
 };
 
@@ -3553,44 +3553,44 @@ export interface DefaultAdminNoteSeed {
 export const DEFAULT_CONNECTION_NOTES: DefaultAdminNoteSeed[] = [
   {
     id: 'conn-telegram-bot',
-    title: 'Telegram Bot অর্ডার অ্যালার্ট সংযোগ',
+    title: 'Telegram Bot Order alert connection',
     content:
-      'নতুন অর্ডার এলে মোবাইলে/গ্রুপে সাথে সাথে নোটিফিকেশন পেতে পরে Settings > Secrets-এ নিচের ২টি নাম যোগ করতে হবে:\n• TELEGRAM_BOT_TOKEN (@BotFather থেকে নিতে হবে)\n• TELEGRAM_CHAT_ID (আপনার Telegram গ্রুপ বা চ্যাট আইডি)\nসতর্কতা: আসল টোকেন বা গোপন কী কখনো এখানে লিখবেন না।',
+      'To receive instant notifications on mobile/group upon new orders Settings > Secrets-The following 2 names must be added:\n• TELEGRAM_BOT_TOKEN (@BotFather Must be taken from)\n• TELEGRAM_CHAT_ID (Your Telegram Group or chat ID)\nCaution: Never enter your actual token or secret key here.',
     category: 'connection',
   },
   {
     id: 'conn-steadfast-courier',
-    title: 'Steadfast কুরিয়ার অটো-বুকিং API',
+    title: 'Steadfast Courier auto-booking API',
     content:
-      'অ্যাডমিন প্যানেল থেকে এক-ক্লিকে Steadfast কুরিয়ারে পার্সেল বুক করতে পরে Settings > Secrets-এ নিচের ২টি নাম যোগ করতে হবে:\n• STEADFAST_API_KEY (Steadfast মার্চেন্ট প্যানেল থেকে)\n• STEADFAST_SECRET_KEY (Steadfast মার্চেন্ট প্যানেল থেকে)\nএখন আপাতত অর্ডার ট্যাবে ম্যানুয়ালি কুরিয়ার নাম ও ট্র্যাকিং কোড বসিয়ে কাজ চালু রাখা হয়েছে।',
+      'One-click from the admin panel Steadfast Can book parcels with the courier Settings > Secrets-The following 2 names must be added:\n• STEADFAST_API_KEY (Steadfast From the merchant panel)\n• STEADFAST_SECRET_KEY (Steadfast From the merchant panel)\nOperations are currently active by manually entering the courier name and tracking code in the orders tab.',
     category: 'connection',
   },
   {
     id: 'conn-meta-pixel',
-    title: 'Meta / Facebook Pixel আইডি সংযোগ',
+    title: 'Meta / Facebook Pixel ID connection',
     content:
-      'ফেসবুক অ্যাড ট্র্যাকিংয়ের (ViewContent, AddToCart, Purchase) জন্য Facebook Events Manager / Ads Manager থেকে Pixel ID নিয়ে পরে যুক্ত করতে হবে।',
+      'Of Facebook ad tracking (ViewContent, AddToCart, Purchase) for Facebook Events Manager / Ads Manager from Pixel ID To be added later.',
     category: 'connection',
   },
   {
     id: 'conn-google-analytics',
-    title: 'Google Analytics 4 (GA4) সংযোগ',
+    title: 'Google Analytics 4 (GA4) Connection',
     content:
-      'ভিজিটর ও বিক্রির রিপোর্ট ট্র্যাক করতে Google Analytics থেকে Measurement ID (G-XXXXXXXXXX ফরম্যাটে) নিয়ে পরে যুক্ত করতে হবে।',
+      'To track visitor and sales reports Google Analytics from Measurement ID (G-XXXXXXXXXX Format) to be added later.',
     category: 'connection',
   },
   {
     id: 'conn-steadfast-webhook',
-    title: 'Steadfast ডেলিভারি Webhook টোকেন (৭ দিনের কাউন্টডাউন)',
+    title: 'Steadfast Delivery Webhook Token (7-day countdown)',
     content:
-      'Steadfast থেকে অটো ডেলিভারি সিগন্যাল পেয়ে ৭ দিনের রিটার্ন কাউন্টডাউন চালু করতে Render / Settings > Secrets-এ STEADFAST_WEBHOOK_TOKEN এবং DEFAULT_COMMISSION_PERCENT=10 যোগ করুন। Webhook URL: /api/webhooks/steadfast',
+      'Steadfast To receive auto-delivery signal from and start the 7-day return countdown Render / Settings > Secrets-To STEADFAST_WEBHOOK_TOKEN and DEFAULT_COMMISSION_PERCENT=10 Add. Webhook URL: /api/webhooks/steadfast',
     category: 'connection',
   },
   {
     id: 'conn-search-console',
-    title: 'Google Search Console ভেরিফিকেশন (ঐচ্ছিক)',
+    title: 'Google Search Console Verification (optional)',
     content:
-      'গুগলে ওয়েবসাইটটি দ্রুত ইনডেক্স করতে Search Console থেকে Verification Meta Token নিয়ে “SEO ও গুগল সার্চ” ট্যাবে বসানো যাবে।',
+      'To index the website quickly on Google Search Console from Verification Meta Token To “SEO And Google Search” Can be placed in the tab.',
     category: 'connection',
   },
 ];
@@ -3660,7 +3660,7 @@ export async function saveAdminNote(
   const cleanTitle = note.title.trim().slice(0, 140);
   const cleanContent = note.content.trim().slice(0, 2000);
   if (cleanTitle.length < 2) {
-    throw new Error('নোটের শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে।');
+    throw new Error('Note title must be at least 2 characters.');
   }
 
   try {
@@ -3748,11 +3748,11 @@ export async function seedDefaultConnectionNotesAdmin(
 }
 
 // =========================================================
-// সেলার লেজার ও পেআউট সিস্টেম (আসল টাকা ওয়েবসাইটে জমা থাকে না)
-// ১. কমিশন (ডিফল্ট ১০%) কেটে সেলারের নিট প্রাপ্য টাকা হিসাব হয়
-// ২. ডেলিভারির পর ৭ দিনের রিটার্ন পিরিয়ড কাউন্টডাউন চলে
-// ৩. অভিযোগ থাকলে Dispute Lock দিয়ে পেমেন্ট আটকানো যায়
-// ৪. Paid করে দিলে স্থায়ীভাবে লক থাকে — দুবার টাকা দেওয়া অসম্ভব
+// Seller ledger and payout system (actual funds are not held on the website)
+// 1. Commission (default 10%) is deducted to calculate the seller's net receivable amount
+// 2. A 7-day return period countdown runs after delivery
+// 3. In case of disputes Dispute Lock Payments can be held using
+// 4. Paid Permanently locked once completed — duplicate payment is impossible
 // =========================================================
 
 export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -3761,7 +3761,7 @@ export function makeSellerLedgerId(orderDocId: string, sellerId: string): string
   return `${sanitizeId(orderDocId)}__${sanitizeId(sellerId)}`;
 }
 
-// কমিশন (যেমন ১০%) কেটে সেলারের নিট প্রাপ্য টাকা বের করার ফাংশন
+// Function to deduct commission (e.g., 10%) and calculate the seller's net receivable
 export function calculateLedgerAmounts(
   grossAmount: number,
   commissionRate: number,
@@ -3778,7 +3778,7 @@ export function calculateLedgerAmounts(
   };
 }
 
-// বর্তমান সময় অনুযায়ী অর্ডারটি এখন ৭ দিনের হোল্ডে নাকি টাকা পাওয়ার যোগ্য তা নির্ধারণ করে
+// Determines whether an order is currently under a 7-day hold or eligible for payout based on current time
 export function computeEffectiveLedgerStatus(
   entry: SellerLedgerEntry,
   nowMs: number = Date.now(),
@@ -3853,7 +3853,7 @@ function mapSellerLedgerDoc(docId: string, data: Record<string, unknown>): Selle
   };
 }
 
-// অ্যাডমিন প্যানেলের জন্য সব সেলারের লেজার রিয়েল-টাইমে লোড করা
+// Real-time loading of all seller ledgers for the admin panel
 export function subscribeSellerLedgersAdmin(
   onData: (entries: SellerLedgerEntry[]) => void,
   onError?: (err: Error) => void,
@@ -3880,7 +3880,7 @@ export function subscribeSellerLedgersAdmin(
   );
 }
 
-// সেলারের নিজের প্যানেলের জন্য শুধু তার নিজস্ব লেজার রেকর্ড লোড করা
+// Loading only the seller's own ledger records for their personal panel
 export function subscribeMySellerLedgers(
   sellerUid: string,
   onData: (entries: SellerLedgerEntry[]) => void,
@@ -3909,7 +3909,7 @@ export function subscribeMySellerLedgers(
   );
 }
 
-// সেলার "Ready to Ship" বাটনে ক্লিক করলে লেজার তৈরি বা শিপমেন্ট তথ্য আপডেট করা
+// Seller "Ready to Ship" Clicking the button to create a ledger or update shipment information
 export async function upsertSellerLedgerOnReadyToShip(input: {
   orderDocId: string;
   orderId: string;
@@ -3933,7 +3933,7 @@ export async function upsertSellerLedgerOnReadyToShip(input: {
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const existing = snap.data() as Record<string, unknown>;
-      // আগে থেকে Paid বা Dispute Lock থাকলে আর পরিবর্তন করা যাবে না
+      // From before Paid or Dispute Lock Cannot be changed if present
       if (existing.payoutStatus === 'paid' || existing.disputeLocked === true) {
         return ledgerId;
       }
@@ -3977,7 +3977,7 @@ export async function upsertSellerLedgerOnReadyToShip(input: {
   }
 }
 
-// অ্যাডমিন কোনো অর্ডারের জন্য ম্যানুয়ালি লেজার তৈরি করতে চাইলে
+// If the admin wishes to manually create a ledger for any order
 export async function createLedgerFromOrderAdmin(input: {
   order: StoredOrder;
   sellerId: string;
@@ -3987,7 +3987,7 @@ export async function createLedgerFromOrderAdmin(input: {
   const { order, sellerId, sellerName, commissionRate } = input;
   const safeSellerId = sanitizeId(sellerId || OFFICIAL_SELLER_ID);
   const ledgerId = makeSellerLedgerId(order.docId, safeSellerId);
-  // পুরোনো অর্ডারের আইটেমে sellerId না থাকলে সেগুলো অফিশিয়াল স্টোরের হিসেবে ধরা হবে
+  // In older order items sellerId If absent, they will be treated as official store items
   const matchedItems = order.items.filter((i) => {
     const itemSeller = i.sellerId ? sanitizeId(i.sellerId) : OFFICIAL_SELLER_ID;
     return itemSeller === safeSellerId;
@@ -4033,7 +4033,7 @@ export async function createLedgerFromOrderAdmin(input: {
   }
 }
 
-// Steadfast ডেলিভারি সিগন্যাল (Webhook) এলে ৭ দিনের রিটার্ন পিরিয়ড কাউন্টডাউন শুরু করা
+// Steadfast Delivery Signal (Webhook) Starting the 7-day return period countdown upon arrival
 export async function recordLedgerDeliveryAndStartHold(
   ledgerId: string,
   deliveredAtMs: number = Date.now(),
@@ -4046,7 +4046,7 @@ export async function recordLedgerDeliveryAndStartHold(
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const data = snap.data() as Record<string, unknown>;
-    // আগে থেকে Paid হয়ে থাকলে কোনো পরিবর্তন হবে না
+    // From before Paid No changes will be made if already completed
     if (data.payoutStatus === 'paid') return;
 
     if (shipmentStatus === 'returned' || shipmentStatus === 'cancelled') {
@@ -4055,8 +4055,8 @@ export async function recordLedgerDeliveryAndStartHold(
         disputeLocked: true,
         disputeReason:
           shipmentStatus === 'returned'
-            ? 'কুরিয়ার থেকে পার্সেল রিটার্ন হিসেবে মার্ক হয়েছে।'
-            : 'কুরিয়ার থেকে অর্ডার বাতিল হিসেবে মার্ক হয়েছে।',
+            ? 'Parcel marked as returned by courier.'
+            : 'Order marked as cancelled by courier.',
         disputeLockedAtMs: Date.now(),
         payoutStatus: 'disputed',
         updatedAt: serverTimestamp(),
@@ -4077,7 +4077,7 @@ export async function recordLedgerDeliveryAndStartHold(
   }
 }
 
-// ৭ দিনের মধ্যে রিটার্ন/অভিযোগ হলে অ্যাডমিন এই ফাংশন দিয়ে অর্ডার লক/আনলক করবেন
+// In case of returns/disputes within 7 days, the admin will lock/unlock the order using this function
 export async function toggleLedgerDisputeLock(
   ledgerId: string,
   lock: boolean,
@@ -4086,16 +4086,16 @@ export async function toggleLedgerDisputeLock(
   const ref = doc(db, 'sellerLedgers', ledgerId);
   try {
     const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('লেজার রেকর্ড পাওয়া যায়নি।');
+    if (!snap.exists()) throw new Error('Ledger record not found.');
     const data = snap.data() as Record<string, unknown>;
     if (data.payoutStatus === 'paid') {
-      throw new Error('এই অর্ডারের টাকা ইতোমধ্যে পরিশোধ করা হয়েছে, লক করা যাবে না।');
+      throw new Error('This order\'s payment has already been disbursed, cannot be locked.');
     }
 
     if (lock) {
       await updateDoc(ref, {
         disputeLocked: true,
-        disputeReason: reason.trim().slice(0, 500) || 'কাস্টমারের রিটার্ন বা অভিযোগ পর্যালোচনাধীন।',
+        disputeReason: reason.trim().slice(0, 500) || 'Customer return or dispute is under review.',
         disputeLockedAtMs: Date.now(),
         payoutStatus: 'disputed',
         updatedAt: serverTimestamp(),
@@ -4120,7 +4120,7 @@ export async function toggleLedgerDisputeLock(
   }
 }
 
-// ৭ দিন শেষ হলে বাইরে ব্যাংক/বিকাশে টাকা পাঠিয়ে TxnID বসিয়ে স্থায়ীভাবে Paid করা
+// After 7 days, send funds via bank/bKash and TxnID Enter to permanently Paid Do
 export async function markSellerLedgerPaid(input: {
   ledgerId: string;
   txnId: string;
@@ -4130,20 +4130,20 @@ export async function markSellerLedgerPaid(input: {
 }): Promise<void> {
   const cleanTxn = input.txnId.trim().slice(0, 120);
   if (cleanTxn.length < 4) {
-    throw new Error('সঠিক ট্রানজেকশন আইডি (TxnID) লিখুন (কমপক্ষে ৪ অক্ষর)।');
+    throw new Error('Valid transaction ID (TxnID) Enter (at least 4 characters).');
   }
 
   const ref = doc(db, 'sellerLedgers', input.ledgerId);
   try {
     const snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error('লেজার রেকর্ড পাওয়া যায়নি।');
+    if (!snap.exists()) throw new Error('Ledger record not found.');
     const data = snap.data() as Record<string, unknown>;
-    // ডাবল পেমেন্ট রোধ: UI এবং Firestore Rule — দুই জায়গাতেই এই নিরাপত্তা আছে
+    // Prevent duplicate payments: UI and Firestore Rule — This security is active in both places
     if (data.payoutStatus === 'paid') {
-      throw new Error('এই অর্ডারের টাকা ইতোমধ্যে পরিশোধ করা হয়েছে (ডাবল পেমেন্ট ব্লক করা হয়েছে)।');
+      throw new Error('This order\'s payment has already been processed (duplicate payment blocked).');
     }
     if (data.disputeLocked === true) {
-      throw new Error('অর্ডারটি অভিযোগের কারণে লক আছে! আগে লক খুলুন।');
+      throw new Error('Order is locked due to a dispute! Please unlock first.');
     }
 
     await updateDoc(ref, {
@@ -4160,7 +4160,7 @@ export async function markSellerLedgerPaid(input: {
   }
 }
 
-// সব সেলার লেজার হিসাব এক ক্লিকে CSV ফাইল হিসেবে ডাউনলোড (বাংলা লেখার জন্য UTF-8 BOM সহ)
+// All seller ledger calculations in one click CSV Download as file (for Bengali text UTF-8 BOM With)
 export function exportSellerLedgersCsv(
   entries: SellerLedgerEntry[],
   lang: 'bn' | 'en' = 'bn',
@@ -4176,24 +4176,24 @@ export function exportSellerLedgersCsv(
   const headers =
     lang === 'bn'
       ? [
-          'অর্ডার আইডি',
-          'সেলার নাম',
-          'ক্রেতার নাম',
-          'ক্রেতার ফোন',
-          'মোট দাম (টাকা)',
-          'কমিশন হার (%)',
-          'কমিশন (টাকা)',
-          'সেলার নিট প্রাপ্য (টাকা)',
-          'শিপমেন্ট অবস্থা',
-          'ট্র্যাকিং কোড',
-          'ডেলিভারি তারিখ',
-          '৭ দিন পূর্ণ হওয়ার তারিখ',
-          'ডিসপিউট লক',
-          'লকের কারণ',
-          'পেআউট অবস্থা',
-          'পেমেন্ট মাধ্যম',
+          'Order ID',
+          'Seller Name',
+          'Customer Name',
+          'Customer Phone',
+          'Total Price)',
+          'Commission Rate (%)',
+          'Commission Amount)',
+          'Seller Net Receivable)',
+          'Shipment Status',
+          'Tracking code',
+          'Delivery Date',
+          '7-Day Completion Date',
+          'Dispute Lock',
+          'Reason for Lock',
+          'Payout Status',
+          'Payment Method',
           'TxnID',
-          'পরিশোধের তারিখ',
+          'Payment Date',
         ]
       : [
           'Order ID',
@@ -4233,7 +4233,7 @@ export function exportSellerLedgersCsv(
       e.trackingCode,
       fmtDate(e.deliveredAtMs),
       fmtDate(e.holdUntilMs),
-      e.disputeLocked ? (lang === 'bn' ? 'হ্যাঁ (লক)' : 'YES') : lang === 'bn' ? 'না' : 'NO',
+      e.disputeLocked ? (lang === 'bn' ? 'Yes (Locked)' : 'YES') : lang === 'bn' ? 'No' : 'NO',
       e.disputeReason || '',
       effStatus,
       e.payoutMethod || '',
@@ -4244,7 +4244,7 @@ export function exportSellerLedgersCsv(
       .join(',');
   });
 
-  // \uFEFF (UTF-8 BOM) যোগ করা হয় যাতে Microsoft Excel-এ বাংলা লেখা না ভাঙে
+  // \uFEFF (UTF-8 BOM) Added so that Microsoft Excel-Bengali text does not break
   const csvContent = '\uFEFF' + [headers.map(escapeCell).join(','), ...rows].join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

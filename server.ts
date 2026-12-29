@@ -84,7 +84,7 @@ const DEFAULT_SEO_SNAPSHOT: SeoSnapshot = {
   seoDescription:
     'Shop handwoven Dhakai Jamdani sarees, embroidered 3-piece sets, Panjabis, kids clothing & toys, electronics, beauty, bags, and cotton bedsheets at Mallika Fashion House A to Z.',
   seoKeywords:
-    'Mallika Fashion House A to Z, Mallika Fashion House, মল্লিকা ফ্যাশন হাউস A to Z, online shopping Bangladesh, Dhakai Jamdani saree, three piece Bangladesh, kids wear, electronics, Panjabi, cotton bedsheet',
+    'Mallika Fashion House A to Z, Mallika Fashion House, Mallika Fashion House A to Z, online shopping Bangladesh, Dhakai Jamdani saree, three piece Bangladesh, kids wear, electronics, Panjabi, cotton bedsheet',
   googleSiteVerification: '',
   googleVerificationFile: '',
   products: PRODUCTS.filter((p) => p.published !== false).map((p) => ({
@@ -336,9 +336,9 @@ function injectSeoIntoHtml(
         name: snapshot.storeName,
         alternateName: [
           'Mallika Fashion House A to Z',
-          'মল্লিকা ফ্যাশন হাউস A to Z',
+          'Mallika Fashion House A to Z',
           'Mallika Fashion House',
-          'মল্লিকা ফ্যাশন হাউস',
+          'Mallika Fashion House',
         ],
         url: baseUrl,
         logo: toAbsoluteUrl(baseUrl, '/assets/aistudio/FB_IMG_1796660949185_70f0e639.jpg'),
@@ -359,7 +359,7 @@ function injectSeoIntoHtml(
         name: snapshot.storeName,
         alternateName: [
           'Mallika Fashion House A to Z',
-          'মল্লিকা ফ্যাশন হাউস A to Z',
+          'Mallika Fashion House A to Z',
           'Mallika Fashion House',
         ],
         url: baseUrl,
@@ -385,7 +385,7 @@ function injectSeoIntoHtml(
               '@type': 'Offer',
               priceCurrency: 'BDT',
               price: p.price,
-              availability: p.stockStatus.includes('শেষ')
+              availability: p.stockStatus.includes('Ended')
                 ? 'https://schema.org/OutOfStock'
                 : 'https://schema.org/InStock',
             },
@@ -438,15 +438,15 @@ async function verifyAdminIdToken(
   | { ok: false; error: string }
 > {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return { ok: false, error: 'অ্যাডমিন অনুমোদন টোকেন পাওয়া যায়নি।' };
+    return { ok: false, error: 'Admin authorization token not found.' };
   }
   if (!FIREBASE_CONFIG?.apiKey) {
-    return { ok: false, error: 'Firebase কনফিগারেশন পাওয়া যায়নি।' };
+    return { ok: false, error: 'Firebase Configuration not found.' };
   }
 
   const idToken = authHeader.slice('Bearer '.length).trim();
   if (!idToken) {
-    return { ok: false, error: 'অবৈধ টোকেন।' };
+    return { ok: false, error: 'Invalid token.' };
   }
 
   try {
@@ -461,7 +461,7 @@ async function verifyAdminIdToken(
     );
 
     if (!lookupRes.ok) {
-      return { ok: false, error: 'অ্যাডমিন সেশন যাচাই করা যায়নি। পুনরায় লগইন করুন।' };
+      return { ok: false, error: 'Unable to verify admin session. Please log in again.' };
     }
 
     const lookupData = (await lookupRes.json()) as {
@@ -474,7 +474,7 @@ async function verifyAdminIdToken(
 
     const user = lookupData.users?.[0];
     if (!user?.localId || !user.emailVerified) {
-      return { ok: false, error: 'যাচাইকৃত ইমেইলসহ লগইন প্রয়োজন।' };
+      return { ok: false, error: 'Login with verified email is required.' };
     }
 
     const normalizedEmail = (user.email || '').trim().toLowerCase();
@@ -504,9 +504,9 @@ async function verifyAdminIdToken(
       return { ok: true, uid: user.localId, email: normalizedEmail, isMainOwner: false };
     }
 
-    return { ok: false, error: 'এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই।' };
+    return { ok: false, error: 'This account does not have admin privileges.' };
   } catch {
-    return { ok: false, error: 'অ্যাডমিন যাচাইকরণে সমস্যা হয়েছে।' };
+    return { ok: false, error: 'An error occurred during admin verification.' };
   }
 }
 
@@ -518,7 +518,7 @@ async function verifyAdminOrSellerIdToken(
     return { ok: true, uid: adminCheck.uid, role: 'admin' };
   }
   if (!authHeader || !authHeader.startsWith('Bearer ') || !FIREBASE_CONFIG?.apiKey) {
-    return { ok: false, error: 'অ্যাডমিন বা অনুমোদিত সেলার লগইন প্রয়োজন।' };
+    return { ok: false, error: 'Admin or authorized seller login required.' };
   }
   const idToken = authHeader.slice('Bearer '.length).trim();
   try {
@@ -532,14 +532,14 @@ async function verifyAdminOrSellerIdToken(
       },
     );
     if (!lookupRes.ok) {
-      return { ok: false, error: 'লগইন সেশন যাচাই করা যায়নি।' };
+      return { ok: false, error: 'Unable to verify login session.' };
     }
     const lookupData = (await lookupRes.json()) as {
       users?: { localId?: string; emailVerified?: boolean }[];
     };
     const user = lookupData.users?.[0];
     if (!user?.localId || !user.emailVerified) {
-      return { ok: false, error: 'যাচাইকৃত ইমেইলসহ লগইন প্রয়োজন।' };
+      return { ok: false, error: 'Login with verified email is required.' };
     }
     const sellerDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId)}/databases/${encodeURIComponent(FIREBASE_CONFIG.firestoreDatabaseId)}/documents/sellers/${encodeURIComponent(user.localId)}`;
     const sellerRes = await fetch(sellerDocUrl, {
@@ -547,7 +547,7 @@ async function verifyAdminOrSellerIdToken(
       signal: AbortSignal.timeout(8000),
     });
     if (!sellerRes.ok) {
-      return { ok: false, error: 'ছবি আপলোডের জন্য অনুমোদিত সেলার বা অ্যাডমিন অ্যাকাউন্ট প্রয়োজন।' };
+      return { ok: false, error: 'An authorized seller or admin account is required to upload images.' };
     }
     const sellerDoc = (await sellerRes.json()) as {
       fields?: Record<string, { stringValue?: string }>;
@@ -556,9 +556,9 @@ async function verifyAdminOrSellerIdToken(
     if (status === 'approved') {
       return { ok: true, uid: user.localId, role: 'seller' };
     }
-    return { ok: false, error: 'আপনার শপটি এখনো অ্যাডমিন কর্তৃক অনুমোদিত হয়নি।' };
+    return { ok: false, error: 'Your boutique has not been approved by the admin yet.' };
   } catch {
-    return { ok: false, error: 'সেলার যাচাইকরণে সমস্যা হয়েছে।' };
+    return { ok: false, error: 'An error occurred during seller verification.' };
   }
 }
 
@@ -661,7 +661,7 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
       const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
       res.setHeader('Retry-After', String(retryAfterSec));
       res.status(429).json({
-        error: 'অতিরিক্ত অনুরোধ পাঠানো হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+        error: 'Too many requests sent. Please try again shortly.',
       });
       return;
     }
@@ -735,7 +735,7 @@ async function startServer() {
       res.json({ ok: true });
     } catch (err) {
       console.error('SEO cache refresh error:', err);
-      res.status(500).json({ error: 'SEO ক্যাশ রিফ্রেশ করা যায়নি।' });
+      res.status(500).json({ error: 'SEO Unable to refresh cache.' });
     }
   });
 
@@ -872,7 +872,7 @@ async function startServer() {
       const ai = getGeminiClient();
       if (!ai) {
         res.status(503).json({
-          error: 'অনুবাদ সেবা চালানোর জন্য GEMINI_API_KEY কনফিগার করা নেই।',
+          error: 'To run the translation service GEMINI_API_KEY Not configured.',
         });
         return;
       }
@@ -1002,8 +1002,8 @@ async function startServer() {
         rawMessage.includes('timed out');
       res.status(isBusy ? 503 : 500).json({
         error: isBusy
-          ? 'অনুবাদ সার্ভার সাময়িকভাবে ব্যস্ত রয়েছে, অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।'
-          : 'অনুবাদ প্রক্রিয়ায় সমস্যা হয়েছে।',
+          ? 'Translation server is temporarily busy, please try again shortly.'
+          : 'An error occurred during the translation process.',
       });
     }
   });
@@ -1025,7 +1025,7 @@ async function startServer() {
       try {
         const { dataUrl } = (req.body || {}) as { dataUrl?: string };
         if (!dataUrl || typeof dataUrl !== 'string') {
-          res.status(400).json({ error: 'ছবির ডাটা পাওয়া যায়নি।' });
+          res.status(400).json({ error: 'Image data not found.' });
           return;
         }
 
@@ -1034,7 +1034,7 @@ async function startServer() {
         );
         if (!match) {
           res.status(400).json({
-            error: 'শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।',
+            error: 'Only JPG, PNG or WebP Image can be uploaded.',
           });
           return;
         }
@@ -1042,21 +1042,21 @@ async function startServer() {
         const buffer = Buffer.from(match[2], 'base64');
         if (buffer.length === 0 || buffer.length > 2.5 * 1024 * 1024) {
           res.status(400).json({
-            error: 'ছবির আকার ২.৫ মেগাবাইটের মধ্যে হতে হবে।',
+            error: 'Image size must be within 2.5 MB.',
           });
           return;
         }
 
         const ext = detectImageExtension(buffer);
         if (!ext) {
-          res.status(400).json({ error: 'অকার্যকর ছবির ফরম্যাট।' });
+          res.status(400).json({ error: 'Invalid image format.' });
           return;
         }
 
         const filename = `mfh-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
         const resolvedPath = path.resolve(UPLOADS_DIR, filename);
         if (!resolvedPath.startsWith(UPLOADS_DIR + path.sep)) {
-          res.status(400).json({ error: 'অকার্যকর ফাইল পাথ।' });
+          res.status(400).json({ error: 'Invalid file path.' });
           return;
         }
 
@@ -1064,7 +1064,7 @@ async function startServer() {
         res.status(201).json({ url: `/uploads/${filename}` });
       } catch (err) {
         console.error('Upload image API error:', err);
-        res.status(500).json({ error: 'ছবি সংরক্ষণ করতে সমস্যা হয়েছে।' });
+        res.status(500).json({ error: 'Failed to save image.' });
       }
     },
   );
@@ -1102,7 +1102,7 @@ async function startServer() {
 
       if (!safeOccasion && !safePreference) {
         res.status(400).json({
-          error: 'অনুগ্রহ করে অন্তত উপলক্ষ বা পছন্দের বিবরণ লিখুন।',
+          error: 'Please provide at least the occasion or preference details.',
         });
         return;
       }
@@ -1111,7 +1111,7 @@ async function startServer() {
       if (!ai) {
         res.status(503).json({
           error:
-            'এআই পরামর্শক চালানোর জন্য GEMINI_API_KEY কনফিগার করা নেই। Settings > Secrets প্যানেল থেকে কী যাচাই করুন।',
+            'To run the AI consultant GEMINI_API_KEY Not configured. Settings > Secrets Verify the key from the panel.',
         });
         return;
       }
@@ -1147,7 +1147,7 @@ Customer request (Reply strictly in ${targetLang}):
 - Budget: ${safeBudget || 'Flexible'}
 - Preferences: ${safePreference || 'Not specified'}
 
-Current "Mallika Fashion House A to Z" (মল্লিকা ফ্যাশন হাউস A to Z) catalog:
+Current "Mallika Fashion House A to Z" (Mallika Fashion House A to Z) catalog:
 ${JSON.stringify(catalogSummary, null, 2)}
 `;
 
@@ -1167,7 +1167,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
             ai.interactions.create({
               model,
               input: userQuery,
-              system_instruction: `You are a refined, experienced fashion & marketplace stylist for "Mallika Fashion House A to Z" (মল্লিকা ফ্যাশন হাউস A to Z). Select 2 to 3 best-matching products strictly from the provided catalog (productId must match an exact catalog id). Write your entire response naturally and fluently in ${targetLang}, including realistic color, fabric, and pairing tips.`,
+              system_instruction: `You are a refined, experienced fashion & marketplace stylist for "Mallika Fashion House A to Z" (Mallika Fashion House A to Z). Select 2 to 3 best-matching products strictly from the provided catalog (productId must match an exact catalog id). Write your entire response naturally and fluently in ${targetLang}, including realistic color, fabric, and pairing tips.`,
               generation_config: { thinking_level: thinkingLevel },
               response_format: {
                 type: 'text',
@@ -1252,8 +1252,8 @@ ${JSON.stringify(catalogSummary, null, 2)}
         rawMessage.includes('timed out');
       res.status(isBusy ? 503 : 500).json({
         error: isBusy
-          ? 'এআই পরামর্শক সার্ভার এই মুহূর্তে অতিরিক্ত ব্যস্ত রয়েছে, অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।'
-          : 'এই মুহূর্তে এআই পরামর্শ তৈরি করা যায়নি, অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+          ? 'The AI consultant server is currently busy, please try again in a few seconds.'
+          : 'Unable to generate AI recommendations at this moment, please try again shortly.',
       });
     }
   });
@@ -1292,13 +1292,13 @@ ${JSON.stringify(catalogSummary, null, 2)}
 
     if (safeName.length < 2 || safePhone.length < 6 || safeAddress.length < 4) {
       res.status(400).json({
-        error: 'ক্রেতার নাম, ফোন নম্বর এবং সম্পূর্ণ ঠিকানা আবশ্যক।',
+        error: 'Customer name, phone number, and complete address are required.',
       });
       return;
     }
 
     if (!Array.isArray(items) || items.length === 0 || items.length > 25) {
-      res.status(400).json({ error: 'কার্টে সঠিক সংখ্যক পণ্য নেই (১ থেকে ২৫)।' });
+      res.status(400).json({ error: 'Invalid quantity of items in cart (1 to 25).' });
       return;
     }
 
@@ -1308,13 +1308,13 @@ ${JSON.stringify(catalogSummary, null, 2)}
 
     for (const item of items) {
       if (!item || typeof item.productId !== 'string') {
-        res.status(400).json({ error: 'অকার্যকর পণ্য পাওয়া গেছে।' });
+        res.status(400).json({ error: 'Invalid product found.' });
         return;
       }
       const product = productMap.get(item.productId);
       const qty = Math.max(1, Math.min(50, Math.floor(Number(item.quantity) || 1)));
       if (!product) {
-        res.status(400).json({ error: 'অকার্যকর পণ্য পাওয়া গেছে।' });
+        res.status(400).json({ error: 'Invalid product found.' });
         return;
       }
       const safeSize =
@@ -1346,16 +1346,16 @@ ${JSON.stringify(catalogSummary, null, 2)}
     const orderNum = crypto.randomInt(1000, 10000);
     const confirmation = {
       orderId: `MFH-${orderNum}`,
-      createdAt: new Date().toLocaleString('bn-BD', {
+      createdAt: new Date().toLocaleString('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
       }),
       customerName: safeName,
       phone: safePhone,
-      areaLabel: safeArea === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকার ভেতরে',
+      areaLabel: safeArea === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka',
       address: safeAddress,
       deliveryNote: safeNote,
-      paymentMethod: 'ক্যাশ অন ডেলিভারি',
+      paymentMethod: 'Cash on Delivery',
       subtotal,
       deliveryFee,
       total,
@@ -1454,7 +1454,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
       res.json({
         allowed: false,
         reason: 'phone-limit',
-        message: 'এই মোবাইল নম্বর থেকে গত ১ ঘণ্টায় সর্বোচ্চ সীমার অর্ডার করা হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+        message: 'Maximum order limit reached for this mobile number in the past hour. Please try again shortly.',
         count: phoneHits.length,
         limit: maxCap,
       });
@@ -1465,7 +1465,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
       res.json({
         allowed: false,
         reason: 'ip-limit',
-        message: 'অতিরিক্ত অর্ডার অনুরোধ শনাক্ত হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+        message: 'Excessive order requests detected. Please try again shortly.',
         count: ipHits.length,
         limit: ipCap,
       });
@@ -1509,13 +1509,13 @@ ${JSON.stringify(catalogSummary, null, 2)}
     }
 
     const message = [
-      `<b>🛍️ নতুন অর্ডার — Mallika Fashion House</b>`,
-      `অর্ডার আইডি: <b>${escapeTelegramHtml(orderId)}</b>`,
-      `ক্রেতা: ${escapeTelegramHtml(customerName)}`,
-      `ফোন: <code>${escapeTelegramHtml(phone || 'N/A')}</code>`,
-      `এলাকা: ${escapeTelegramHtml(areaLabel || 'N/A')}`,
-      `আইটেম: ${itemCount} টি | মোট বিল: <b>৳${total.toLocaleString('en-US')}</b>`,
-      `সোর্স: ${escapeTelegramHtml(source)}`,
+      `<b>🛍️ New Order — Mallika Fashion House</b>`,
+      `Order ID: <b>${escapeTelegramHtml(orderId)}</b>`,
+      `Customer: ${escapeTelegramHtml(customerName)}`,
+      `Phone: <code>${escapeTelegramHtml(phone || 'N/A')}</code>`,
+      `Region: ${escapeTelegramHtml(areaLabel || 'N/A')}`,
+      `Item: ${itemCount} items | Total Bill: <b>৳${total.toLocaleString('en-US')}</b>`,
+      `Source: ${escapeTelegramHtml(source)}`,
     ].join('\n');
 
     const result = await sendTelegramMessage(message);
@@ -1529,7 +1529,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
       return;
     }
     const result = await sendTelegramMessage(
-      `<b>✅ টেস্ট অ্যালার্ট সফল!</b>\nMallika Fashion House A to Z অ্যাডমিন প্যানেল থেকে টেলিগ্রাম নোটিফিকেশন সঠিকভাবে সংযুক্ত আছে।`,
+      `<b>✅ Test alert successful!</b>\nMallika Fashion House A to Z Telegram notifications are successfully connected from the admin panel.`,
     );
     res.json({ ok: result.sent, ...result });
   });
@@ -1565,7 +1565,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
         ok: false,
         configured: false,
         mode: 'manual',
-        message: 'Steadfast API কী সার্ভার সেটিংসে কনফিগার করা হয়নি। ম্যানুয়ালি ট্র্যাকিং কোড বসান।',
+        message: 'Steadfast API Key is not configured in server settings. Enter tracking code manually.',
       });
       return;
     }
@@ -1587,7 +1587,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : '';
 
     if (!invoice || !recipientName || recipientPhone.length < 10 || recipientAddress.length < 5) {
-      res.status(400).json({ ok: false, configured: true, error: 'অর্ডার ইনভয়েস, নাম, সঠিক ফোন ও ঠিকানা আবশ্যক।' });
+      res.status(400).json({ ok: false, configured: true, error: 'Order invoice, name, valid phone, and address are required.' });
       return;
     }
 
@@ -1618,7 +1618,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
         res.status(502).json({
           ok: false,
           configured: true,
-          error: json.message || 'Steadfast বুকিং ব্যর্থ হয়েছে।',
+          error: json.message || 'Steadfast Booking failed.',
         });
         return;
       }
@@ -1633,14 +1633,14 @@ ${JSON.stringify(catalogSummary, null, 2)}
       res.status(502).json({
         ok: false,
         configured: true,
-        error: 'কুরিয়ার সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।',
+        error: 'Could not connect to the courier server.',
       });
     }
   });
 
   // =========================================================
-  // সেলার Ready to Ship + Steadfast কুরিয়ার API + Webhook সিঙ্ক
-  // Render বা AI Studio-তে শুধু Environment Variable বসালেই লাইভ কাজ করবে
+  // Seller Ready to Ship + Steadfast Courier API + Webhook Sync
+  // Render or AI Studio-Only in Environment Variable Entering this will make it live
   // =========================================================
   const WEBHOOK_QUEUE_FILE = path.resolve(UPLOADS_DIR, '.steadfast-webhook-events.json');
   const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -1677,15 +1677,15 @@ ${JSON.stringify(catalogSummary, null, 2)}
       fs.writeFileSync(tmp, JSON.stringify(events.slice(-200), null, 2), 'utf8');
       fs.renameSync(tmp, WEBHOOK_QUEUE_FILE);
     } catch {
-      // লোকাল ডিস্ক রাইট ব্যর্থ হলেও সার্ভার ক্র্যাশ করবে না
+      // The server will not crash even if local disk write fails
     }
   }
 
-  // সেলার/অ্যাডমিনের Ready-to-Ship রিকোয়েস্টের রেট লিমিট
+  // Seller/Admin's Ready-to-Ship Request rate limit
   const sellerShipRateLimiter = createRateLimiter(30, 60_000);
   const webhookRateLimiter = createRateLimiter(120, 60_000);
 
-  // ১. সেলার তার প্যানেল থেকে "Ready to Ship" বাটনে ক্লিক করলে এই API কল হয়
+  // 1. From the seller panel "Ready to Ship" Clicking the button triggers this API Call is made
   app.post('/api/seller/ready-to-ship', sellerShipRateLimiter, async (req, res) => {
     const authCheck = await verifyAdminOrSellerIdToken(req.headers.authorization);
     if (!authCheck.ok) {
@@ -1717,12 +1717,12 @@ ${JSON.stringify(catalogSummary, null, 2)}
     if (!invoice || !recipientName || recipientPhone.length < 10 || recipientAddress.length < 5) {
       res.status(400).json({
         ok: false,
-        error: 'অর্ডার আইডি, ক্রেতার নাম, সঠিক ফোন ও ডেলিভারি ঠিকানা আবশ্যক।',
+        error: 'Order ID, customer name, valid phone, and delivery address are required.',
       });
       return;
     }
 
-    // পিকআপ ঠিকানা নোটের ভেতর যোগ করা হয় যাতে Steadfast রাইডার সেলারের ঠিকানা থেকে পার্সেল নিতে পারে
+    // Pickup address is added inside the note so that Steadfast The rider can collect the parcel from the seller's address
     const combinedNote = [
       sellerName ? `Seller: ${sellerName}` : '',
       pickupAddress ? `Pickup: ${pickupAddress}` : '',
@@ -1739,7 +1739,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
       Math.min(50, Number(process.env.DEFAULT_COMMISSION_PERCENT ?? 10) || 10),
     );
 
-    // যদি Render/সার্ভারে এখনো Steadfast API কী না বসানো থাকে, তবুও পেন্ডিং রেফারেন্স দিয়ে নিরাপদে লেজার তৈরি হবে
+    // If Render/On the server still Steadfast API If the key is not set, the ledger will still be created securely with a pending reference
     if (!apiKey || !secretKey) {
       res.json({
         ok: true,
@@ -1750,7 +1750,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
         trackingCode: `PENDING-${invoice}`,
         defaultCommissionPercent,
         message:
-          'সার্ভারে Steadfast API কী এখনো সেট করা হয়নি। অর্ডারটি Ready to Ship হিসেবে লেজারে সেভ হয়েছে।',
+          'On the server Steadfast API Key has not been set yet. The order Ready to Ship Saved in the ledger as.',
       });
       return;
     }
@@ -1783,7 +1783,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
         res.status(502).json({
           ok: false,
           configured: true,
-          error: json.message || 'Steadfast কুরিয়ার বুকিং ব্যর্থ হয়েছে।',
+          error: json.message || 'Steadfast Courier booking failed.',
         });
         return;
       }
@@ -1797,22 +1797,22 @@ ${JSON.stringify(catalogSummary, null, 2)}
           json.consignment?.tracking_code || json.consignment?.consignment_id || `SF-${invoice}`,
         ),
         defaultCommissionPercent,
-        message: 'Steadfast কুরিয়ারে পার্সেল বুকিং সফল হয়েছে! রাইডার সেলারের ঠিকানা থেকে পণ্য সংগ্রহ করবেন।',
+        message: 'Steadfast Parcel booking with courier successful! The rider will collect the item from the seller\'s address.',
       });
     } catch {
       res.status(502).json({
         ok: false,
         configured: true,
-        error: 'Steadfast সার্ভারের সাথে সংযোগ করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+        error: 'Steadfast Could not connect to the server. Please try again in a moment.',
       });
     }
   });
 
-  // ২. Steadfast ডেলিভারি সিগন্যাল (Webhook): প্রোডাক্ট ডেলিভারি হলেই ৭ দিনের কাউন্টডাউন শুরু
+  // 2. Steadfast Delivery Signal (Webhook): The 7-day countdown begins upon product delivery
   app.post('/api/webhooks/steadfast', webhookRateLimiter, (req, res) => {
     const configuredToken = (process.env.STEADFAST_WEBHOOK_TOKEN || '').trim();
     if (!configuredToken) {
-      // টোকেন সেট না থাকলে নিরাপত্তার জন্য ওয়েবহুক বন্ধ রাখা হয় (fail-closed)
+      // Webhooks are disabled for security if the token is not set (fail-closed)
       res.status(503).json({ ok: false, error: 'Webhook token is not configured on server.' });
       return;
     }
@@ -1863,7 +1863,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
     }
 
     if (!normalizedStatus) {
-      // অন্যান্য অন্তর্বর্তী স্ট্যাটাস (যেমন in_review, pending) শুধু গ্রহণ করে ২০0 ফেরত দিই
+      // Other intermediate statuses (e.g. in_review, pending) Only accept and return 200
       res.json({ ok: true, ignored: true, rawStatus });
       return;
     }
@@ -1893,7 +1893,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
     });
   });
 
-  // ৩. অ্যাডমিন প্যানেল থেকে পেন্ডিং Steadfast ডেলিভারি সিগন্যাল সিঙ্ক করার API
+  // 3. Pending from the admin panel Steadfast To sync delivery signals API
   app.get('/api/admin/webhook-events', adminCheckRateLimiter, async (req, res) => {
     const authCheck = await verifyAdminIdToken(req.headers.authorization);
     if (!authCheck.ok) {
@@ -2107,10 +2107,10 @@ ${JSON.stringify(catalogSummary, null, 2)}
         res.status(status).json({
           error:
             err.type === 'entity.too.large'
-              ? 'অনুরোধের আকার নির্ধারিত সীমার চেয়ে বেশি।'
+              ? 'Request size exceeds the specified limit.'
               : err.type === 'entity.parse.failed'
-                ? 'অবৈধ JSON অনুরোধ পাঠানো হয়েছে।'
-                : 'সার্ভারে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+                ? 'Invalid JSON Request sent.'
+                : 'Temporary server issue. Please try again.',
         });
         return;
       }
@@ -2127,7 +2127,7 @@ ${JSON.stringify(catalogSummary, null, 2)}
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `মল্লিকা ফ্যাশন হাউস A to Z (Mallika Fashion House A to Z) server listening on http://0.0.0.0:${PORT}`,
+      `Mallika Fashion House A to Z (Mallika Fashion House A to Z) server listening on http://0.0.0.0:${PORT}`,
     );
   });
 }

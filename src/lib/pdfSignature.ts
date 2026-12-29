@@ -15,7 +15,7 @@ export const PDF_SIGNATURE_STORAGE_KEY = 'mfh_pdf_signature_v1';
 export const DEFAULT_PDF_SIGNATURE: PdfSignatureSettings = {
   enabled: true,
   nameText: '',
-  designation: 'স্বত্বাধিকারী / অনুমোদিত স্বাক্ষরকারী',
+  designation: 'Proprietor / Authorized Signatory',
   fontStyle: 'classic',
   inkColor: 'navy',
   showDate: true,

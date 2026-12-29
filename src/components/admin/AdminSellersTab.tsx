@@ -14,15 +14,15 @@ interface AdminSellersTabProps {
 
 const STATUS_META: Record<SellerStatus, { label: string; className: string }> = {
   pending: {
-    label: 'অপেক্ষমাণ',
+    label: 'Pending',
     className: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
   },
   approved: {
-    label: 'অনুমোদিত',
+    label: 'Approved',
     className: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
   },
   suspended: {
-    label: 'স্থগিত',
+    label: 'Suspended',
     className: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
   },
 };
@@ -56,7 +56,7 @@ export function AdminSellersTab({
       onSuccess(successText);
     } catch (err) {
       onError(
-        err instanceof Error ? err.message : 'সেলারের অবস্থা পরিবর্তন করা যায়নি।',
+        err instanceof Error ? err.message : 'Failed to update seller status.',
       );
     } finally {
       setBusyId(null);
@@ -71,18 +71,18 @@ export function AdminSellersTab({
           <div>
             <h3 className="text-lg font-bold text-[#1C1917] flex items-center gap-2">
               <Store className="w-5 h-5 text-[#7A1C32]" />
-              <span>মার্কেটপ্লেস সেলার ও ব্যবসা অনুমোদন</span>
+              <span>Marketplace Sellers and Business Approvals</span>
             </h3>
             <p className="text-sm text-[#57534E] mt-1">
-              যারা আপনার মার্কেটপ্লেসে পণ্য বিক্রি করতে আবেদন করেছেন, তাদের অনুমোদন, ভেরিফাই বা স্থগিত করুন।
+              Approve, verify, or suspend applicants wishing to sell on your marketplace.
             </p>
           </div>
           <div className="flex items-center gap-4 text-sm tabular-nums shrink-0">
             <div className="px-3.5 py-2 rounded-xl bg-[#FEF3C7] text-[#92400E] font-semibold">
-              অপেক্ষমাণ: {pendingCount.toLocaleString('bn-BD')}
+              Pending: {pendingCount.toLocaleString('en-US')}
             </div>
             <div className="px-3.5 py-2 rounded-xl bg-[#DCFCE7] text-[#166534] font-semibold">
-              অনুমোদিত: {approvedCount.toLocaleString('bn-BD')}
+              Approved: {approvedCount.toLocaleString('en-US')}
             </div>
           </div>
         </div>
@@ -91,7 +91,7 @@ export function AdminSellersTab({
           {(['all', 'pending', 'approved', 'suspended'] as const).map((status) => {
             const active = filterStatus === status;
             const label =
-              status === 'all' ? `সব শপ (${sellers.length})` : STATUS_META[status].label;
+              status === 'all' ? `All Shops (${sellers.length})` : STATUS_META[status].label;
             return (
               <button
                 key={status}
@@ -115,10 +115,10 @@ export function AdminSellersTab({
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-10 text-center">
           <Clock className="w-8 h-8 text-[#A89E91] mx-auto mb-2" />
           <p className="text-base font-semibold text-[#1C1917]">
-            এই ক্যাটাগরিতে কোনো সেলার আবেদন পাওয়া যায়নি
+            No seller applications found in this category
           </p>
           <p className="text-sm text-[#57534E] mt-1">
-            ক্রেতারা &ldquo;নিজের শপ খুলুন / সেলার সেন্টার&rdquo; থেকে আবেদন করলে এখানে তাৎক্ষণিকভাবে দেখা যাবে।
+            Customers &ldquo;Open Your Shop / Seller Center&rdquo; Applications submitted from here will appear instantly.
           </p>
         </div>
       ) : (
@@ -163,7 +163,7 @@ export function AdminSellersTab({
                       {seller.ownerEmail} · {seller.phone} · {categoryMap.get(seller.categoryFocus) || seller.categoryFocus}
                     </p>
                     <p className="text-xs text-[#78716C] mt-0.5">
-                      {seller.address} · মোট পণ্য: {productCount.toLocaleString('bn-BD')} টি
+                      {seller.address} · Total Products: {productCount.toLocaleString('en-US')} items
                     </p>
                     {seller.description && (
                       <p className="text-xs text-[#57534E] mt-1.5 line-clamp-2">
@@ -182,13 +182,13 @@ export function AdminSellersTab({
                         void handleUpdate(
                           seller,
                           { status: 'approved', verified: seller.verified },
-                          `${seller.shopName} অনুমোদিত হয়েছে!`,
+                          `${seller.shopName} Approved!`,
                         )
                       }
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#166534] hover:opacity-90 disabled:opacity-60 rounded-xl cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>অনুমোদন দিন</span>
+                      <span>Approve</span>
                     </button>
                   )}
 
@@ -201,14 +201,14 @@ export function AdminSellersTab({
                           seller,
                           { status: 'approved', verified: !seller.verified },
                           seller.verified
-                            ? `${seller.shopName}-এর ভেরিফাইড চিহ্ন সরানো হয়েছে।`
-                            : `${seller.shopName} ভেরিফাইড শপ হিসেবে চিহ্নিত হয়েছে!`,
+                            ? `${seller.shopName}-Verified badge removed.`
+                            : `${seller.shopName} Marked as Verified Shop!`,
                         )
                       }
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1C1917] bg-[#F5F1EA] hover:bg-[#E8E1D3] border border-[#DED6C8] disabled:opacity-60 rounded-xl cursor-pointer"
                     >
                       <BadgeCheck className="w-3.5 h-3.5 text-[#7A1C32]" />
-                      <span>{seller.verified ? 'ভেরিফাইড সরান' : 'ভেরিফাই করুন'}</span>
+                                            <span>{seller.verified ? 'Remove Verification' : 'Verify'}</span>
                     </button>
                   )}
 
@@ -220,13 +220,13 @@ export function AdminSellersTab({
                         void handleUpdate(
                           seller,
                           { status: 'suspended', verified: false },
-                          `${seller.shopName} স্থগিত করা হয়েছে।`,
+                          `${seller.shopName} Suspended.`,
                         )
                       }
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#991B1B] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] disabled:opacity-60 rounded-xl cursor-pointer"
                     >
                       <Ban className="w-3.5 h-3.5" />
-                      <span>স্থগিত</span>
+                      <span>Suspended</span>
                     </button>
                   )}
                 </div>

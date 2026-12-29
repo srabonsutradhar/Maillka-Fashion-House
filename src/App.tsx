@@ -18,6 +18,7 @@ import {
   type ProfileTab,
 } from './components/CustomerProfileDrawer';
 import { DarazHeroSection } from './components/DarazHeroSection';
+import { FeaturedShowcaseCarousel } from './components/FeaturedShowcaseCarousel';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LuxuryMarqueeBanner } from './components/LuxuryMarqueeBanner';
@@ -1726,6 +1727,14 @@ export default function App() {
               setSelectedSellerId('');
               scrollToSection('catalog');
             }}
+          />
+
+          {/* 1.8 Interactive Featured Product Showcase (Drag/Swipe 3D Ring + Inline Color/Size Preview) */}
+          <FeaturedShowcaseCarousel
+            products={effectiveProducts}
+            langCode={selectedLang.code}
+            onAddToCart={handleAddToCart}
+            onViewDetails={(p) => setDetailProductId(p.id)}
           />
 
           {/* 2. Flash Sale Block (On Sale Now + Live Countdown + 6-Column Grid) */}

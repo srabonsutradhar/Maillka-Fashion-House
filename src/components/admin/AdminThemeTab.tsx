@@ -18,10 +18,10 @@ export function AdminThemeTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold text-[#1C1917]">
-            কালার থিম ও প্যালেট কাস্টমাইজেশন
+            Color Theme & Palette Customization
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            রেডিমেড লাক্সারি থিম বেছে নিন অথবা নিজস্ব পছন্দমতো অ্যাকসেন্ট ও ব্যাকগ্রাউন্ড রঙ সেট করুন।
+            Choose a ready-made luxury theme or set your own custom accent and background colors.
           </p>
         </div>
 
@@ -31,14 +31,14 @@ export function AdminThemeTab({
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#57534E] hover:text-[#1C1917] bg-white border border-[#DED6C8] hover:bg-[#FAF7F2] rounded-xl transition-colors cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
-          <span>কালার রিসেট</span>
+          <span>Reset Colors</span>
         </button>
       </div>
 
       {/* Curated Presets */}
       <div className="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-4">
         <h4 className="text-base font-bold text-[#1C1917]">
-          রেডিমেড কালার থিম সমূহ
+          Ready-made Color Themes
         </h4>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -101,13 +101,13 @@ export function AdminThemeTab({
       {/* Custom Pickers */}
       <div className="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-4">
         <h4 className="text-base font-bold text-[#1C1917]">
-          নিজস্ব কাস্টম রঙ নির্ধারণ করুন
+          Define your own custom colors
         </h4>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#FAF8F4] border border-[#DED6C8] cursor-pointer hover:border-[#B9AA95]">
             <div>
-              <p className="text-sm font-bold text-[#1C1917]">প্রাইমারি অ্যাকসেন্ট (বাটন)</p>
+              <p className="text-sm font-bold text-[#1C1917]">Primary Accent (Buttons)</p>
               <p className="text-xs font-mono text-[#78716C] mt-1 uppercase">
                 {designForm.accentColor}
               </p>
@@ -122,7 +122,7 @@ export function AdminThemeTab({
 
           <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#FAF8F4] border border-[#DED6C8] cursor-pointer hover:border-[#B9AA95]">
             <div>
-              <p className="text-sm font-bold text-[#1C1917]">পৃষ্ঠার মূল ব্যাকগ্রাউন্ড</p>
+              <p className="text-sm font-bold text-[#1C1917]">Main Page Background</p>
               <p className="text-xs font-mono text-[#78716C] mt-1 uppercase">
                 {designForm.canvasColor}
               </p>
@@ -137,7 +137,7 @@ export function AdminThemeTab({
 
           <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#FAF8F4] border border-[#DED6C8] cursor-pointer hover:border-[#B9AA95]">
             <div>
-              <p className="text-sm font-bold text-[#1C1917]">সেকশন ও ফুটার সারফেস</p>
+              <p className="text-sm font-bold text-[#1C1917]">Section & Footer Surface</p>
               <p className="text-xs font-mono text-[#78716C] mt-1 uppercase">
                 {designForm.surfaceColor}
               </p>

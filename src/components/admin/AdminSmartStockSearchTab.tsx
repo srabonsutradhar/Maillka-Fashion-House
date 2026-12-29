@@ -63,10 +63,10 @@ export function AdminSmartStockSearchTab({
       });
 
     const outOfStock = products.filter((p) =>
-      (p.stockStatus || '').toLowerCase().includes('শেষ'),
+      (p.stockStatus || '').toLowerCase().includes('Ended'),
     );
     const lowStock = products.filter((p) =>
-      (p.stockStatus || '').toLowerCase().includes('সীমিত'),
+      (p.stockStatus || '').toLowerCase().includes('Limited'),
     );
     const fastMoving = products
       .map((p) => ({
@@ -90,7 +90,7 @@ export function AdminSmartStockSearchTab({
       .map((m) => m.trim())
       .filter(Boolean);
     if (!keyword.trim() || matches.length === 0) {
-      onError('মূল শব্দ এবং কমা দিয়ে সমার্থক শব্দ লিখুন।');
+      onError('Enter the main keyword and synonyms separated by commas.');
       return;
     }
     setSaving(true);
@@ -98,9 +98,9 @@ export function AdminSmartStockSearchTab({
       await saveSearchSynonymAdmin({ keyword: keyword.trim(), matches });
       setKeyword('');
       setMatchesText('');
-      onSuccess('নতুন সার্চ সমার্থক শব্দ যুক্ত হয়েছে!');
+      onSuccess('New search synonym added!');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not save.');
     } finally {
       setSaving(false);
     }
@@ -112,10 +112,10 @@ export function AdminSmartStockSearchTab({
         <div>
           <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-[#7A1C32]" />
-            <span>স্মার্ট স্টক ও সার্চ ডিকশনারি</span>
+            <span>Smart Stock & Search Dictionary</span>
           </h3>
           <p className="text-sm text-[#57534E] mt-1">
-            রিস্টক সাজেশন, ডেড স্টক, Banglish সার্চ সমার্থক শব্দ এবং ক্রেতাদের না-পাওয়া সার্চ দেখুন।
+            Restock suggestions, dead stock, Banglish View search synonyms and customer missed searches.
           </p>
         </div>
 
@@ -127,7 +127,7 @@ export function AdminSmartStockSearchTab({
               subTab === 'stock' ? 'bg-[#7A1C32] text-white' : 'text-[#57534E]'
             }`}
           >
-            স্মার্ট স্টক রিপোর্ট
+            Smart Stock Report
           </button>
           <button
             type="button"
@@ -136,7 +136,7 @@ export function AdminSmartStockSearchTab({
               subTab === 'search' ? 'bg-[#7A1C32] text-white' : 'text-[#57534E]'
             }`}
           >
-            সার্চ সমার্থক ও মিসিং সার্চ
+            Search Synonyms & Missing Searches
           </button>
         </div>
       </div>
@@ -146,32 +146,32 @@ export function AdminSmartStockSearchTab({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA]">
               <p className="text-xs font-semibold text-[#991B1B] flex items-center gap-1">
-                <PackageX className="w-4 h-4" /> স্টক শেষ
+                <PackageX className="w-4 h-4" /> Out of Stock
               </p>
               <p className="text-2xl font-bold text-[#991B1B] tabular-nums mt-1">
-                {stockInsights.outOfStock.length}টি
+                {stockInsights.outOfStock.length}items
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A]">
               <p className="text-xs font-semibold text-[#92400E] flex items-center gap-1">
-                <AlertTriangle className="w-4 h-4" /> সীমিত স্টক
+                <AlertTriangle className="w-4 h-4" /> Low Stock
               </p>
               <p className="text-2xl font-bold text-[#92400E] tabular-nums mt-1">
-                {stockInsights.lowStock.length}টি
+                {stockInsights.lowStock.length}items
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#86EFAC]">
-              <p className="text-xs font-semibold text-[#166534]">দ্রুত বিক্রিত (৩০ দিন)</p>
+              <p className="text-xs font-semibold text-[#166534]">Fast selling (30 days)</p>
               <p className="text-2xl font-bold text-[#166534] tabular-nums mt-1">
-                {stockInsights.fastMoving.length}টি
+                {stockInsights.fastMoving.length}items
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9]">
               <p className="text-xs font-semibold text-[#57534E] flex items-center gap-1">
-                <TrendingDown className="w-4 h-4" /> ধীর / ডেড স্টক
+                <TrendingDown className="w-4 h-4" /> Slow / Dead Stock
               </p>
               <p className="text-2xl font-bold text-[#1C1917] tabular-nums mt-1">
-                {stockInsights.deadStock.length}টি
+                {stockInsights.deadStock.length}items
               </p>
             </div>
           </div>
@@ -179,10 +179,10 @@ export function AdminSmartStockSearchTab({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
               <h4 className="text-base font-bold text-[#1C1917]">
-                ৩০ দিনের বিক্রির গতি ও রিস্টক সাজেশন
+                30-day sales velocity and restock suggestions
               </h4>
               {stockInsights.fastMoving.length === 0 ? (
-                <p className="text-sm text-[#78716C]">গত ৩০ দিনে কোনো বিক্রয় ডেটা নেই।</p>
+                <p className="text-sm text-[#78716C]">No sales data for the last 30 days.</p>
               ) : (
                 <div className="space-y-2 max-h-80 overflow-y-auto">
                   {stockInsights.fastMoving.map(({ product, sold30d, dailyVelocity, suggestedRestock }) => (
@@ -193,11 +193,11 @@ export function AdminSmartStockSearchTab({
                       <div className="min-w-0">
                         <p className="font-bold text-[#1C1917] truncate">{product.name}</p>
                         <p className="text-[#78716C] tabular-nums">
-                          বিক্রি: {sold30d} পিস • দৈনিক ~{dailyVelocity.toFixed(1)} পিস
+                          Sales: {sold30d} pcs • Daily ~{dailyVelocity.toFixed(1)} pcs
                         </p>
                       </div>
                       <span className="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#166534] font-bold shrink-0 tabular-nums">
-                        রিস্টক: {suggestedRestock} পিস
+                        Restock: {suggestedRestock} pcs
                       </span>
                     </div>
                   ))}
@@ -207,10 +207,10 @@ export function AdminSmartStockSearchTab({
 
             <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
               <h4 className="text-base font-bold text-[#1C1917]">
-                ধীর / ডেড স্টক (৩০ দিনে বিক্রি নেই)
+                Slow / Dead Stock (no sales in 30 days)
               </h4>
               {stockInsights.deadStock.length === 0 ? (
-                <p className="text-sm text-[#166534]">চমৎকার! কোনো ডেড স্টক নেই।</p>
+                <p className="text-sm text-[#166534]">Wonderful! No dead stock.</p>
               ) : (
                 <div className="space-y-2 max-h-80 overflow-y-auto">
                   {stockInsights.deadStock.slice(0, 20).map((p) => (
@@ -237,27 +237,27 @@ export function AdminSmartStockSearchTab({
           >
             <div className="md:col-span-4">
               <label className="block text-xs font-semibold text-[#57534E] mb-1">
-                মূল শব্দ (Bangla / English) *
+                Main keyword (Bangla / English) *
               </label>
               <input
                 type="text"
                 required
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder="যেমন: sharee বা পাঞ্জাবি"
+                placeholder="e.g.: sharee or Panjabi"
                 className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl"
               />
             </div>
             <div className="md:col-span-6">
               <label className="block text-xs font-semibold text-[#57534E] mb-1">
-                সমার্থক শব্দসমূহ (কমা দিয়ে আলাদা করুন) *
+                Synonyms (separated by commas) *
               </label>
               <input
                 type="text"
                 required
                 value={matchesText}
                 onChange={(e) => setMatchesText(e.target.value)}
-                placeholder="যেমন: saree, শাড়ি, sari, jamdani"
+                placeholder="e.g.: saree, Saree, sari, jamdani"
                 className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl"
               />
             </div>
@@ -266,17 +266,17 @@ export function AdminSmartStockSearchTab({
               disabled={saving}
               className="md:col-span-2 py-2 px-4 bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> যুক্ত করুন
+              <Plus className="w-4 h-4" /> Add
             </button>
           </form>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
               <h4 className="text-base font-bold text-[#1C1917]">
-                কাস্টম সমার্থক শব্দ ({synonyms.length})
+                Custom Synonyms ({synonyms.length})
               </h4>
               <p className="text-xs text-[#78716C]">
-                সিস্টেমে আগে থেকেই {DEFAULT_SYNONYM_GROUPS.length}টি বাংলা/Banglish গ্রুপ চালু আছে। এখানে অতিরিক্ত শব্দ যোগ করতে পারবেন।
+                Already pre-set in the system {DEFAULT_SYNONYM_GROUPS.length}Bangla groups active./Banglish group is active. You can add extra words here.
               </p>
               <div className="space-y-2 max-h-64 overflow-y-auto">
                 {synonyms.map((s) => (
@@ -292,8 +292,8 @@ export function AdminSmartStockSearchTab({
                       type="button"
                       onClick={() =>
                         void deleteSearchSynonymAdmin(s.id)
-                          .then(() => onSuccess('সমার্থক শব্দটি মুছে ফেলা হয়েছে।'))
-                          .catch((err) => onError(err instanceof Error ? err.message : 'মুছা যায়নি'))
+                          .then(() => onSuccess('The synonym has been deleted.'))
+                          .catch((err) => onError(err instanceof Error ? err.message : 'Could not delete'))
                       }
                       className="p-1.5 text-[#78716C] hover:text-[#B91C1C] cursor-pointer"
                     >
@@ -307,10 +307,10 @@ export function AdminSmartStockSearchTab({
             <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
               <h4 className="text-base font-bold text-[#1C1917] flex items-center gap-2">
                 <Search className="w-4 h-4 text-[#7A1C32]" />
-                ক্রেতারা খুঁজে পাননি ({missingSearches.length})
+                Not found by customers ({missingSearches.length})
               </h4>
               {missingSearches.length === 0 ? (
-                <p className="text-sm text-[#78716C]">এখনো কোনো মিসিং সার্চ রেকর্ড হয়নি।</p>
+                <p className="text-sm text-[#78716C]">No missing search records yet.</p>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {missingSearches.map((m) => (
@@ -321,7 +321,7 @@ export function AdminSmartStockSearchTab({
                       <span className="font-semibold text-[#1C1917] truncate">“{m.query}”</span>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-bold tabular-nums">
-                          {m.count} বার
+                          {m.count} Bar
                         </span>
                         <button
                           type="button"

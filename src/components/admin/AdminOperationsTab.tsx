@@ -62,9 +62,9 @@ export function AdminOperationsTab({
     e.preventDefault();
     try {
       await Promise.all([saveOpsPublicConfig(pubForm), saveOpsAdminConfig(admForm)]);
-      onSuccess('ডেলিভারি, কস্ট ও অপারেশন সেটিংস সংরক্ষিত হয়েছে।');
+      onSuccess('Delivery, cost, and operation settings saved.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'সংরক্ষণ করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Could not save.');
     }
   };
 
@@ -74,9 +74,9 @@ export function AdminOperationsTab({
       await addBlockedPhoneAdmin(blockPhone, blockReason);
       setBlockPhone('');
       setBlockReason('');
-      onSuccess('নম্বরটি ব্লকলিস্টে যুক্ত হয়েছে।');
+      onSuccess('Number added to blacklist.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'ব্লক করা যায়নি।');
+      onError(err instanceof Error ? err.message : 'Unable to block.');
     }
   };
 
@@ -98,7 +98,7 @@ export function AdminOperationsTab({
     a.download = `mallika-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onSuccess('সম্পূর্ণ ডেটা ব্যাকআপ (JSON) ডাউনলোড হয়েছে।');
+    onSuccess('Complete Data Backup (JSON) has been downloaded.');
   };
 
   return (
@@ -106,10 +106,10 @@ export function AdminOperationsTab({
       <div>
         <h3 className="text-xl font-bold text-[#1C1917] flex items-center gap-2">
           <Settings className="w-5 h-5 text-[#7A1C32]" />
-          <span>অপারেশন, সিকিউরিটি, ব্যাকআপ ও গাইড</span>
+          <span>Operations, Security, Backup, and Guide</span>
         </h3>
         <p className="text-sm text-[#57534E] mt-1">
-          ডেলিভারি চার্জ, ফেক অর্ডার প্রতিরোধ এবং সম্পূর্ণ ডেটা ব্যাকআপ এখান থেকে নিয়ন্ত্রণ করুন।
+          Manage delivery charges, fake order prevention, and complete data backups from here.
         </p>
       </div>
 
@@ -118,10 +118,10 @@ export function AdminOperationsTab({
         onSubmit={handleSaveSettings}
         className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-4"
       >
-        <h4 className="text-base font-bold text-[#1C1917]">ডেলিভারি চার্জ, ইউনিট খরচ ও অর্ডার লিমিট</h4>
+        <h4 className="text-base font-bold text-[#1C1917]">Delivery Charges, Unit Costs, and Order Limits</h4>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ঢাকার ভেতরে (৳)</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Inside Dhaka (৳)</label>
             <input
               type="number"
               value={pubForm.insideDhakaDelivery}
@@ -130,7 +130,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ঢাকার বাইরে (৳)</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Outside Dhaka (৳)</label>
             <input
               type="number"
               value={pubForm.outsideDhakaDelivery}
@@ -139,7 +139,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ফ্রি ডেলিভারি সীমা (৳)</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Free Delivery Threshold (৳)</label>
             <input
               type="number"
               value={pubForm.freeDeliveryThreshold}
@@ -148,7 +148,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">প্রতি ঘণ্টায় সর্বোচ্চ অর্ডার</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Max Orders Per Hour</label>
             <input
               type="number"
               min={1}
@@ -159,7 +159,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ডিফল্ট কুরিয়ার খরচ (৳)</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Default Courier Cost (৳)</label>
             <input
               type="number"
               value={admForm.defaultCourierCost}
@@ -168,7 +168,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ডিফল্ট প্যাকেজিং খরচ (৳)</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Default Packaging Cost (৳)</label>
             <input
               type="number"
               value={admForm.defaultPackagingCost}
@@ -177,7 +177,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ডিফল্ট COD চার্জ (%)</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Default COD Charge (%)</label>
             <input
               type="number"
               step="0.5"
@@ -187,7 +187,7 @@ export function AdminOperationsTab({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">ডিফল্ট কুরিয়ার নাম</label>
+            <label className="block text-xs font-semibold text-[#57534E] mb-1">Default Courier Name</label>
             <input
               type="text"
               value={admForm.defaultCourierName}
@@ -201,7 +201,7 @@ export function AdminOperationsTab({
           type="submit"
           className="px-5 py-2.5 bg-[#7A1C32] hover:bg-[#5E1425] text-white text-sm font-semibold rounded-xl cursor-pointer"
         >
-          সেটিংস সংরক্ষণ করুন
+          Save Settings
         </button>
       </form>
 
@@ -210,10 +210,10 @@ export function AdminOperationsTab({
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 flex flex-col justify-between gap-3">
           <div className="space-y-2">
             <h4 className="text-sm font-bold text-[#1C1917] flex items-center gap-2">
-              <NotebookPen className="w-4 h-4 text-[#7A1C32]" /> পরে কানেক্ট করার নোট
+              <NotebookPen className="w-4 h-4 text-[#7A1C32]" /> Notes for Later Connection
             </h4>
             <p className="text-xs text-[#57534E] leading-relaxed">
-              Telegram Bot, Steadfast API, Facebook Pixel এবং GA4 এখন সরিয়ে রাখা হয়েছে। এগুলো মনে রাখার জন্য “নোট ও রিমাইন্ডার” ট্যাবে লিখে রাখা আছে।
+              Telegram Bot, Steadfast API, Facebook Pixel and GA4 Moved aside now. For reminders “Notes and Reminders” tabbed and noted down.
             </p>
           </div>
           {onOpenNotes && (
@@ -222,7 +222,7 @@ export function AdminOperationsTab({
               onClick={onOpenNotes}
               className="w-full py-2.5 px-4 bg-[#171310] hover:bg-[#7A1C32] text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <NotebookPen className="w-4 h-4" /> নোট ও রিমাইন্ডার খুলুন
+              <NotebookPen className="w-4 h-4" /> Open Notes and Reminders
             </button>
           )}
         </div>
@@ -230,10 +230,10 @@ export function AdminOperationsTab({
         <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 flex flex-col justify-between gap-3">
           <div className="space-y-2">
             <h4 className="text-sm font-bold text-[#1C1917] flex items-center gap-2">
-              <Download className="w-4 h-4 text-[#7A1C32]" /> সম্পূর্ণ ডেটা ব্যাকআপ
+              <Download className="w-4 h-4 text-[#7A1C32]" /> Complete Data Backup
             </h4>
             <p className="text-xs text-[#57534E] leading-relaxed">
-              সকল পণ্য, অর্ডার, হিসাব বই, রিভিউ, ব্লকলিস্ট ও সেটিংসের নিরাপদ JSON ব্যাকআপ আপনার ডিভাইসে ডাউনলোড করে রাখুন।
+              Secure backups of all products, orders, ledgers, reviews, blocklists, and settings JSON downloaded to your device.
             </p>
           </div>
           <button
@@ -241,7 +241,7 @@ export function AdminOperationsTab({
             onClick={handleDownloadBackup}
             className="w-full py-2.5 px-4 bg-[#166534] hover:bg-[#14532D] text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Download className="w-4 h-4" /> JSON ব্যাকআপ ডাউনলোড করুন
+            <Download className="w-4 h-4" /> JSON Download Backup
           </button>
         </div>
       </div>
@@ -249,7 +249,7 @@ export function AdminOperationsTab({
       {/* Blocked Phones */}
       <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-4">
         <h4 className="text-base font-bold text-[#1C1917] flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-[#B91C1C]" /> ফেক অর্ডার প্রতিরোধ — ব্লকড ফোন নম্বর ({blockedPhones.length})
+          <ShieldAlert className="w-4 h-4 text-[#B91C1C]" /> Fake Order Prevention — Blocked Phone Numbers ({blockedPhones.length})
         </h4>
         <form onSubmit={handleAddBlock} className="grid grid-cols-1 md:grid-cols-12 gap-3">
           <input
@@ -264,14 +264,14 @@ export function AdminOperationsTab({
             type="text"
             value={blockReason}
             onChange={(e) => setBlockReason(e.target.value)}
-            placeholder="কারণ (ঐচ্ছিক, যেমন: ফেক অর্ডার)"
+            placeholder="Reason (Optional, e.g., Fake Order)"
             className="md:col-span-6 px-3 py-2 text-sm bg-[#FAF8F4] border border-[#DED6C8] rounded-xl"
           />
           <button
             type="submit"
             className="md:col-span-2 py-2 px-3 bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-1 cursor-pointer"
           >
-            <Ban className="w-4 h-4" /> ব্লক করুন
+            <Ban className="w-4 h-4" /> Block
           </button>
         </form>
         {blockedPhones.length > 0 && (
@@ -289,8 +289,8 @@ export function AdminOperationsTab({
                   type="button"
                   onClick={() =>
                     void removeBlockedPhoneAdmin(b.phoneKey)
-                      .then(() => onSuccess(`${b.phone} আনব্লক হয়েছে।`))
-                      .catch((err) => onError(err instanceof Error ? err.message : 'ব্যর্থ'))
+                      .then(() => onSuccess(`${b.phone} Unblocked.`))
+                      .catch((err) => onError(err instanceof Error ? err.message : 'Failed'))
                   }
                   className="p-1.5 text-[#991B1B] hover:bg-white rounded-lg cursor-pointer"
                 >
@@ -305,24 +305,24 @@ export function AdminOperationsTab({
       {/* Step-by-Step Admin Guide */}
       <div className="bg-[#FAF8F4] border border-[#E5DEC9] rounded-2xl p-5 space-y-2.5">
         <h4 className="text-sm font-bold text-[#7A1C32] flex items-center gap-2">
-          <BookOpen className="w-4 h-4" /> সহজ ব্যবহার গাইড (বাংলায়)
+          <BookOpen className="w-4 h-4" /> Easy User Guide)
         </h4>
         <ul className="space-y-1.5 text-xs text-[#57534E] leading-relaxed">
           <li className="flex items-start gap-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0 mt-0.5" />
-            <span><strong>অর্ডার পরিচালনা:</strong> “অর্ডার ম্যানেজমেন্ট” থেকে ৮টি স্ট্যাটাস, ম্যানুয়াল কুরিয়ার ট্র্যাকিং, ৪×৬ লেবেল প্রিন্ট ও লাভ হিসাব করা যাবে।</span>
+            <span><strong>Order Management:</strong> “Order Management” Access 8 statuses, manual courier tracking, 4x6 label printing, and profit calculations.</span>
           </li>
           <li className="flex items-start gap-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0 mt-0.5" />
-            <span><strong>ইনকমপ্লিট অর্ডার রিকভারি:</strong> চেকআউট অসম্পূর্ণ থাকলে এখানে ফোন নম্বরসহ জমা হয়; কল/WhatsApp করে অর্ডারে রূপান্তর করুন।</span>
+            <span><strong>Incomplete Order Recovery:</strong> Unfinished checkouts are stored here with phone numbers; call/WhatsApp and convert into orders.</span>
           </li>
           <li className="flex items-start gap-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0 mt-0.5" />
-            <span><strong>ল্যান্ডিং পেজ:</strong> “মার্কেটিং ও ল্যান্ডিং পেজ” ট্যাব থেকে বিজ্ঞাপনের জন্য আলাদা <code>/?lp=...</code> ও <code>/?ads=...</code> লিংক তৈরি করুন।</span>
+            <span><strong>Landing Page:</strong> “Marketing and Landing Page” Generate dedicated links for ads from the <code>/?lp=...</code> and <code>/?ads=...</code> tab.</span>
           </li>
           <li className="flex items-start gap-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0 mt-0.5" />
-            <span><strong>টিম রোল:</strong> “অ্যাডমিন জিমেইল ও রোল” থেকে মডারেটর যুক্ত করলে তিনি লাভ-ক্ষতি, খরচ, নোট বা ব্যাকআপ দেখতে পাবেন না।</span>
+            <span><strong>Team Roles:</strong> “Admin Gmail and Roles” Moderators added will not be able to view profits, losses, expenses, notes, or backups.</span>
           </li>
         </ul>
       </div>

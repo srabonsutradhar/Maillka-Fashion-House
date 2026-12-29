@@ -365,7 +365,7 @@ export interface OpsAdminConfig {
     delivered: string;
   };
   defaultCourierName: string;
-  // প্ল্যাটফর্ম কমিশনের ডিফল্ট হার (%) — উদাহরণ: ১০%
+  // Default platform commission rate (%) — e.g. 10%
   defaultCommissionRate?: number;
 }
 
@@ -432,7 +432,7 @@ export interface AdminNoteItem {
   updatedAtMs?: number;
 }
 
-// ===== সেলার লেজার ও পেআউট সিস্টেম (আসল টাকা ওয়েবসাইটে থাকবে না, শুধু হিসাব থাকবে) =====
+// ===== Seller Ledger & Payout System (ledger-only accounting; no real funds stored in app) =====
 
 export type SellerLedgerShipmentStatus =
   | 'pending'
@@ -452,7 +452,7 @@ export type SellerLedgerPayoutStatus =
 export type PayoutMethod = 'bKash' | 'Nagad' | 'Bank' | 'Rocket';
 
 export interface SellerLedgerEntry {
-  // ডুপ্লিকেট পেমেন্ট ঠেকাতে ID সবসময় `${orderDocId}__${sellerId}` ফরম্যাটে থাকে
+  // Composite key `${orderDocId}__${sellerId}` prevents duplicate payouts
   id: string;
   orderDocId: string;
   orderId: string;
@@ -460,26 +460,26 @@ export interface SellerLedgerEntry {
   sellerName: string;
   customerName: string;
   customerPhone: string;
-  // মোট পণ্যের দাম, কমিশন (যেমন ১০%) এবং সেলারের নিট প্রাপ্য টাকা
+  // Gross order value, platform commission (e.g. 10%), and seller net payable
   grossAmount: number;
   commissionRate: number;
   commissionAmount: number;
   sellerNetAmount: number;
-  // Steadfast কুরিয়ার ও শিপমেন্ট তথ্য
+  // Steadfast courier and shipment metadata
   shipmentStatus: SellerLedgerShipmentStatus;
   courierName: string;
   trackingCode: string;
   consignmentId: string;
   pickupAddress: string;
   shippedAtMs?: number;
-  // ডেলিভারির পর ৭ দিনের রিটার্ন পিরিয়ড হিসাব
+  // 7-day post-delivery return hold window
   deliveredAtMs?: number;
   holdUntilMs?: number;
-  // রিটার্ন বা অভিযোগ থাকলে অ্যাডমিন এই লক চালু করে পেমেন্ট আটকে রাখবেন
+  // Admin dispute lock freezes seller payout when a return or complaint is filed
   disputeLocked: boolean;
   disputeReason?: string;
   disputeLockedAtMs?: number;
-  // পেআউট অবস্থা ও বাইরের ব্যাংক/বিকাশ ট্রানজেকশন আইডি (TxnID)
+  // Payout status and external Bank/bKash Transaction ID (TxnID)
   payoutStatus: SellerLedgerPayoutStatus;
   payoutTxnId?: string;
   payoutMethod?: PayoutMethod;
