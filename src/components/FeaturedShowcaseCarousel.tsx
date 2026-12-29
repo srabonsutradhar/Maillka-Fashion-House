@@ -16,20 +16,27 @@ import {
   ShoppingBag,
   X,
 } from 'lucide-react';
-import dollJamdaniSaree from '../assets/images/doll_jamdani_saree_1798536780637.jpg';
-import dollSageThreePiece from '../assets/images/doll_sage_threepiece_v2_1798536797357.jpg';
-import dollCottonTee from '../assets/images/doll_cotton_tee_1798536782441.jpg';
-import dollMensPanjabi from '../assets/images/doll_mens_panjabi_v2_1798536797442.jpg';
-import dollKidsPanjabi from '../assets/images/doll_kids_panjabi_v2_1798536798976.jpg';
-import dollKidsFrock from '../assets/images/doll_kids_frock_1798536784153.jpg';
+import {
+  BUILT_IN_DOLL_PRESETS,
+  DEFAULT_LOOKBOOK_ITEMS,
+  DEFAULT_LOOKBOOK_SUBTITLE_BN,
+  DEFAULT_LOOKBOOK_SUBTITLE_EN,
+  DEFAULT_LOOKBOOK_TITLE_BN,
+  DEFAULT_LOOKBOOK_TITLE_EN,
+  resolveLookbookImage,
+} from '../data/lookbook';
 import { formatBDT, formatCount } from '../data/products';
 import { triggerFlyToCart } from '../lib/flyToCart';
-import type { CategoryKey, Product, ProductColor } from '../types/store';
+import type { LookbookDollItem, Product, ProductColor } from '../types/store';
 import { ResilientImage } from './ResilientImage';
 
 interface FeaturedShowcaseCarouselProps {
   products: Product[];
   langCode: string;
+  enabled?: boolean;
+  customTitle?: string;
+  customSubtitle?: string;
+  customItems?: LookbookDollItem[];
   onAddToCart: (
     product: Product,
     size: string,
@@ -39,76 +46,17 @@ interface FeaturedShowcaseCarouselProps {
   onViewDetails: (product: Product) => void;
 }
 
-interface DollPreset {
-  key: string;
-  productId: string;
-  fallbackCategory: Exclude<CategoryKey, 'all'>;
-  dollImage: string;
-  shortLabelEn: string;
-  shortLabelBn: string;
-}
-
 interface ShowcaseEntry {
   key: string;
   product: Product;
   dollImage: string;
   shortLabel: string;
+  accentColor: string;
 }
 
-const DOLL_PRESETS: DollPreset[] = [
-  {
-    key: 'jamdani',
-    productId: 'mfh-jamdani-01',
-    fallbackCategory: 'saree-threepiece',
-    dollImage: dollJamdaniSaree,
-    shortLabelEn: 'Jamdani Saree',
-    shortLabelBn: 'জামদানি শাড়ি',
-  },
-  {
-    key: 'threepiece',
-    productId: 'mfh-threepiece-01',
-    fallbackCategory: 'saree-threepiece',
-    dollImage: dollSageThreePiece,
-    shortLabelEn: 'Embroidered 3-Piece',
-    shortLabelBn: 'এমব্রয়ডারি থ্রি-পিস',
-  },
-  {
-    key: 'tshirt',
-    productId: 'mfh-tshirt-01',
-    fallbackCategory: 'tshirt-pant',
-    dollImage: dollCottonTee,
-    shortLabelEn: 'Cotton Tee & Pant',
-    shortLabelBn: 'কটন টি-শার্ট ও প্যান্ট',
-  },
-  {
-    key: 'panjabi',
-    productId: 'mfh-panjabi-01',
-    fallbackCategory: 'apparel-orna',
-    dollImage: dollMensPanjabi,
-    shortLabelEn: "Men's Panjabi",
-    shortLabelBn: 'ছেলেদের পাঞ্জাবি',
-  },
-  {
-    key: 'kids-panjabi',
-    productId: 'mfh-kids-panjabi-01',
-    fallbackCategory: 'kids',
-    dollImage: dollKidsPanjabi,
-    shortLabelEn: 'Kids Panjabi',
-    shortLabelBn: 'শিশুদের পাঞ্জাবি',
-  },
-  {
-    key: 'kids-frock',
-    productId: 'mfh-kids-frock-01',
-    fallbackCategory: 'kids',
-    dollImage: dollKidsFrock,
-    shortLabelEn: 'Baby Floral Frock',
-    shortLabelBn: 'বেবি ফ্লোরাল ফ্রক',
-  },
-];
-
 const TAU = Math.PI * 2;
-const AUTO_SPEED = 0.00019; // rad/ms — gentle showroom orbit
-const SIDE_TILT_DEG = 8.5; // outward lean matching the floating doll carousel
+const AUTO_SPEED = 0.00018;
+const SIDE_TILT_DEG = 8.5;
 
 function padTwo(n: number): string {
   return String(n).padStart(2, '0');
@@ -121,28 +69,45 @@ function shortestAngleDiff(from: number, to: number): number {
   return diff;
 }
 
-function buildShowcaseEntries(products: Product[], isBn: boolean): ShowcaseEntry[] {
+function buildShowcaseEntries(
+  products: Product[],
+  isBn: boolean,
+  customItems?: LookbookDollItem[],
+): ShowcaseEntry[] {
+  const source: LookbookDollItem[] =
+    Array.isArray(customItems) && customItems.length > 0
+      ? customItems
+      : DEFAULT_LOOKBOOK_ITEMS;
+  const activeSource = source.filter((item) => item.enabled !== false);
   const byId = new Map(products.map((p) => [p.id, p]));
+  const presetFallbackMap = new Map(
+    BUILT_IN_DOLL_PRESETS.map((p) => [p.id, p.fallbackCategory]),
+  );
   const usedIds = new Set<string>();
   const result: ShowcaseEntry[] = [];
 
-  for (const preset of DOLL_PRESETS) {
-    let matched = byId.get(preset.productId);
+  for (const item of activeSource) {
+    let matched = item.productId ? byId.get(item.productId) : undefined;
     if (!matched) {
-      matched = products.find(
-        (p) => p.category === preset.fallbackCategory && !usedIds.has(p.id),
-      );
+      const cat = presetFallbackMap.get(item.id);
+      if (cat) {
+        matched = products.find((p) => p.category === cat && !usedIds.has(p.id));
+      }
     }
     if (!matched) {
-      matched = products.find((p) => !usedIds.has(p.id));
+      matched = products.find((p) => !usedIds.has(p.id)) || products[0];
     }
     if (!matched) continue;
     usedIds.add(matched.id);
+
     result.push({
-      key: preset.key,
+      key: item.id,
       product: matched,
-      dollImage: preset.dollImage,
-      shortLabel: isBn ? preset.shortLabelBn : preset.shortLabelEn,
+      dollImage: resolveLookbookImage(item.dollImage, item.id),
+      shortLabel: (isBn ? item.labelBn : item.labelEn) || item.labelEn || matched.name,
+      accentColor: /^#[0-9A-Fa-f]{6}$/.test(item.accentColor || '')
+        ? item.accentColor
+        : '#F85606',
     });
   }
 
@@ -152,11 +117,18 @@ function buildShowcaseEntries(products: Product[], isBn: boolean): ShowcaseEntry
 export function FeaturedShowcaseCarousel({
   products,
   langCode,
+  enabled = true,
+  customTitle,
+  customSubtitle,
+  customItems,
   onAddToCart,
   onViewDetails,
 }: FeaturedShowcaseCarouselProps) {
   const isBn = langCode === 'bn';
-  const items = useMemo(() => buildShowcaseEntries(products, isBn), [products, isBn]);
+  const items = useMemo(
+    () => buildShowcaseEntries(products, isBn, customItems),
+    [products, isBn, customItems],
+  );
   const count = items.length;
   const step = count > 0 ? TAU / count : 0;
 
@@ -239,7 +211,7 @@ export function FeaturedShowcaseCarousel({
 
   // Main 60fps compositor-only floating doll ring loop
   useEffect(() => {
-    if (count < 2) return;
+    if (!enabled || count < 2) return;
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -249,9 +221,9 @@ export function FeaturedShowcaseCarousel({
       const radiusX = compact
         ? Math.min(width * 0.36, 155)
         : isFocused
-          ? Math.min(width * 0.32, 240)
-          : Math.min(width * 0.37, 390);
-      const dropY = compact ? 30 : 42;
+          ? Math.min(width * 0.31, 240)
+          : Math.min(width * 0.38, 410);
+      const dropY = compact ? 30 : 44;
 
       let bestIdx = 0;
       let bestCos = -Infinity;
@@ -272,19 +244,19 @@ export function FeaturedShowcaseCarousel({
         const depthNorm = (cosT + 1) * 0.5;
         let x = sinT * radiusX;
         let y = (1 - depthNorm) * -dropY + 12 * depthNorm;
-        let scale = (compact ? 0.64 : 0.66) + depthNorm * (compact ? 0.36 : 0.38);
-        let opacity = isFocused ? 0.2 : 0.5 + depthNorm * 0.5;
+        let scale = (compact ? 0.62 : 0.64) + depthNorm * (compact ? 0.38 : 0.42);
+        let opacity = isFocused ? 0.16 : 0.46 + depthNorm * 0.54;
         let rotZ = sinT * (compact ? 5.5 : SIDE_TILT_DEG);
 
         if (isFocused && i === focusIndexRef.current) {
           x = 0;
-          y = 2;
-          scale = compact ? 1.05 : 1.1;
+          y = -2;
+          scale = compact ? 1.06 : 1.12;
           opacity = 1;
           rotZ = 0;
         } else if (isFocused) {
-          x *= 1.15;
-          scale *= 0.84;
+          x *= 1.16;
+          scale *= 0.82;
         }
 
         el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rotZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
@@ -338,7 +310,7 @@ export function FeaturedShowcaseCarousel({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [count, step]);
+  }, [enabled, count, step]);
 
   const rotateToIndex = useCallback(
     (index: number) => {
@@ -436,9 +408,16 @@ export function FeaturedShowcaseCarousel({
     window.setTimeout(() => setJustAdded(false), 1200);
   };
 
-  if (count < 2) return null;
+  if (!enabled || count < 2) return null;
 
   const activeEntry = items[activeIndex] || items[0];
+  const activeAccent = (focusedEntry || activeEntry)?.accentColor || '#F85606';
+  const headingText =
+    customTitle?.trim() || (isBn ? DEFAULT_LOOKBOOK_TITLE_BN : DEFAULT_LOOKBOOK_TITLE_EN);
+  const subheadingText =
+    customSubtitle?.trim() ||
+    (isBn ? DEFAULT_LOOKBOOK_SUBTITLE_BN : DEFAULT_LOOKBOOK_SUBTITLE_EN);
+
   const focusedColor =
     focusedProduct?.colors[selectedColorIdx] ||
     focusedProduct?.colors[0] || { name: 'Standard', hex: '#212121' };
@@ -458,27 +437,30 @@ export function FeaturedShowcaseCarousel({
   return (
     <section
       id="featured-showcase"
-      aria-label={isBn ? 'মডেল লুকবুক ও নির্বাচিত সংগ্রহ' : 'Lookbook & Featured Collection'}
+      aria-label={headingText}
       className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-5"
     >
-      <div className="bg-white rounded-md border border-[#EFEFEF] shadow-xs overflow-hidden">
-        {/* Clean Header Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#F2F2F2]">
+      <div className="relative rounded-2xl bg-white border border-[#EBE7DF] shadow-[0_18px_42px_-22px_rgba(28,25,23,0.22),0_2px_6px_rgba(28,25,23,0.04)] overflow-hidden">
+        {/* Refined Header Bar with Subtle Glass Sheen */}
+        <div
+          className="relative flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-[#EFECE6]"
+          style={{
+            background: `linear-gradient(110deg, #FFFFFF 0%, #FFFFFF 60%, ${activeAccent}10 100%)`,
+          }}
+        >
           <div className="min-w-0">
-            <h2 className="text-[16px] sm:text-[18px] font-bold text-[#212121] tracking-tight leading-snug">
-              {isBn ? 'পোশাক পরা পুতুল লুকবুক' : 'Outfit Lookbook Showcase'}
+            <h2 className="text-[17px] sm:text-[20px] font-bold text-[#1C1917] tracking-tight leading-snug">
+              {headingText}
             </h2>
-            <p className="text-[12px] text-[#757575] mt-0.5 truncate">
-              {isBn
-                ? 'ড্র্যাগ করে ঘোরান · যেকোনো পুতুলে ক্লিক করে রঙ, সাইজ ও আসল পোশাক দেখুন'
-                : 'Drag to rotate · Click any dressed figure to view colors, sizes, and add to cart'}
+            <p className="text-[12px] text-[#66605A] mt-0.5 truncate">
+              {subheadingText}
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span
               aria-live="polite"
-              className="text-[12px] font-semibold text-[#757575] tabular-nums mr-1"
+              className="text-[12px] font-bold text-[#57534E] tabular-nums mr-1"
             >
               {isBn
                 ? `${formatCount(activeIndex + 1, langCode)} / ${formatCount(count, langCode)}`
@@ -488,7 +470,7 @@ export function FeaturedShowcaseCarousel({
               type="button"
               onClick={() => handleStep(-1)}
               aria-label={isBn ? 'আগের লুক' : 'Previous look'}
-              className="w-9 h-9 sm:w-8 sm:h-8 rounded-full border border-[#E5E7EB] bg-white hover:border-[#F85606] hover:text-[#F85606] text-[#212121] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 sm:w-9 sm:h-9 rounded-full border border-[#E5DFD5] bg-white hover:border-[#212121] text-[#212121] shadow-[0_4px_10px_-4px_rgba(28,25,23,0.16)] flex items-center justify-center transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" strokeWidth={2} />
             </button>
@@ -496,23 +478,23 @@ export function FeaturedShowcaseCarousel({
               type="button"
               onClick={() => handleStep(1)}
               aria-label={isBn ? 'পরবর্তী লুক' : 'Next look'}
-              className="w-9 h-9 sm:w-8 sm:h-8 rounded-full border border-[#E5E7EB] bg-white hover:border-[#F85606] hover:text-[#F85606] text-[#212121] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 sm:w-9 sm:h-9 rounded-full border border-[#E5DFD5] bg-white hover:border-[#212121] text-[#212121] shadow-[0_4px_10px_-4px_rgba(28,25,23,0.16)] flex items-center justify-center transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" strokeWidth={2} />
             </button>
           </div>
         </div>
 
-        {/* Main Stage: Floating Cutout Dolls or Focused Split Preview */}
+        {/* Main Stage */}
         <div
           className={`grid transition-all duration-300 ${
             focusedProduct ? 'lg:grid-cols-12' : 'grid-cols-1'
           }`}
         >
           <div
-            className={`relative bg-white select-none ${
+            className={`relative bg-white select-none overflow-hidden ${
               focusedProduct
-                ? 'lg:col-span-7 border-b lg:border-b-0 lg:border-r border-[#F0F0F0]'
+                ? 'lg:col-span-7 border-b lg:border-b-0 lg:border-r border-[#EFECE6]'
                 : ''
             }`}
             onMouseEnter={() => {
@@ -523,10 +505,19 @@ export function FeaturedShowcaseCarousel({
               handlePointerUp();
             }}
           >
-            {/* Soft Studio Ground Shadow */}
+            {/* Dynamic Spotlight Ring Accent (subtle architectural pedestal glow) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 bottom-9 -translate-x-1/2 w-[56%] max-w-[460px] h-7 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(33,33,33,0.08)_0%,rgba(33,33,33,0)_72%)]"
+              className="pointer-events-none absolute left-1/2 bottom-10 -translate-x-1/2 w-[62%] max-w-[520px] h-14 rounded-full transition-colors duration-500"
+              style={{
+                background: `radial-gradient(ellipse at center, ${activeAccent}18 0%, rgba(33,33,33,0.06) 45%, rgba(255,255,255,0) 76%)`,
+              }}
+            />
+
+            {/* Architectural Hairline Elliptical Track */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 bottom-14 -translate-x-1/2 w-[68%] max-w-[600px] h-10 rounded-full border border-[#1C1917]/6"
             />
 
             <div
@@ -540,15 +531,16 @@ export function FeaturedShowcaseCarousel({
               style={{ touchAction: 'pan-y' }}
               className={`relative w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F85606]/40 ${
                 focusedProduct
-                  ? 'h-[300px] sm:h-[360px] lg:h-[400px] cursor-default'
-                  : 'h-[310px] sm:h-[370px] lg:h-[410px] cursor-grab active:cursor-grabbing'
+                  ? 'h-[320px] sm:h-[380px] lg:h-[430px] cursor-default'
+                  : 'h-[325px] sm:h-[385px] lg:h-[435px] cursor-grab active:cursor-grabbing'
               }`}
               aria-roledescription="carousel"
-              aria-label={isBn ? 'পোশাক পরা পুতুলের ক্যারোসেল' : 'Dressed doll outfit showcase'}
+              aria-label={headingText}
             >
               {items.map((entry, index) => {
                 const { product } = entry;
                 const isSelected = index === focusedIndex;
+                const isFront = index === activeIndex;
                 const showPhoto = isSelected && viewMode === 'photo';
                 const displaySrc = showPhoto ? focusedPhotoImage : entry.dollImage;
                 const hasDiscount =
@@ -571,13 +563,13 @@ export function FeaturedShowcaseCarousel({
                     type="button"
                     onClick={() => handleCardClick(index)}
                     aria-label={`${entry.shortLabel} — ${formatBDT(product.price, langCode)}`}
-                    className="absolute left-1/2 top-[48%] w-[168px] sm:w-[220px] lg:w-[250px] flex flex-col items-center text-center bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F85606] rounded-lg cursor-pointer will-change-transform group"
+                    className="absolute left-1/2 top-[47%] w-[168px] sm:w-[224px] lg:w-[258px] flex flex-col items-center text-center bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F85606] rounded-xl cursor-pointer will-change-transform group"
                   >
                     <div
                       ref={isSelected ? focusedImgRef : undefined}
                       className={`relative w-full aspect-square flex items-center justify-center ${
                         showPhoto
-                          ? 'rounded-lg overflow-hidden bg-white shadow-lg border border-[#EAEAEA]'
+                          ? 'rounded-2xl overflow-hidden bg-white shadow-[0_22px_40px_-14px_rgba(28,25,23,0.28)] border border-[#EAE6DD]'
                           : ''
                       }`}
                     >
@@ -604,15 +596,21 @@ export function FeaturedShowcaseCarousel({
                       </motion.div>
 
                       {discountPct > 0 && (
-                        <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-[#F85606] text-white text-[10px] font-bold tabular-nums rounded-xs leading-none shadow-xs">
+                        <span className="absolute top-2 right-2 px-2 py-0.5 bg-[#F85606] text-white text-[10px] font-bold tabular-nums rounded-sm leading-none shadow-sm">
                           -{formatCount(discountPct, langCode)}%
                         </span>
                       )}
                     </div>
 
-                    {/* Minimal Floating Label Below Each Doll */}
-                    <div className="mt-1 px-2 py-0.5 rounded bg-white/85 backdrop-blur-xs">
-                      <p className="text-[11px] sm:text-[12px] font-semibold text-[#212121] line-clamp-1 leading-tight">
+                    {/* Refined Glassmorphic Floating Name & Price Plaque */}
+                    <div
+                      className={`mt-1 px-3 py-1.5 rounded-xl border transition-all duration-200 ${
+                        isFront || isSelected
+                          ? 'bg-white/90 border-white shadow-[inset_0_1px_0_rgba(255,255,255,1),0_10px_22px_-10px_rgba(28,25,23,0.22)] backdrop-blur-md'
+                          : 'bg-white/70 border-white/60 backdrop-blur-xs'
+                      }`}
+                    >
+                      <p className="text-[11px] sm:text-[12px] font-semibold text-[#1C1917] line-clamp-1 leading-tight">
                         {entry.shortLabel}
                       </p>
                       <p className="text-[12px] sm:text-[13px] font-bold text-[#F85606] tabular-nums leading-tight mt-0.5">
@@ -623,33 +621,33 @@ export function FeaturedShowcaseCarousel({
                 );
               })}
 
-              {/* Close Focus Shortcut inside Stage on Mobile/Tablet */}
+              {/* Close Focus Button inside Stage */}
               {focusedProduct && (
                 <button
                   type="button"
                   onClick={() => setFocusedIndex(null)}
                   aria-label={isBn ? 'প্রিভিউ বন্ধ করুন' : 'Close preview'}
-                  className="absolute top-3 right-3 z-50 w-9 h-9 rounded-full bg-white/95 hover:bg-[#212121] hover:text-white text-[#212121] border border-[#E5E7EB] shadow-sm flex items-center justify-center transition-colors cursor-pointer"
+                  className="absolute top-3.5 right-3.5 z-50 w-9 h-9 rounded-full bg-white/90 hover:bg-[#1C1917] hover:text-white text-[#1C1917] border border-[#E5DFD5] shadow-md backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={2} />
                 </button>
               )}
 
-              {/* View Toggle (Doll Figure vs Real Product Photo) while Focused */}
+              {/* Doll Look / Real Photo Segmented Control */}
               {focusedProduct && (
                 <div
                   role="group"
                   aria-label={isBn ? 'ছবির ধরন' : 'Preview mode'}
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 z-50 inline-flex items-center p-0.5 bg-white/95 border border-[#E5E7EB] rounded-md shadow-sm"
+                  className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-50 inline-flex items-center p-1 bg-white/88 backdrop-blur-md border border-[#E5DFD5] rounded-xl shadow-[0_10px_24px_-10px_rgba(28,25,23,0.24)]"
                 >
                   <button
                     type="button"
                     aria-pressed={viewMode === 'doll'}
                     onClick={() => setViewMode('doll')}
-                    className={`px-3 py-1.5 text-[11px] font-semibold rounded-xs transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3.5 py-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                       viewMode === 'doll'
-                        ? 'bg-[#212121] text-white'
-                        : 'text-[#555555] hover:text-[#212121]'
+                        ? 'bg-[#1C1917] text-white shadow-sm'
+                        : 'text-[#57534E] hover:text-[#1C1917]'
                     }`}
                   >
                     {isBn ? 'পুতুল লুক' : 'Doll Look'}
@@ -658,10 +656,10 @@ export function FeaturedShowcaseCarousel({
                     type="button"
                     aria-pressed={viewMode === 'photo'}
                     onClick={() => setViewMode('photo')}
-                    className={`px-3 py-1.5 text-[11px] font-semibold rounded-xs transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3.5 py-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                       viewMode === 'photo'
-                        ? 'bg-[#212121] text-white'
-                        : 'text-[#555555] hover:text-[#212121]'
+                        ? 'bg-[#1C1917] text-white shadow-sm'
+                        : 'text-[#57534E] hover:text-[#1C1917]'
                     }`}
                   >
                     {isBn ? 'আসল ছবি' : 'Real Photo'}
@@ -670,8 +668,8 @@ export function FeaturedShowcaseCarousel({
               )}
             </div>
 
-            {/* Bottom Pagination Dots + Active Quick Action */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2.5 bg-white border-t border-[#F2F2F2]">
+            {/* Bottom Controls Row */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 bg-[#FAFAF8] border-t border-[#EFECE6]">
               <div
                 className="flex items-center gap-1.5"
                 role="tablist"
@@ -687,11 +685,11 @@ export function FeaturedShowcaseCarousel({
                       aria-selected={selected}
                       aria-label={`${isBn ? 'লুক' : 'Look'} ${idx + 1}: ${item.shortLabel}`}
                       onClick={() => rotateToIndex(idx)}
-                      className={`h-2 rounded-full transition-all duration-200 cursor-pointer ${
-                        selected
-                          ? 'w-6 bg-[#F85606]'
-                          : 'w-2 bg-[#D4D4D8] hover:bg-[#9CA3AF]'
-                      }`}
+                      className="h-2 rounded-full transition-all duration-200 cursor-pointer"
+                      style={{
+                        width: selected ? '26px' : '8px',
+                        backgroundColor: selected ? item.accentColor : '#D4D0C8',
+                      }}
                     />
                   );
                 })}
@@ -701,18 +699,21 @@ export function FeaturedShowcaseCarousel({
                 <button
                   type="button"
                   onClick={() => setFocusedIndex(activeIndex)}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#F85606] hover:text-[#D94804] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 cursor-pointer"
+                  style={{ backgroundColor: activeAccent }}
                 >
                   <span>
-                    {isBn ? `${activeEntry.shortLabel} — দেখুন` : `Inspect ${activeEntry.shortLabel}`}
+                    {isBn
+                      ? `${activeEntry.shortLabel} দেখুন`
+                      : `Shop ${activeEntry.shortLabel}`}
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.2} />
                 </button>
               )}
             </div>
           </div>
 
-          {/* Inline Focus Detail Panel (Color, Size, Price, Add to Cart) */}
+          {/* Inline Focus Detail Panel */}
           <AnimatePresence mode="wait">
             {focusedProduct && focusedEntry && (
               <motion.div
@@ -721,7 +722,7 @@ export function FeaturedShowcaseCarousel({
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 10 }}
                 transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between bg-white"
+                className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-gradient-to-b from-[#FFFFFF] to-[#FAF8F4]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -730,7 +731,7 @@ export function FeaturedShowcaseCarousel({
                       <span className="mx-1.5" aria-hidden="true">
                         ·
                       </span>
-                      <span className="text-[#166534]">
+                      <span className="text-[#166534] font-semibold">
                         {focusedProduct.stockStatus || (isBn ? 'স্টকে আছে' : 'In Stock')}
                       </span>
                     </p>
@@ -738,18 +739,18 @@ export function FeaturedShowcaseCarousel({
                       type="button"
                       onClick={() => setFocusedIndex(null)}
                       aria-label={isBn ? 'প্রিভিউ বন্ধ করুন' : 'Close preview'}
-                      className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full text-[#757575] hover:text-[#212121] hover:bg-[#F5F5F5] transition-colors cursor-pointer shrink-0 -mt-1 -mr-1"
+                      className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full text-[#757575] hover:text-[#1C1917] hover:bg-[#EFECE6] transition-colors cursor-pointer shrink-0 -mt-1 -mr-1"
                     >
                       <X className="w-4 h-4" strokeWidth={2} />
                     </button>
                   </div>
 
-                  <h3 className="text-[18px] sm:text-[20px] font-bold text-[#212121] leading-snug mt-1.5">
+                  <h3 className="text-[19px] sm:text-[21px] font-bold text-[#1C1917] leading-snug mt-1.5">
                     {focusedProduct.name}
                   </h3>
 
-                  <div className="flex items-baseline flex-wrap gap-2 mt-2">
-                    <span className="text-[22px] sm:text-[24px] font-bold text-[#F85606] tabular-nums leading-none">
+                  <div className="flex items-baseline flex-wrap gap-2 mt-2.5">
+                    <span className="text-[24px] sm:text-[26px] font-bold text-[#F85606] tabular-nums leading-none">
                       {formatBDT(focusedProduct.price, langCode)}
                     </span>
                     {focusedSavings > 0 && focusedProduct.originalPrice && (
@@ -767,19 +768,19 @@ export function FeaturedShowcaseCarousel({
                   </div>
 
                   {focusedProduct.shortDescription && (
-                    <p className="text-[13px] text-[#555555] leading-relaxed line-clamp-2 mt-2.5">
+                    <p className="text-[13px] text-[#55504A] leading-relaxed line-clamp-2 mt-2.5">
                       {focusedProduct.shortDescription}
                     </p>
                   )}
 
                   {/* Color Swatch Selector */}
                   {focusedProduct.colors.length > 0 && (
-                    <div className="mt-4 pt-3.5 border-t border-[#F2F2F2]">
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#757575]">
+                    <div className="mt-4 pt-4 border-t border-[#ECE7DE]">
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <span className="text-[11px] font-semibold text-[#757575]">
                           {isBn ? 'রঙ নির্বাচন' : 'Color'}
                         </span>
-                        <span className="text-[12px] font-medium text-[#212121]">
+                        <span className="text-[12px] font-semibold text-[#1C1917]">
                           {focusedColor.name}
                         </span>
                       </div>
@@ -802,9 +803,9 @@ export function FeaturedShowcaseCarousel({
                                 setSelectedColorIdx(idx);
                                 setSwatchPulseKey((k) => k + 1);
                               }}
-                              className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F85606] ${
+                              className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F85606] shadow-xs ${
                                 active
-                                  ? 'ring-2 ring-offset-2 ring-[#212121] scale-105'
+                                  ? 'ring-2 ring-offset-2 ring-[#1C1917] scale-105'
                                   : 'border border-black/20 hover:scale-105'
                               }`}
                               style={{ backgroundColor: color.hex }}
@@ -825,7 +826,7 @@ export function FeaturedShowcaseCarousel({
                   {/* Size Selector */}
                   {focusedProduct.sizes.length > 0 && (
                     <div className="mt-4">
-                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#757575] mb-2">
+                      <span className="block text-[11px] font-semibold text-[#757575] mb-2">
                         {isBn ? 'সাইজ' : 'Size'}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
@@ -837,10 +838,10 @@ export function FeaturedShowcaseCarousel({
                               type="button"
                               aria-pressed={active}
                               onClick={() => setSelectedSize(size)}
-                              className={`min-h-[38px] min-w-[44px] px-3 py-1.5 text-[12px] font-semibold rounded border transition-colors cursor-pointer ${
+                              className={`min-h-[38px] min-w-[44px] px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors cursor-pointer ${
                                 active
-                                  ? 'border-[#F85606] bg-[#FFF5F0] text-[#F85606]'
-                                  : 'border-[#E5E7EB] bg-white text-[#212121] hover:border-[#212121]'
+                                  ? 'border-[#F85606] bg-[#FFF5F0] text-[#F85606] shadow-xs'
+                                  : 'border-[#E5DFD5] bg-white text-[#1C1917] hover:border-[#1C1917]'
                               }`}
                             >
                               {size}
@@ -853,14 +854,14 @@ export function FeaturedShowcaseCarousel({
                 </div>
 
                 {/* Primary & Secondary Actions */}
-                <div className="mt-5 pt-4 border-t border-[#F2F2F2] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="mt-5 pt-4 border-t border-[#ECE7DE] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                   <button
                     type="button"
                     onClick={handleAddFocusedToCart}
-                    className={`flex-1 min-h-[44px] px-4 py-2.5 rounded text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                    className={`flex-1 min-h-[44px] px-4 py-2.5 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_8px_20px_-8px_rgba(248,86,6,0.65)] ${
                       justAdded
                         ? 'bg-[#166534] text-white'
-                        : 'bg-[#F85606] hover:bg-[#E04A00] text-white'
+                        : 'bg-gradient-to-b from-[#FF6A1A] to-[#E84D00] hover:from-[#F85606] hover:to-[#CC4200] text-white'
                     }`}
                   >
                     {justAdded ? (
@@ -878,7 +879,7 @@ export function FeaturedShowcaseCarousel({
                   <button
                     type="button"
                     onClick={() => onViewDetails(focusedProduct)}
-                    className="min-h-[44px] px-4 py-2.5 rounded border border-[#E5E7EB] hover:border-[#212121] bg-white text-[#212121] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#DED6C8] hover:border-[#1C1917] bg-white text-[#1C1917] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span>{isBn ? 'বিস্তারিত দেখুন' : 'View Full Details'}</span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />

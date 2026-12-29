@@ -206,6 +206,7 @@ service cloud.firestore {
           'runwayEnabled', 'runwayMessages', 'runwaySpeed',
           'seoTitle', 'seoDescription', 'seoKeywords',
           'googleSiteVerification', 'googleVerificationFile',
+          'lookbookEnabled', 'lookbookTitle', 'lookbookSubtitle', 'lookbookItems',
           'updatedAt', 'updatedBy'
         ])
         && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
@@ -234,6 +235,22 @@ service cloud.firestore {
         && (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 300))
         && (!('googleSiteVerification' in data) || (data.googleSiteVerification is string && data.googleSiteVerification.size() <= 120))
         && (!('googleVerificationFile' in data) || (data.googleVerificationFile is string && (data.googleVerificationFile.size() == 0 || (data.googleVerificationFile.size() >= 11 && data.googleVerificationFile.size() <= 80 && data.googleVerificationFile.matches('^google[a-zA-Z0-9_\\-]+\\.html$')))))
+        && (!('lookbookEnabled' in data) || data.lookbookEnabled is bool)
+        && (!('lookbookTitle' in data) || (data.lookbookTitle is string && data.lookbookTitle.size() <= 80))
+        && (!('lookbookSubtitle' in data) || (data.lookbookSubtitle is string && data.lookbookSubtitle.size() <= 180))
+        && (!('lookbookItems' in data) || (
+          data.lookbookItems is list
+          && data.lookbookItems.size() <= 8
+          && (data.lookbookItems.size() == 0 || (
+            data.lookbookItems[0] is map
+            && ('id' in data.lookbookItems[0]) && data.lookbookItems[0].id is string && data.lookbookItems[0].id.size() >= 1 && data.lookbookItems[0].id.size() <= 48
+            && ('dollImage' in data.lookbookItems[0]) && isSafeMediaUrl(data.lookbookItems[0].dollImage)
+            && ('labelEn' in data.lookbookItems[0]) && data.lookbookItems[0].labelEn is string && data.lookbookItems[0].labelEn.size() <= 60
+            && ('labelBn' in data.lookbookItems[0]) && data.lookbookItems[0].labelBn is string && data.lookbookItems[0].labelBn.size() <= 60
+            && ('accentColor' in data.lookbookItems[0]) && isValidHex(data.lookbookItems[0].accentColor)
+            && ('enabled' in data.lookbookItems[0]) && data.lookbookItems[0].enabled is bool
+          ))
+        ))
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy == request.auth.uid;
     }

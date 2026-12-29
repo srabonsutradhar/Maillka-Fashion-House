@@ -34,6 +34,7 @@ import type {
   DiscountCampaign,
   IncompleteOrder,
   LandingPageConfig,
+  LookbookDollItem,
   MissingSearchLog,
   OpsAdminConfig,
   OpsPublicConfig,
@@ -325,6 +326,31 @@ function mapDocToDesign(data: Record<string, unknown>): StoreDesignSettings {
     ),
     googleSiteVerification: String(data.googleSiteVerification || ''),
     googleVerificationFile: String(data.googleVerificationFile || ''),
+    lookbookEnabled:
+      typeof data.lookbookEnabled === 'boolean' ? data.lookbookEnabled : true,
+    lookbookTitle: String(data.lookbookTitle || ''),
+    lookbookSubtitle: String(data.lookbookSubtitle || ''),
+    lookbookItems: Array.isArray(data.lookbookItems)
+      ? data.lookbookItems
+          .map((raw): LookbookDollItem | null => {
+            if (!raw || typeof raw !== 'object') return null;
+            const item = raw as Record<string, unknown>;
+            const id = String(item.id || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+            const dollImage = String(item.dollImage || '').trim().slice(0, 500);
+            if (!id || !dollImage) return null;
+            return {
+              id,
+              productId: String(item.productId || '').trim().slice(0, 80),
+              labelEn: String(item.labelEn || 'Outfit Look').trim().slice(0, 60),
+              labelBn: String(item.labelBn || 'পোশাক লুক').trim().slice(0, 60),
+              dollImage,
+              accentColor: sanitizeHex(String(item.accentColor || ''), '#F85606'),
+              enabled: item.enabled !== false,
+            };
+          })
+          .filter((x): x is LookbookDollItem => x !== null)
+          .slice(0, 8)
+      : undefined,
   };
 }
 
@@ -493,6 +519,26 @@ function buildDesignPayload(settings: StoreDesignSettings, uid: string) {
     seoKeywords: (settings.seoKeywords || '').trim().slice(0, 300),
     googleSiteVerification: cleanVerificationCode,
     googleVerificationFile: cleanVerificationFile,
+    lookbookEnabled: settings.lookbookEnabled !== false,
+    lookbookTitle: (settings.lookbookTitle || '').trim().slice(0, 80),
+    lookbookSubtitle: (settings.lookbookSubtitle || '').trim().slice(0, 180),
+    lookbookItems: (Array.isArray(settings.lookbookItems) ? settings.lookbookItems : [])
+      .slice(0, 8)
+      .map((item, idx) => {
+        const cleanId =
+          (item.id || `doll-${idx + 1}`).trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) ||
+          `doll-${idx + 1}`;
+        const safeImg = sanitizeSafeImageUrl(item.dollImage || '').slice(0, 500) || '/dolls/jamdani';
+        return {
+          id: cleanId,
+          productId: (item.productId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80),
+          labelEn: (item.labelEn || 'Outfit Look').trim().slice(0, 60) || 'Outfit Look',
+          labelBn: (item.labelBn || 'পোশাক লুক').trim().slice(0, 60) || 'পোশাক লুক',
+          dollImage: safeImg,
+          accentColor: sanitizeHex(item.accentColor || '', '#F85606'),
+          enabled: item.enabled !== false,
+        };
+      }),
     updatedAt: serverTimestamp(),
     updatedBy: uid,
   };

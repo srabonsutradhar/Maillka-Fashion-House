@@ -90,6 +90,7 @@ import { AdminFinanceTab } from './admin/AdminFinanceTab';
 import { AdminHeroTab } from './admin/AdminHeroTab';
 import { AdminIncompleteOrdersTab } from './admin/AdminIncompleteOrdersTab';
 import { AdminLayoutTab } from './admin/AdminLayoutTab';
+import { AdminLookbookTab } from './admin/AdminLookbookTab';
 import { AdminMarketingTab } from './admin/AdminMarketingTab';
 import { AdminMonthlyReportTab } from './admin/AdminMonthlyReportTab';
 import { AdminNotesTab } from './admin/AdminNotesTab';
@@ -159,6 +160,7 @@ type AdminSection =
   | 'hero'
   | 'theme'
   | 'layout'
+  | 'lookbook'
   | 'seo'
   | 'admin-access';
 
@@ -459,6 +461,12 @@ export function AdminPanelDrawer({
             isDesignSetting: true,
           },
           {
+            key: 'lookbook',
+            label: tx.items.lookbook,
+            icon: Sparkles,
+            isDesignSetting: true,
+          },
+          {
             key: 'seo',
             label: tx.items.seo,
             icon: Search,
@@ -595,13 +603,13 @@ export function AdminPanelDrawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: LUXURY_EASE }}
-          className="fixed inset-0 z-[60] bg-[#F6F4EF] flex font-sans"
+          className="fixed inset-0 z-[60] glass-studio-canvas flex font-sans"
           role="dialog"
           aria-modal="true"
           aria-label={tx.studioSubtitle}
         >
-          {/* Desktop Persistent Left Sidebar (260px) */}
-          <aside className="hidden lg:flex w-[264px] shrink-0 bg-[#171310] text-[#F5EFE6] border-r border-[#2B241E] flex-col">
+          {/* Desktop Persistent Left Sidebar (264px) — Deep Obsidian 3D Glass */}
+          <aside className="hidden lg:flex w-[264px] shrink-0 glass-3d-sidebar text-[#F5EFE6] flex-col relative z-10">
             {/* Studio Brand Header */}
             <div className="h-16 px-5 border-b border-white/10 flex items-center gap-3 shrink-0">
               <BrandLogo size="sm" alt={designForm.storeName || 'Mallika Fashion House'} />
@@ -635,10 +643,10 @@ export function AdminPanelDrawer({
                             setActiveSection(item.key);
                             setEditingProduct(null);
                           }}
-                          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                             active
-                              ? 'bg-[#7A1C32] text-white font-semibold'
-                              : 'text-[#D6CEC2] hover:text-white hover:bg-white/8'
+                              ? 'glass-3d-nav-active text-white font-semibold'
+                              : 'text-[#D6CEC2] hover:text-white hover:bg-white/10'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
@@ -693,8 +701,8 @@ export function AdminPanelDrawer({
 
           {/* Main Workspace Column */}
           <div className="flex-1 flex flex-col min-w-0">
-            {/* Clean Top Bar Contract: Breadcrumb Left · Language Switch + Primary Save/Publish + Exit Right */}
-            <header className="h-16 bg-white border-b border-[#E5DEC9] px-4 sm:px-8 flex items-center justify-between gap-3 shrink-0 safe-pt">
+            {/* Clean Frosted Glass Top Bar Contract */}
+            <header className="h-16 glass-3d-header px-4 sm:px-8 flex items-center justify-between gap-3 shrink-0 safe-pt relative z-10">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="lg:hidden shrink-0">
                   <BrandLogo size="xs" alt={designForm.storeName || 'Mallika Fashion House'} />
@@ -749,7 +757,7 @@ export function AdminPanelDrawer({
                       type="button"
                       disabled={savingDesign}
                       onClick={() => handleSaveDesign('published')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#7A1C32] hover:bg-[#5E1425] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="glass-3d-btn-primary inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-semibold text-white disabled:opacity-60 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Globe className="w-4 h-4" />
                       <span>
@@ -1115,6 +1123,16 @@ export function AdminPanelDrawer({
                             });
                             showSuccess('Card and grid layout reset to defaults.');
                           }}
+                        />
+                      )}
+
+                      {activeSection === 'lookbook' && (
+                        <AdminLookbookTab
+                          designForm={designForm}
+                          products={products}
+                          onDesignChange={handleDesignChange}
+                          onSuccess={showSuccess}
+                          onError={showError}
                         />
                       )}
 

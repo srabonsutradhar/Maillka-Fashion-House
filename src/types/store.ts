@@ -98,6 +98,20 @@ export interface StoreDesignSettings {
   seoKeywords?: string;
   googleSiteVerification?: string;
   googleVerificationFile?: string;
+  lookbookEnabled?: boolean;
+  lookbookTitle?: string;
+  lookbookSubtitle?: string;
+  lookbookItems?: LookbookDollItem[];
+}
+
+export interface LookbookDollItem {
+  id: string;
+  productId: string;
+  labelEn: string;
+  labelBn: string;
+  dollImage: string;
+  accentColor: string;
+  enabled: boolean;
 }
 
 export interface CartItem {

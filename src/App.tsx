@@ -1729,10 +1729,14 @@ export default function App() {
             }}
           />
 
-          {/* 1.8 Interactive Featured Product Showcase (Drag/Swipe 3D Ring + Inline Color/Size Preview) */}
+          {/* 1.8 Interactive Dressed Doll Lookbook Showcase (Live Editable from Admin Panel) */}
           <FeaturedShowcaseCarousel
             products={effectiveProducts}
             langCode={selectedLang.code}
+            enabled={activeDesign.lookbookEnabled !== false}
+            customTitle={activeDesign.lookbookTitle}
+            customSubtitle={activeDesign.lookbookSubtitle}
+            customItems={activeDesign.lookbookItems}
             onAddToCart={handleAddToCart}
             onViewDetails={(p) => setDetailProductId(p.id)}
           />

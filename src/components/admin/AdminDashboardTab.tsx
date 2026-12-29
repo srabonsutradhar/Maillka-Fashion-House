@@ -8,6 +8,7 @@ import {
   Flame,
   Package,
   ShoppingBag,
+  Sparkles,
   TrendingUp,
   Truck,
   Users,
@@ -78,10 +79,9 @@ export function AdminDashboardTab({
 
     const lowStockProducts = products.filter((p) => {
       const s = (p.stockStatus || '').toLowerCase();
-      return s.includes('Ended') || s.includes('Limited') || s.includes('out') || s.includes('low');
+      return s.includes('ended') || s.includes('limited') || s.includes('out') || s.includes('low');
     });
 
-    // Month True Profit estimate (delivered + processing valid orders minus COGS, courier/pkg, expenses)
     let monthCogs = 0;
     let monthOrderExpenses = 0;
     monthOrders.filter(isValidSale).forEach((o) => {
@@ -97,7 +97,6 @@ export function AdminDashboardTab({
       .reduce((s, e) => s + e.amount, 0);
     const monthNetProfit = monthSales - monthCogs - monthOrderExpenses - monthOperatingExpense;
 
-    // 7-day sales bar chart data
     const last7Days: { label: string; key: string; sales: number; count: number }[] = [];
     for (let i = 6; i >= 0; i--) {
       const dt = new Date();
@@ -130,149 +129,200 @@ export function AdminDashboardTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-xl font-bold text-[#1C1917]">
-            Business Dashboard and Live Overview
+      {/* Executive Glossy Glass Hero Header */}
+      <div className="glass-3d-card rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-[radial-gradient(circle,rgba(122,28,50,0.14)_0%,rgba(122,28,50,0)_70%)]"
+        />
+        <div className="relative space-y-1">
+          <h3 className="text-xl sm:text-2xl font-bold text-[#1C1917] tracking-tight">
+            Business Dashboard & Live Overview
           </h3>
-          <p className="text-sm text-[#57534E] mt-1">
-            View today's sales, pending orders, 7-day graph, and critical alerts at a glance.
+          <p className="text-sm text-[#57534E]">
+            Monitor sales, pending shipments, profit trends, and storefront alerts in real time.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('orders')}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1C32] hover:bg-[#5E1425] rounded-xl cursor-pointer"
-        >
-          <Package className="w-4 h-4" />
-          <span>Manage Orders</span>
-        </button>
+
+        <div className="relative flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('lookbook')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-semibold text-[#1C1917] bg-white/85 hover:bg-white border border-white rounded-xl shadow-[0_8px_18px_-8px_rgba(28,25,23,0.18)] transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="w-4 h-4 text-[#F85606]" />
+            <span>Edit Doll Lookbook</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('orders')}
+            className="glass-3d-btn-primary inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-semibold text-white rounded-xl cursor-pointer whitespace-nowrap"
+          >
+            <Package className="w-4 h-4" />
+            <span>Manage Orders</span>
+          </button>
+        </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#78716C] font-medium">
-            <span>Today's Orders</span>
-            <ShoppingBag className="w-4 h-4 text-[#7A1C32]" />
+      {/* 3D Glossy Glass KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="glass-3d-card glass-3d-interactive p-5 rounded-2xl space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#57534E]">Today's Orders</span>
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#9F1239] to-[#6E162B] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_16px_-6px_rgba(122,28,50,0.55)]">
+              <ShoppingBag className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-[#1C1917] tabular-nums">
-            {stats.todayOrdersCount.toLocaleString('en-US')}items
+          <p className="text-2xl sm:text-3xl font-bold text-[#1C1917] tabular-nums tracking-tight leading-none">
+            {stats.todayOrdersCount.toLocaleString('en-US')}
           </p>
           <p className="text-xs text-[#166534] font-semibold tabular-nums">
-            Sales: {formatBDT(stats.todaySales, 'bn')}
+            Sales: {formatBDT(stats.todaySales, 'en')}
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#78716C] font-medium">
-            <span>Current Month Sales</span>
-            <TrendingUp className="w-4 h-4 text-[#166534]" />
+        <div className="glass-3d-card glass-3d-interactive p-5 rounded-2xl space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#57534E]">Current Month Sales</span>
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A34A] to-[#14532D] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_16px_-6px_rgba(22,163,74,0.5)]">
+              <TrendingUp className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-[#1C1917] tabular-nums">
-            {formatBDT(stats.monthSales, 'bn')}
+          <p className="text-2xl sm:text-3xl font-bold text-[#1C1917] tabular-nums tracking-tight leading-none">
+            {formatBDT(stats.monthSales, 'en')}
           </p>
-          <p className="text-xs text-[#78716C] tabular-nums">
-            Total Visitors: {visitorCount.toLocaleString('en-US')} people
+          <p className="text-xs text-[#57534E] tabular-nums">
+            Total Visitors: {visitorCount.toLocaleString('en-US')}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => onNavigate('orders')}
-          className="text-left p-4 rounded-2xl bg-[#FFFBEB] border border-[#FCD34D] space-y-1 hover:bg-[#FEF3C7] transition-colors cursor-pointer"
+          className="text-left p-5 rounded-2xl space-y-2.5 glass-3d-interactive cursor-pointer border border-white/90"
+          style={{
+            background:
+              'linear-gradient(145deg, rgba(255, 251, 235, 0.92) 0%, rgba(254, 243, 199, 0.72) 100%)',
+            backdropFilter: 'blur(18px)',
+            boxShadow:
+              'inset 0 1px 0 rgba(255,255,255,0.95), 0 14px 30px -14px rgba(180,83,9,0.28)',
+          }}
         >
-          <div className="flex items-center justify-between text-xs text-[#92400E] font-semibold">
-            <span>Pending Confirmation</span>
-            <Clock className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#92400E]">Pending Confirmation</span>
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#B45309] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_16px_-6px_rgba(180,83,9,0.5)]">
+              <Clock className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-[#92400E] tabular-nums">
-            {stats.pendingConfirm.toLocaleString('en-US')}items
+          <p className="text-2xl sm:text-3xl font-bold text-[#92400E] tabular-nums tracking-tight leading-none">
+            {stats.pendingConfirm.toLocaleString('en-US')}
           </p>
-          <p className="text-xs text-[#92400E]/80">
-            On Hold: {stats.onHold.toLocaleString('en-US')}items
+          <p className="text-xs text-[#92400E]/85 tabular-nums">
+            On Hold: {stats.onHold.toLocaleString('en-US')}
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('orders')}
-          className="text-left p-4 rounded-2xl bg-[#EFF6FF] border border-[#93C5FD] space-y-1 hover:bg-[#DBEAFE] transition-colors cursor-pointer"
+          className="text-left p-5 rounded-2xl space-y-2.5 glass-3d-interactive cursor-pointer border border-white/90"
+          style={{
+            background:
+              'linear-gradient(145deg, rgba(239, 246, 255, 0.92) 0%, rgba(219, 234, 254, 0.72) 100%)',
+            backdropFilter: 'blur(18px)',
+            boxShadow:
+              'inset 0 1px 0 rgba(255,255,255,0.95), 0 14px 30px -14px rgba(30,64,175,0.26)',
+          }}
         >
-          <div className="flex items-center justify-between text-xs text-[#1E40AF] font-semibold">
-            <span>Ready to Ship</span>
-            <Truck className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#1E40AF]">Ready to Ship</span>
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_16px_-6px_rgba(29,78,216,0.5)]">
+              <Truck className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-[#1E40AF] tabular-nums">
-            {stats.readyToShip.toLocaleString('en-US')}items
+          <p className="text-2xl sm:text-3xl font-bold text-[#1E40AF] tabular-nums tracking-tight leading-none">
+            {stats.readyToShip.toLocaleString('en-US')}
           </p>
-          <p className="text-xs text-[#1E40AF]/80">Ready to dispatch via courier</p>
+          <p className="text-xs text-[#1E40AF]/85">Ready for courier dispatch</p>
         </button>
 
         {!isModerator && (
           <button
             type="button"
             onClick={() => onNavigate('finance')}
-            className="text-left p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1 hover:border-[#7A1C32] transition-colors cursor-pointer"
+            className="text-left glass-3d-card glass-3d-interactive p-5 rounded-2xl space-y-2.5 cursor-pointer"
           >
-            <div className="flex items-center justify-between text-xs text-[#78716C] font-medium">
-              <span>Estimated Net Profit This Month</span>
-              <DollarSign className="w-4 h-4 text-[#7A1C32]" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#57534E]">
+                Est. Net Profit (Month)
+              </span>
+              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#D4AF37] to-[#9A7B1C] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_8px_16px_-6px_rgba(154,123,28,0.5)]">
+                <DollarSign className="w-4 h-4" />
+              </span>
             </div>
             <p
-              className={`text-2xl font-bold tabular-nums ${
+              className={`text-2xl sm:text-3xl font-bold tabular-nums tracking-tight leading-none ${
                 stats.monthNetProfit >= 0 ? 'text-[#166534]' : 'text-[#B91C1C]'
               }`}
             >
-              {formatBDT(stats.monthNetProfit, 'bn')}
+              {formatBDT(stats.monthNetProfit, 'en')}
             </p>
-            <p className="text-xs text-[#78716C]">Excluding purchase price and expenses</p>
+            <p className="text-xs text-[#57534E]">After COGS & expenses</p>
           </button>
         )}
 
         <button
           type="button"
           onClick={() => onNavigate('stock-search')}
-          className="text-left p-4 rounded-2xl bg-white border border-[#E5DEC9] space-y-1 hover:border-[#7A1C32] transition-colors cursor-pointer"
+          className="text-left glass-3d-card glass-3d-interactive p-5 rounded-2xl space-y-2.5 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-[#78716C] font-medium">
-            <span>Low / Out of Stock Products</span>
-            <AlertTriangle className="w-4 h-4 text-[#D97706]" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#57534E]">Low / Out of Stock</span>
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F85606] to-[#C2410C] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_16px_-6px_rgba(248,86,6,0.5)]">
+              <AlertTriangle className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-[#B45309] tabular-nums">
-            {stats.lowStockCount.toLocaleString('en-US')}items
+          <p className="text-2xl sm:text-3xl font-bold text-[#B45309] tabular-nums tracking-tight leading-none">
+            {stats.lowStockCount.toLocaleString('en-US')}
           </p>
-          <p className="text-xs text-[#78716C]">Total Products: {products.length.toLocaleString('en-US')}items</p>
+          <p className="text-xs text-[#57534E] tabular-nums">
+            Total Products: {products.length.toLocaleString('en-US')}
+          </p>
         </button>
       </div>
 
-      {/* 7-Day Sales Bar Chart */}
-      <div className="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[#7A1C32]" />
+      {/* 3D Glossy 7-Day Sales Graph */}
+      <div className="glass-3d-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-[#7A1C32]/10 text-[#7A1C32] flex items-center justify-center">
+              <BarChart3 className="w-4 h-4" />
+            </span>
             <h4 className="text-base font-bold text-[#1C1917]">
-              Sales Graph for Last 7 Days
+              Sales Performance — Last 7 Days
             </h4>
           </div>
           <span className="text-xs text-[#78716C]">Excluding cancellations and returns</span>
         </div>
 
-        <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-44 pt-4">
+        <div className="grid grid-cols-7 gap-2 sm:gap-5 items-end h-48 pt-4 px-1">
           {stats.last7Days.map((day) => {
-            const pct = day.sales > 0 ? Math.max(8, Math.round((day.sales / stats.maxDaySales) * 100)) : 3;
+            const pct = day.sales > 0 ? Math.max(10, Math.round((day.sales / stats.maxDaySales) * 100)) : 4;
             return (
-              <div key={day.key} className="flex flex-col items-center gap-2 h-full justify-end">
+              <div key={day.key} className="flex flex-col items-center gap-2 h-full justify-end group">
                 <span className="text-[10px] font-semibold text-[#57534E] tabular-nums truncate max-w-full">
                   {day.sales > 0 ? `৳${Math.round(day.sales).toLocaleString('en-US')}` : '0'}
                 </span>
-                <div className="w-full max-w-[44px] flex-1 flex items-end bg-[#F6F4EF] rounded-t-lg overflow-hidden">
+                <div className="w-full max-w-[46px] flex-1 flex items-end bg-gradient-to-b from-[#1C1917]/6 to-[#1C1917]/3 rounded-xl p-0.5 shadow-[inset_0_2px_6px_rgba(28,25,23,0.08)]">
                   <div
                     style={{ height: `${pct}%` }}
-                    className={`w-full rounded-t-lg transition-all ${
-                      day.sales > 0 ? 'bg-[#7A1C32]' : 'bg-[#DED6C8]'
+                    className={`w-full rounded-lg transition-transform duration-300 group-hover:scale-y-105 origin-bottom ${
+                      day.sales > 0
+                        ? 'glass-bar-gloss'
+                        : 'bg-[#D6CFC2]/70'
                     }`}
-                    title={`${day.label}: ${day.count} Order, ৳${day.sales}`}
+                    title={`${day.label}: ${day.count} order(s), ৳${day.sales}`}
                   />
                 </div>
                 <span className="text-[11px] font-medium text-[#57534E] whitespace-nowrap">
@@ -284,71 +334,82 @@ export function AdminDashboardTab({
         </div>
       </div>
 
-      {/* Quick Action Cards & Alerts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
+      {/* Quick Action Glass Panels & Stock Alerts */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="glass-3d-card rounded-2xl p-5 space-y-3.5">
           <h4 className="text-sm font-bold text-[#1C1917] flex items-center gap-2">
             <Flame className="w-4 h-4 text-[#F85606]" />
-            <span>Urgent Actions</span>
+            <span>Quick Actions</span>
           </h4>
-          <div className="space-y-2">
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('lookbook')}
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white/80 hover:bg-white border border-white shadow-[0_6px_14px_-8px_rgba(28,25,23,0.16)] text-sm transition-all hover:-translate-y-0.5 cursor-pointer"
+            >
+              <span className="font-semibold text-[#1C1917] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#F85606]" />
+                <span>Dressed Doll Lookbook Editor</span>
+              </span>
+              <ArrowRight className="w-4 h-4 text-[#7A1C32]" />
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('incomplete')}
-              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#E5DEC9] text-sm cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white/80 hover:bg-white border border-white shadow-[0_6px_14px_-8px_rgba(28,25,23,0.16)] text-sm transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <span className="font-medium text-[#1C1917]">
                 Incomplete Order Follow-up
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7A1C32] tabular-nums">
-                {stats.openIncomplete} items
+                {stats.openIncomplete}
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('customers')}
-              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#E5DEC9] text-sm cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white/80 hover:bg-white border border-white shadow-[0_6px_14px_-8px_rgba(28,25,23,0.16)] text-sm transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <span className="font-medium text-[#1C1917] flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#7A1C32]" />
-                Customer CRM and Blacklist
+                <span>Customer CRM & Blacklist</span>
               </span>
               <ArrowRight className="w-4 h-4 text-[#78716C]" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('marketing')}
-              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-[#FAF8F4] hover:bg-[#EFE9DF] border border-[#E5DEC9] text-sm cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white/80 hover:bg-white border border-white shadow-[0_6px_14px_-8px_rgba(28,25,23,0.16)] text-sm transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <span className="font-medium text-[#1C1917]">
-                Landing Page and Facebook Pixel
+                Landing Pages & Pixel Tracking
               </span>
               <ArrowRight className="w-4 h-4 text-[#78716C]" />
             </button>
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3">
+        <div className="glass-3d-card rounded-2xl p-5 space-y-3.5">
           <h4 className="text-sm font-bold text-[#1C1917] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-[#D97706]" />
             <span>Stock Alert</span>
           </h4>
           {stats.lowStockSample.length === 0 ? (
-            <p className="text-sm text-[#166534] bg-[#F0FDF4] border border-[#86EFAC] rounded-xl p-3">
+            <p className="text-sm text-[#166534] bg-[#F0FDF4]/90 border border-[#86EFAC] rounded-xl p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
               Stock levels for all products are currently normal.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {stats.lowStockSample.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FFFBEB]/90 border border-[#FDE68A] text-xs shadow-[0_4px_12px_-6px_rgba(180,83,9,0.2)]"
                 >
                   <span className="font-semibold text-[#1C1917] truncate">
                     {p.name}
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-bold shrink-0">
+                  <span className="font-bold text-[#92400E] shrink-0">
                     {p.stockStatus}
                   </span>
                 </div>
